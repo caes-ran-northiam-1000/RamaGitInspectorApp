@@ -1,4 +1,4 @@
-.app { grid-template-rows: auto auto auto minmax(0, 1fr); }
+.app.workspace-app { grid-template-rows: auto auto auto minmax(0, 1fr); }
 .repository-tabs { display:flex; gap:4px; align-items:stretch; min-height:38px; padding:4px 10px 0; overflow-x:auto; border-bottom:1px solid var(--border); background:var(--bg); }
 .repository-tab { display:flex; align-items:center; min-width:0; max-width:260px; border:1px solid transparent; border-bottom:0; border-radius:7px 7px 0 0; background:transparent; }
 .repository-tab.active { border-color:var(--border); background:var(--bg-elevated); }

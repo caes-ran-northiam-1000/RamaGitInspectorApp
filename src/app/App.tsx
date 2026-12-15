@@ -155,7 +155,7 @@ export default function App() {
   ].join(" ");
 
   return (
-    <div className="app">
+    <div className="app workspace-app">
       <a href="#main" className="skip-link">Skip to content</a>
       <GitCheckBanner />
       <ContextBar />
