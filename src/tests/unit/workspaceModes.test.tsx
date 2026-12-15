@@ -13,5 +13,8 @@ describe("workspace modes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Compare" }));
     expect(useLayoutStore.getState().mode).toBe("compare");
     expect(screen.getByRole("button", { name: "Compare" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Manage" }));
+    expect(useLayoutStore.getState().mode).toBe("manage");
+    expect(screen.getByRole("button", { name: "Manage" })).toHaveAttribute("aria-pressed", "true");
   });
 });

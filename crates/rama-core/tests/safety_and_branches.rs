@@ -91,3 +91,81 @@ async fn stash_drop_is_backed_up() {
         .unwrap()
         .is_empty());
 }
+
+
+#[tokio::test]
+async fn remote_rename_and_prune_work_through_the_git_engine() {
+    let fx = repo_with_commit();
+    let bare = fx.root.path().join("remote.git");
+    std::fs::create_dir_all(&bare).unwrap();
+    git(&bare, &["init", "--bare", "-q"]);
+
+    rama_core::remotes::add(&fx.runner, &fx.repo, "origin", bare.to_str().unwrap())
+        .await
+        .unwrap();
+    rama_core::remotes::rename(&fx.runner, &fx.repo, "origin", "upstream")
+        .await
+        .unwrap();
+
+    let remotes = rama_core::remotes::list(&fx.runner, &fx.repo).await.unwrap();
+    assert_eq!(remotes.len(), 1);
+    assert_eq!(remotes[0].name, "upstream");
+    assert_eq!(remotes[0].fetch_url, bare.to_string_lossy().to_string());
+
+    rama_core::remotes::prune(&fx.runner, &fx.repo, "upstream")
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn tag_push_and_remote_delete_are_available() {
+    let fx = repo_with_commit();
+    let bare = fx.root.path().join("tags.git");
+    std::fs::create_dir_all(&bare).unwrap();
+    git(&bare, &["init", "--bare", "-q"]);
+    rama_core::remotes::add(&fx.runner, &fx.repo, "origin", bare.to_str().unwrap())
+        .await
+        .unwrap();
+
+    rama_core::tags::create(&fx.runner, &fx.repo, "release-1", None, Some("Release 1"))
+        .await
+        .unwrap();
+    rama_core::tags::push(&fx.runner, &fx.repo, "origin", "release-1")
+        .await
+        .unwrap();
+    assert!(git(&bare, &["show-ref", "--verify", "refs/tags/release-1"]).contains("refs/tags/release-1"));
+
+    rama_core::tags::delete_remote(&fx.runner, &fx.repo, "origin", "release-1")
+        .await
+        .unwrap();
+    let exists = std::process::Command::new("git")
+        .current_dir(&bare)
+        .args(["show-ref", "--verify", "refs/tags/release-1"])
+        .output()
+        .unwrap();
+    assert!(!exists.status.success());
+}
+
+#[tokio::test]
+async fn worktree_create_and_remove_are_available() {
+    let fx = repo_with_commit();
+    let path = fx.root.path().join("parallel-worktree");
+    rama_core::worktrees::add(
+        &fx.runner,
+        &fx.repo,
+        path.to_str().unwrap(),
+        None,
+        Some("parallel-work"),
+    )
+    .await
+    .unwrap();
+
+    let entries = rama_core::worktrees::list(&fx.runner, &fx.repo).await.unwrap();
+    assert_eq!(entries.len(), 2);
+    assert!(entries.iter().any(|item| item.path == path.to_string_lossy().to_string()));
+
+    rama_core::worktrees::remove(&fx.runner, &fx.repo, path.to_str().unwrap())
+        .await
+        .unwrap();
+    assert_eq!(rama_core::worktrees::list(&fx.runner, &fx.repo).await.unwrap().len(), 1);
+}

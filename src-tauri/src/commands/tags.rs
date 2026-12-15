@@ -49,11 +49,15 @@ pub async fn delete_tag(
 
 #[tauri::command]
 pub async fn push_tag(
+    app: AppHandle,
     state: State<'_, AppContext>,
     repo: String,
     remote: String,
     name: String,
 ) -> CmdResult<()> {
     let path = state.authorize(&repo)?;
-    tags::push(&state.runner, &path, &remote, &name).await
+    let _guard = state.locks.acquire(&path).await;
+    let result = tags::push(&state.runner, &path, &remote, &name).await;
+    events::repo_changed(&app, &repo);
+    result
 }

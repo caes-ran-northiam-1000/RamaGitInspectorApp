@@ -17,6 +17,7 @@ export type PaletteHandlers = Record<
   | "workingMode"
   | "historyMode"
   | "compareMode"
+  | "manageMode"
   | "toggleInspector"
   | "toggleSidebar"
   | "migrate"
@@ -38,6 +39,7 @@ export function buildCommands(h: PaletteHandlers): PaletteCommand[] {
     { id: "working", label: "Show Working view", shortcut: "⌘1", needsRepo: true, run: h.workingMode },
     { id: "history", label: "Show History view", shortcut: "⌘2", needsRepo: true, run: h.historyMode },
     { id: "compare", label: "Show Compare view", shortcut: "⌘3", needsRepo: true, run: h.compareMode },
+    { id: "manage", label: "Open Git management center", shortcut: "⌘4", needsRepo: true, run: h.manageMode },
     { id: "inspector", label: "Toggle inspector", shortcut: "⌘I", needsRepo: false, run: h.toggleInspector },
     { id: "sidebar", label: "Toggle sidebar", shortcut: "⌘B", needsRepo: false, run: h.toggleSidebar },
     { id: "migrate", label: "Migrate or connect to GitHub…", needsRepo: true, run: h.migrate },

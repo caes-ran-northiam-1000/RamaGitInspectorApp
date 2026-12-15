@@ -11,6 +11,10 @@
 - Added rename-following per-file history and line-porcelain blame inspection.
 - Added a Compare workspace for branch, tag and commit refs, including merge-base and ahead/behind counts.
 - Added ordered multi-commit cherry-pick queues from History and Compare, with a 64-commit safety limit.
+- Added a dedicated Manage workspace covering local/remote branches, remotes, tags, stashes, worktrees, submodules, Git LFS and conflict resolution.
+- Connected missing remote rename/prune and remote-tag deletion commands; added branch rename, worktree creation/removal and complete remote/tag actions.
+- Added selective stash inspection/restoration, branch upstream/merge controls, submodule init/update and repository-local LFS track/pull/push controls.
+- Added a three-stage conflict editor with guarded write-and-stage behavior; rejects unresolved markers, oversized text, binary input and symlink escapes.
 
 
 ## 1.0.0

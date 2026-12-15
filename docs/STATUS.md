@@ -89,3 +89,20 @@ Wave B has been implemented on `caes`:
 The new Git operations resolve commit references before comparison or cherry-pick, validate repository paths, use argument arrays through `GitRunner`, and run mutations under the repository lock. Multi-commit queues are limited to 64 commits.
 
 **Verification status:** Wave B code and integration tests have been committed, but the new work has not been run through the macOS toolchain in this session. Do not interpret the pre-Wave-A baseline test counts above as verification of Wave A or Wave B. Run formatting, whole-workspace Clippy, Rust tests, frontend typecheck/lint/unit tests, Playwright and the macOS app bundle before release.
+
+
+## Wave C implementation update — 2026-12-16
+
+Wave C has been implemented on `caes` and connected to a new **Manage** workspace (⌘4):
+
+- **Branch center:** create, switch, rename, set upstream, merge, safely delete local branches, and check out remote-tracking branches.
+- **Remote and tag center:** add/edit/rename/remove remotes, prune stale tracking refs, create lightweight or annotated tags, push tags, delete local tags with recovery backup, and delete a remote tag with typed confirmation.
+- **Stash workbench:** save with optional untracked files, apply, pop, drop with a recovery backup, inspect stash contents and selectively restore paths while retaining the stash.
+- **Worktree manager:** add a worktree on a new/existing branch or detached HEAD, inspect linked worktrees and remove clean worktrees.
+- **Submodule manager:** inspect states and recursively initialize/update all submodules or one selected path.
+- **Git LFS manager:** detect LFS, install repository-local hooks, track/untrack patterns, pull objects and push all LFS objects to a remote.
+- **Conflict workbench:** inspect base/ours/theirs, edit the working result, and save+stage only after marker checks. Backend rejects binary text input, marker-bearing resolutions over the marker guard, oversized input, symbolic-link targets and paths escaping the repository root.
+
+Additional real-Git integration tests cover conflict-editor save and stage, remote rename/prune, tag push/remote deletion and worktree creation/removal.
+
+**Verification status:** the Wave C changes have not been run through the macOS build/test toolchain in this session. Earlier baseline test counts predate Wave A, Wave B and Wave C. Treat all three waves as pending local validation until the full Rust, frontend, E2E and macOS bundle checks pass.

@@ -1,25 +1,28 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSelectionStore } from "../../stores/selectionStore";
 import { useDialogStore } from "../../stores/dialogStore";
 import { useCommand } from "../../hooks/useCommand";
 import { useDestructiveAction } from "../../hooks/useDestructiveAction";
 import { repoKey } from "../../hooks/useRepository";
-import { conflictMarkResolved, conflictSides, conflictTakeSide, conflictsList } from "../../services/git-api/advanced";
+import {
+  conflictMarkResolved,
+  conflictSides,
+  conflictTakeSide,
+  conflictSaveResolution,
+  conflictsList,
+} from "../../services/git-api/advanced";
 import { Modal } from "../common/Modal";
 import { EmptyState } from "../common/EmptyState";
 import { t } from "../../i18n";
 
-/**
- * Lists conflicted files and shows the ours and theirs versions side by side.
- * Resolution is explicit: take one side, or mark the edited file resolved.
- */
 export function ConflictAssistant() {
-  const repo = useSelectionStore((s) => s.repoPath);
-  const close = useDialogStore((s) => s.close);
+  const repo = useSelectionStore((state) => state.repoPath);
+  const close = useDialogStore((state) => state.close);
   const run = useCommand();
   const confirm = useDestructiveAction();
   const [chosen, setChosen] = useState<string | null>(null);
+  const [content, setContent] = useState("");
 
   const list = useQuery({
     queryKey: repoKey(repo ?? "", "conflicts"),
@@ -33,72 +36,59 @@ export function ConflictAssistant() {
     enabled: Boolean(repo && path),
   });
 
-  const footer = (
-    <button onClick={close}>Close</button>
+  useEffect(() => {
+    setContent(sides.data?.working ?? "");
+  }, [sides.data?.path, sides.data?.working]);
+
+  const hasMarkers = content.split("\n").some((line) =>
+    line.startsWith("<<<<<<< ") || line === "=======" || line.startsWith(">>>>>>> "),
   );
 
   return (
-    <Modal title={t("conflicts.title")} onClose={close} footer={footer}>
+    <Modal title={t("conflicts.title")} onClose={close} footer={<button onClick={close}>Close</button>}>
+      {list.isLoading && <p className="muted">Reading conflicted files…</p>}
       {list.data?.length === 0 && <EmptyState>No conflicts. Nothing needs resolving.</EmptyState>}
       {list.data && list.data.length > 0 && (
-        <div style={{ display: "grid", gap: 12 }}>
+        <div className="conflict-assistant">
           <label>
             File
-            <select aria-label="Conflicted file" value={path ?? ""} onChange={(e) => setChosen(e.target.value)}>
-              {list.data.map((p) => (
-                <option key={p} value={p}>{p}</option>
-              ))}
+            <select aria-label="Conflicted file" value={path ?? ""} onChange={(event) => setChosen(event.target.value)}>
+              {list.data.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
           </label>
-
-          {sides.data && (
-            <>
-              {sides.data.is_binary && (
-                <p className="empty">This file is binary. Take one whole side; the text view is not shown.</p>
-              )}
-              {sides.data.has_markers && (
-                <p className="muted" style={{ margin: 0 }}>The working copy still has conflict markers.</p>
-              )}
-              {!sides.data.is_binary && (
-                <div className="two-pane" style={{ gridTemplateColumns: "1fr 1fr" }}>
-                  <div className="pane" aria-label="Ours">
-                    <h4 className="section-title">Ours (current branch)</h4>
-                    <pre className="mono" style={{ whiteSpace: "pre-wrap", maxHeight: 260, overflow: "auto" }}>
-                      {sides.data.ours ?? "(deleted on this side)"}
-                    </pre>
-                  </div>
-                  <div className="pane" aria-label="Theirs">
-                    <h4 className="section-title">Theirs (incoming)</h4>
-                    <pre className="mono" style={{ whiteSpace: "pre-wrap", maxHeight: 260, overflow: "auto" }}>
-                      {sides.data.theirs ?? "(deleted on this side)"}
-                    </pre>
-                  </div>
+          {sides.data && <>
+            {sides.data.is_binary
+              ? <p className="management-callout">This is a binary conflict. Choose one whole side to resolve it.</p>
+              : <>
+                <div className="conflict-stage-grid">
+                  <div><h4>Base</h4><pre>{sides.data.base ?? "(not present)"}</pre></div>
+                  <div><h4>Ours</h4><pre>{sides.data.ours ?? "(deleted on our side)"}</pre></div>
+                  <div><h4>Theirs</h4><pre>{sides.data.theirs ?? "(deleted on their side)"}</pre></div>
                 </div>
-              )}
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <button onClick={() => void run(() => conflictTakeSide(repo!, path!, "ours"))}>Take ours</button>
-                <button onClick={() => void run(() => conflictTakeSide(repo!, path!, "theirs"))}>Take theirs</button>
-                <button
-                  className="primary"
-                  onClick={() => {
-                    if (sides.data?.has_markers) {
-                      confirm({
-                        title: "Mark as resolved with markers?",
-                        description: "The file still contains conflict markers. Staging it now keeps them in your commit.",
-                        confirmLabel: "Mark resolved anyway",
-                        destructive: true,
-                        onConfirm: async () => { await run(() => conflictMarkResolved(repo!, path!, true)); },
-                      });
-                    } else {
-                      void run(() => conflictMarkResolved(repo!, path!, false));
-                    }
-                  }}
-                >
-                  Mark resolved
-                </button>
-              </div>
-            </>
-          )}
+                <label className="conflict-editor-label">Merged working result
+                  <textarea spellCheck={false} rows={16} value={content} onChange={(event) => setContent(event.target.value)} />
+                </label>
+                {hasMarkers && <p className="badge warn">Conflict markers remain. Remove them before saving.</p>}
+              </>}
+            <div className="conflict-assistant-actions">
+              <button onClick={() => void run(() => conflictTakeSide(repo!, path!, "ours"))}>Take ours</button>
+              <button onClick={() => void run(() => conflictTakeSide(repo!, path!, "theirs"))}>Take theirs</button>
+              {!sides.data.is_binary && <button className="primary" disabled={hasMarkers || content.length > 8 * 1024 * 1024}
+                onClick={() => void run(() => conflictSaveResolution(repo!, path!, content))}>Save resolution and stage</button>}
+              <button onClick={() => {
+                if (sides.data?.has_markers) {
+                  confirm({
+                    title: "Stage this file even though conflict markers remain?",
+                    description: "This explicitly bypasses the marker check. The markers will be included in the resulting commit.",
+                    confirmLabel: "Stage despite markers",
+                    onConfirm: async () => { await run(() => conflictMarkResolved(repo!, path!, true)); },
+                  });
+                } else {
+                  void run(() => conflictMarkResolved(repo!, path!, false));
+                }
+              }}>Mark resolved</button>
+            </div>
+          </>}
         </div>
       )}
     </Modal>

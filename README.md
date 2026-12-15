@@ -44,6 +44,9 @@ npm run tauri dev
 - Filterable commit history (message, author, path, date range and changed-content search).
 - Per-file rename-following history and line-level blame attribution.
 - Three-way reference comparison with merge-base and ahead/behind commit counts.
+- Dedicated Git management workspace for branches, remotes, tags, stashes, worktrees, submodules, Git LFS and conflicts.
+- Three-stage conflict inspection with a marker-guarded merge editor that saves and stages the resolved file.
+- Repository-local Git LFS tracking, untracking and object transfer operations; recursive submodule initialization and updates.
 - Ordered multi-commit cherry-pick queues from history and compare-only commit ranges.
 
 ## Layout

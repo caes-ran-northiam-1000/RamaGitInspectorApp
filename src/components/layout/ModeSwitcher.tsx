@@ -4,6 +4,7 @@ const MODES: { id: Mode; label: string; shortcut: string }[] = [
   { id: "working", label: "Working", shortcut: "⌘1" },
   { id: "history", label: "History", shortcut: "⌘2" },
   { id: "compare", label: "Compare", shortcut: "⌘3" },
+  { id: "manage", label: "Manage", shortcut: "⌘4" },
 ];
 
 export function ModeSwitcher() {
