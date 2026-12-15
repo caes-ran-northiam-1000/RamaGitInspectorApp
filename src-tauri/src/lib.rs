@@ -8,7 +8,7 @@ mod events;
 mod state;
 
 use commands::{
-    advanced, branches, commits, environment, github, history, journal, recovery, remotes,
+    advanced, branches, commits, environment, files, github, history, journal, recovery, remotes,
     repository, stashes, status, sync, tags, worktrees,
 };
 use state::AppContext;
@@ -31,6 +31,8 @@ pub fn run() {
             repository::set_recent_pinned,
             repository::remove_recent,
             repository::cancel_operation,
+            files::list_repository_files,
+            files::read_repository_file,
             status::get_status,
             status::diff_file,
             status::stage_paths,

@@ -1,26 +1,17 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, lazy, Suspense } from "react";
 import { ContextBar } from "../components/layout/ContextBar";
 import { Sidebar } from "../components/layout/Sidebar";
 import { ModeSwitcher } from "../components/layout/ModeSwitcher";
 import { InspectorDrawer } from "../components/layout/InspectorDrawer";
+import { RepositoryTabs } from "../components/layout/RepositoryTabs";
+import { ResizeHandle } from "../components/layout/ResizeHandle";
 import { WorkingPanel } from "../components/panels/WorkingPanel";
 import { HistoryPanel } from "../components/panels/HistoryPanel";
 import { Welcome } from "../components/panels/Welcome";
 import { ErrorList } from "../components/common/ErrorList";
 import { GitCheckBanner } from "../components/common/GitCheckBanner";
-import { CommandPalette } from "../components/command-palette/CommandPalette";
+import { CommandPalette, type PaletteSearchItem } from "../components/command-palette/CommandPalette";
 import { buildCommands } from "../components/command-palette/CommandRegistry";
-import { CloneDialog } from "../components/dialogs/CloneDialog";
-import { ConfirmDialog } from "../components/dialogs/ConfirmDialog";
-import { InitRepoDialog } from "../components/dialogs/InitRepoDialog";
-import { JournalDialog } from "../components/dialogs/JournalDialog";
-import { RecoveryDialog } from "../components/dialogs/RecoveryDialog";
-import { ConflictAssistant } from "../components/dialogs/ConflictAssistant";
-import { RebaseDialog } from "../components/dialogs/RebaseDialog";
-import { ForcePushDialog } from "../components/dialogs/ForcePushDialog";
-import { ShortcutsDialog } from "../components/dialogs/ShortcutsDialog";
-import { SettingsDialog } from "../components/dialogs/SettingsDialog";
-import { MigrationWizard } from "../features/github/migration/MigrationWizard";
 import { useDialogStore } from "../stores/dialogStore";
 import { useLayoutStore } from "../stores/layoutStore";
 import { useSelectionStore } from "../stores/selectionStore";
@@ -28,63 +19,124 @@ import { useShortcut } from "../hooks/useShortcut";
 import { useRepoWatcher } from "../hooks/useRepoWatcher";
 import { useCommand } from "../hooks/useCommand";
 import { useOperation } from "../hooks/useOperation";
+import { useBranches, useLog, useStashes, useTags } from "../hooks/useRepository";
+import { useRepositoryFiles } from "../hooks/useRepositoryFiles";
 import { pickFolder, activateRepository } from "../services/repoActions";
 import { fetchRemote, pullBranch, pushBranch } from "../services/git-api/sync";
 import { watchRepository, unwatchRepository } from "../services/git-api/advanced";
+import { applyStash, checkoutBranch } from "../services/git-api/refs";
+import "../styles/workspace.css";
 
-/** Root layout: banner, context bar, optional sidebar and inspector, mode pane, dialog router. */
+const CloneDialog = lazy(() => import("../components/dialogs/CloneDialog").then((module) => ({ default: module.CloneDialog })));
+const ConfirmDialog = lazy(() => import("../components/dialogs/ConfirmDialog").then((module) => ({ default: module.ConfirmDialog })));
+const InitRepoDialog = lazy(() => import("../components/dialogs/InitRepoDialog").then((module) => ({ default: module.InitRepoDialog })));
+const JournalDialog = lazy(() => import("../components/dialogs/JournalDialog").then((module) => ({ default: module.JournalDialog })));
+const RecoveryDialog = lazy(() => import("../components/dialogs/RecoveryDialog").then((module) => ({ default: module.RecoveryDialog })));
+const ConflictAssistant = lazy(() => import("../components/dialogs/ConflictAssistant").then((module) => ({ default: module.ConflictAssistant })));
+const RebaseDialog = lazy(() => import("../components/dialogs/RebaseDialog").then((module) => ({ default: module.RebaseDialog })));
+const ForcePushDialog = lazy(() => import("../components/dialogs/ForcePushDialog").then((module) => ({ default: module.ForcePushDialog })));
+const ShortcutsDialog = lazy(() => import("../components/dialogs/ShortcutsDialog").then((module) => ({ default: module.ShortcutsDialog })));
+const SettingsDialog = lazy(() => import("../components/dialogs/SettingsDialog").then((module) => ({ default: module.SettingsDialog })));
+const MigrationWizard = lazy(() => import("../features/github/migration/MigrationWizard").then((module) => ({ default: module.MigrationWizard })));
+
 export default function App() {
   useRepoWatcher();
 
-  const repo = useSelectionStore((s) => s.repoPath);
-  const mode = useLayoutStore((s) => s.mode);
-  const sidebarOpen = useLayoutStore((s) => s.sidebarOpen);
-  const inspectorOpen = useLayoutStore((s) => s.inspectorOpen);
-  const dialog = useDialogStore((s) => s.open);
-  const show = useDialogStore((s) => s.show);
-  const close = useDialogStore((s) => s.close);
+  const repo = useSelectionStore((state) => state.repoPath);
+  const selectFile = useSelectionStore((state) => state.selectFile);
+  const selectCommit = useSelectionStore((state) => state.selectCommit);
+  const mode = useLayoutStore((state) => state.mode);
+  const sidebarOpen = useLayoutStore((state) => state.sidebarOpen);
+  const inspectorOpen = useLayoutStore((state) => state.inspectorOpen);
+  const sidebarWidth = useLayoutStore((state) => state.sidebarWidth);
+  const inspectorWidth = useLayoutStore((state) => state.inspectorWidth);
+  const dialog = useDialogStore((state) => state.open);
+  const show = useDialogStore((state) => state.show);
+  const close = useDialogStore((state) => state.close);
   const run = useCommand();
   const operation = useOperation();
-  const setMode = useLayoutStore((s) => s.setMode);
-  const toggleInspector = useLayoutStore((s) => s.toggleInspector);
-  const toggleSidebar = useLayoutStore((s) => s.toggleSidebar);
+  const setMode = useLayoutStore((state) => state.setMode);
+  const toggleInspector = useLayoutStore((state) => state.toggleInspector);
+  const toggleSidebar = useLayoutStore((state) => state.toggleSidebar);
 
-  // Live refresh: the Rust watcher emits repo-changed on external edits, so we watch while a repo is open.
+  const branches = useBranches(repo);
+  const tags = useTags(repo);
+  const stashes = useStashes(repo);
+  const commits = useLog(repo, 300);
+  const files = useRepositoryFiles(repo);
+
   useEffect(() => {
     if (!repo) return;
+    setMode(useLayoutStore.getState().modeByRepo[repo] ?? "working");
     void watchRepository(repo).catch(() => undefined);
-    return () => {
-      void unwatchRepository(repo).catch(() => undefined);
-    };
-  }, [repo]);
+    return () => { void unwatchRepository(repo).catch(() => undefined); };
+  }, [repo, setMode]);
 
   const openFolder = async () => {
     const path = await pickFolder("Open a Git repository");
     if (path) await run(() => activateRepository(path));
   };
 
-  const commands = useMemo(
-    () =>
-      buildCommands({
-        openRepository: openFolder,
-        newRepository: () => show("init"),
-        clone: () => show("clone"),
-        fetch: () => { if (repo) void operation("Fetch", (opId) => fetchRemote(repo, null, false, opId)); },
-        pull: () => { if (repo) void operation("Pull", (opId) => pullBranch(repo, "fast_forward_only", opId)); },
-        push: () => { if (repo) void operation("Push", (opId) => pushBranch(repo, "origin", null, false, opId)); },
-        workingMode: () => setMode("working"),
-        historyMode: () => setMode("history"),
-        toggleInspector,
-        toggleSidebar,
-        migrate: () => show("migration"),
-        recovery: () => show("recovery"),
-        journal: () => show("journal"),
-        settings: () => show("settings"),
-        shortcuts: () => show("shortcuts"),
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [repo, operation],
-  );
+  const commands = useMemo(() => buildCommands({
+    openRepository: openFolder,
+    newRepository: () => show("init"),
+    clone: () => show("clone"),
+    fetch: () => { if (repo) void operation("Fetch", (opId) => fetchRemote(repo, null, false, opId)); },
+    pull: () => { if (repo) void operation("Pull", (opId) => pullBranch(repo, "fast_forward_only", opId)); },
+    push: () => { if (repo) void operation("Push", (opId) => pushBranch(repo, "origin", null, false, opId)); },
+    workingMode: () => setMode("working"),
+    historyMode: () => setMode("history"),
+    toggleInspector,
+    toggleSidebar,
+    migrate: () => show("migration"),
+    recovery: () => show("recovery"),
+    journal: () => show("journal"),
+    settings: () => show("settings"),
+    shortcuts: () => show("shortcuts"),
+  }), // eslint-disable-line react-hooks/exhaustive-deps
+  [repo, operation]);
+
+  const searchItems = useMemo<PaletteSearchItem[]>(() => {
+    if (!repo) return [];
+    const items: PaletteSearchItem[] = [];
+    for (const branch of branches.data ?? []) {
+      items.push({
+        id: `branch:${branch.full_name}`,
+        label: branch.name,
+        category: branch.is_remote ? "Remote branch" : "Branch",
+        description: branch.is_current ? "Current" : branch.upstream ?? undefined,
+        run: () => { void run(() => checkoutBranch(repo, branch.name, branch.is_remote)); },
+      });
+    }
+    for (const tag of tags.data ?? []) {
+      items.push({
+        id: `tag:${tag.name}`, label: tag.name, category: "Tag",
+        description: tag.subject || tag.oid.slice(0, 8),
+        run: () => { selectCommit(tag.name); setMode("history"); },
+      });
+    }
+    for (const stash of stashes.data ?? []) {
+      items.push({
+        id: `stash:${stash.index}`, label: stash.subject || stash.name, category: "Stash",
+        description: "Apply and keep stash",
+        run: () => { void run(() => applyStash(repo, stash.index, false)); },
+      });
+    }
+    for (const commit of (commits.data ?? []).slice(0, 300)) {
+      items.push({
+        id: `commit:${commit.sha}`, label: commit.subject, category: "Commit",
+        description: commit.short_sha,
+        run: () => { selectCommit(commit.sha); setMode("history"); },
+      });
+    }
+    for (const path of (files.data ?? []).slice(0, 5000)) {
+      items.push({
+        id: `file:${path}`, label: path, category: "File",
+        run: () => { selectFile({ path, staged: false }); setMode("working"); },
+      });
+    }
+    return items;
+  }, [repo, branches.data, tags.data, stashes.data, commits.data, files.data, run, selectCommit, selectFile, setMode]);
 
   useShortcut("mod+o", () => void openFolder(), true);
   useShortcut("mod+k", () => show("palette"), true);
@@ -96,40 +148,42 @@ export default function App() {
   useShortcut("mod+b", () => toggleSidebar());
 
   const layoutClass = [!sidebarOpen && "no-sidebar", !inspectorOpen && "no-inspector"].filter(Boolean).join(" ");
+  const columns = [
+    ...(sidebarOpen ? [`${sidebarWidth}px`, "5px"] : []),
+    "minmax(0, 1fr)",
+    ...(inspectorOpen ? ["5px", `${inspectorWidth}px`] : []),
+  ].join(" ");
 
   return (
     <div className="app">
       <a href="#main" className="skip-link">Skip to content</a>
       <GitCheckBanner />
       <ContextBar />
-      <div className={`body ${layoutClass}`}>
+      <RepositoryTabs />
+      <div className={`body ${layoutClass}`} style={{ gridTemplateColumns: columns }}>
         {sidebarOpen && <Sidebar />}
+        {sidebarOpen && <ResizeHandle target="sidebar" />}
         <main id="main" className="main" aria-label="Repository">
-          {repo ? (
-            <>
-              <ModeSwitcher />
-              {mode === "working" ? <WorkingPanel /> : <HistoryPanel />}
-            </>
-          ) : (
-            <Welcome />
-          )}
+          {repo ? <><ModeSwitcher />{mode === "working" ? <WorkingPanel /> : <HistoryPanel />}</> : <Welcome />}
         </main>
+        {inspectorOpen && <ResizeHandle target="inspector" />}
         {inspectorOpen && <InspectorDrawer />}
       </div>
       <ErrorList />
-
-      {dialog === "palette" && <CommandPalette commands={commands} hasRepo={Boolean(repo)} onClose={close} />}
-      {dialog === "clone" && <CloneDialog />}
-      {dialog === "init" && <InitRepoDialog />}
-      {dialog === "migration" && <MigrationWizard />}
-      {dialog === "journal" && <JournalDialog />}
-      {dialog === "recovery" && <RecoveryDialog />}
-      {dialog === "conflicts" && <ConflictAssistant />}
-      {dialog === "rebase" && <RebaseDialog />}
-      {dialog === "force-push" && <ForcePushDialog />}
-      {dialog === "shortcuts" && <ShortcutsDialog />}
-      {dialog === "settings" && <SettingsDialog />}
-      {dialog === "confirm" && <ConfirmDialog />}
+      <Suspense fallback={<div className="modal-backdrop"><div className="modal" role="status">Loading workspace…</div></div>}>
+        {dialog === "palette" && <CommandPalette commands={commands} searchItems={searchItems} hasRepo={Boolean(repo)} onClose={close} />}
+        {dialog === "clone" && <CloneDialog />}
+        {dialog === "init" && <InitRepoDialog />}
+        {dialog === "migration" && <MigrationWizard />}
+        {dialog === "journal" && <JournalDialog />}
+        {dialog === "recovery" && <RecoveryDialog />}
+        {dialog === "conflicts" && <ConflictAssistant />}
+        {dialog === "rebase" && <RebaseDialog />}
+        {dialog === "force-push" && <ForcePushDialog />}
+        {dialog === "shortcuts" && <ShortcutsDialog />}
+        {dialog === "settings" && <SettingsDialog />}
+        {dialog === "confirm" && <ConfirmDialog />}
+      </Suspense>
     </div>
   );
 }

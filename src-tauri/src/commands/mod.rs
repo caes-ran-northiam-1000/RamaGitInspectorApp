@@ -6,6 +6,7 @@ pub mod advanced;
 pub mod branches;
 pub mod commits;
 pub mod environment;
+pub mod files;
 pub mod github;
 pub mod history;
 pub mod journal;

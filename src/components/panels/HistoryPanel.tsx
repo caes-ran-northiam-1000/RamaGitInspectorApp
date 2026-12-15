@@ -10,6 +10,7 @@ import { DiffViewer } from "../diff/DiffViewer";
 import { EmptyState } from "../common/EmptyState";
 import { relativeTime } from "../../utils/format";
 import { layoutLanes } from "../../utils/graphLanes";
+import { VirtualList } from "../common/VirtualList";
 
 const PAGE = 100;
 const LANE_WIDTH = 12;
@@ -64,28 +65,27 @@ export function HistoryPanel() {
   return (
     <div className="two-pane panel">
       <div className="pane" aria-label="Commit list">
-        <ul className="list" aria-label="Commits">
-          {log.data?.map((c, index) => {
+        <VirtualList
+          items={log.data ?? []}
+          itemHeight={32}
+          height={560}
+          label="Commits"
+          renderItem={(c, index) => {
             const row = graph.rows[index];
             return (
-              <li key={c.sha} className={commit === c.sha ? "selected" : undefined} style={{ gap: 8 }}>
-                {row && (
-                  <LaneCell lane={row.lane} passing={row.passing} parentLanes={row.parentLanes} width={graph.width} />
-                )}
-                <button
-                  className="link grow"
-                  style={{ textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                  aria-pressed={commit === c.sha}
-                  onClick={() => { selectCommit(c.sha); setFileForPatch(null); }}
-                >
+              <div className={commit === c.sha ? "selected" : undefined}
+                style={{ display: "flex", alignItems: "center", gap: 8, height: 32, padding: "2px 6px", minWidth: 0, background: commit === c.sha ? "var(--hunk-bg)" : "transparent" }}>
+                {row && <LaneCell lane={row.lane} passing={row.passing} parentLanes={row.parentLanes} width={graph.width} />}
+                <button className="link grow" style={{ textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                  aria-pressed={commit === c.sha} onClick={() => { selectCommit(c.sha); setFileForPatch(null); }}>
                   {c.subject}
                 </button>
                 {c.refs.slice(0, 2).map((r) => <span key={r} className="badge">{r}</span>)}
                 <span className="mono muted">{c.short_sha}</span>
-              </li>
+              </div>
             );
-          })}
-        </ul>
+          }}
+        />
         {(log.data?.length ?? 0) >= limit && (
           <button style={{ marginTop: 8 }} onClick={() => setLimit((n) => n + PAGE)}>Load more</button>
         )}

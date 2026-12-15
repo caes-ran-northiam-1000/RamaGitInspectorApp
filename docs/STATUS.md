@@ -1,6 +1,6 @@
 # Implementation status
 
-Last full verification: 2026-12-15 on macOS, with Node 22 and stable Rust.
+Last full verification of the pre-Wave-A baseline: 2026-12-15 on macOS, with Node 22 and stable Rust.
 
 | Check | Command | Result |
 | --- | --- | --- |
@@ -60,3 +60,19 @@ Last full verification: 2026-12-15 on macOS, with Node 22 and stable Rust.
 - Add a visual regression check for the two themes and both densities.
 - Run the keychain test and the signed build on a Mac before the first release.
 - Set up the updater once you have a signing key and an update host.
+
+
+## Wave A implementation update — 2026-12-16
+
+The following workspace-foundation changes have been added on `caes`:
+
+- Multi-repository tabs with per-tab file, commit, history-path, and workspace-mode restoration while the app is running.
+- A repository file explorer backed by Git's tracked and unignored-untracked file listing, with filtering and bounded, path-safe text previews.
+- Draggable sidebar and inspector splitters with keyboard controls, reset-on-double-click, and persisted panel widths.
+- Unified and side-by-side diff layouts, retaining hunk and line selection and word-level highlighting.
+- Fixed-row virtualization for commit history and lazy-loaded dialogs to reduce initial work and DOM pressure.
+- A command palette that searches commands plus branches, tags, stashes, recent commits, and repository file paths.
+
+The Git file-preview command refuses path traversal and symlink targets outside the selected repository; previews are capped at 1 MiB and identify binary content rather than attempting to render it.
+
+**Verification note:** the baseline results above predate this Wave A change. The current Wave A changes have not been executed through the macOS build/test environment in this update session. Run the full Rust, TypeScript, lint, Vitest, Playwright, and macOS bundle checks before treating the change as release-verified. The added unit tests cover file-tree construction/filtering, tab-state restoration, and list virtualization.

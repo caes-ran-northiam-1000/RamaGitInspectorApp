@@ -34,6 +34,14 @@ npm run tauri dev
 - Force push is not offered. Pushes that would overwrite remote history are blocked.
 - Destructive actions create a backup ref or a recovery patch first.
 
+## Workspace capabilities
+- Multi-repository tabs with independent file and commit selection.
+- Git-backed repository file tree with filtered navigation and bounded previews.
+- Resizable sidebar and inspector panels.
+- Unified and side-by-side diffs, with hunk/line staging retained.
+- Searchable commands, branches, tags, stashes, recent commits, and files.
+- Virtualized commit history and lazily loaded dialogs.
+
 ## Layout
 - `crates/rama-core`: Git and GitHub engine, no GUI dependencies (see `docs/adr/0004-rama-core-crate.md`)
 - `src-tauri`: Tauri commands, events and app state

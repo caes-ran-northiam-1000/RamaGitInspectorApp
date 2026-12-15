@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Wave A workspace foundation
+- Added multi-repository tabs with tab-specific selection state and workspace view restoration.
+- Added a Git-backed repository file explorer and bounded safe file previews.
+- Added draggable, keyboard-accessible sidebar and inspector splitters with persisted sizes.
+- Added a side-by-side diff layout alongside unified diffs.
+- Virtualized commit history rows and lazy-loaded dialogs.
+- Expanded the command palette into repository search for branches, tags, stashes, recent commits, and file paths.
+
+
 ## 1.0.0
 - First release identity: `Rama Git Inspector App` 1.0.0, bundle identifier `com.ramagitinspectorapp.rama`.
 - Local-first Git workspace with status and staging, history, branches, remotes, stashes, conflicts, rebase,

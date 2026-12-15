@@ -4,7 +4,7 @@
 //! it can be tested against real temporary repositories on any machine. The
 //! Tauri shell in `src-tauri` is a thin command layer over this crate.
 //!
-//! Boundary rule (see docs/architecture/git-boundary.md): mutations and any
+//! Boundary rule (see `docs/architecture/git-boundary.md`): mutations and any
 //! read that gates a mutation go through the Git CLI via `GitRunner`. Machine
 //! formats only (`--porcelain=v2 -z`, `--format` with explicit separators).
 
@@ -14,6 +14,7 @@ pub mod config;
 pub mod conflicts;
 pub mod diff;
 pub mod error;
+pub mod files;
 pub mod github;
 pub mod history;
 pub mod journal;
