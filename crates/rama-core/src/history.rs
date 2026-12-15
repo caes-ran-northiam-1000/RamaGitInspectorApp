@@ -270,7 +270,7 @@ pub async fn file_blame(
     let output = runner
         .run(repo, &["blame", "--line-porcelain", "--", path])
         .await?;
-    let mut lines = output.stdout.lines().peekable();
+    let mut lines = output.stdout.lines();
     let mut result = Vec::new();
 
     while let Some(header) = lines.next() {
