@@ -6,7 +6,6 @@ import { useCommand } from "../../hooks/useCommand";
 import { useDestructiveAction } from "../../hooks/useDestructiveAction";
 import * as refs from "../../services/git-api/refs";
 import * as advanced from "../../services/git-api/advanced";
-import type { ConflictSides } from "../../types/advanced";
 import { EmptyState } from "../common/EmptyState";
 import { baseName } from "../../utils/format";
 

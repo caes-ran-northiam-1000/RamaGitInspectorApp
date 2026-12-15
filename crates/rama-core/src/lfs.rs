@@ -1,6 +1,5 @@
 //! Git LFS inspection and controlled local operations.
 
-use crate::branches::reject_option_like;
 use crate::error::{CoreError, CoreResult};
 use crate::remotes::validate_remote_name;
 use crate::runner::{GitRunner, RunOptions};
