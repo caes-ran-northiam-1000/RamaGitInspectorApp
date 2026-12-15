@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSelectionStore, type FileSelection } from "../../stores/selectionStore";
+import { useLayoutStore } from "../../stores/layoutStore";
 import { useStatus, repoKey } from "../../hooks/useRepository";
 import { useCommand } from "../../hooks/useCommand";
 import { useDestructiveAction } from "../../hooks/useDestructiveAction";
@@ -24,6 +25,8 @@ export function WorkingPanel() {
   const repo = useSelectionStore((state) => state.repoPath);
   const file = useSelectionStore((state) => state.file);
   const selectFile = useSelectionStore((state) => state.selectFile);
+  const setHistoryPath = useSelectionStore((state) => state.setHistoryPath);
+  const setMode = useLayoutStore((state) => state.setMode);
   const status = useStatus(repo);
   const run = useCommand();
   const confirm = useDestructiveAction();
@@ -100,6 +103,7 @@ export function WorkingPanel() {
           <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
             <strong className="mono">{file.path}</strong>
             <span className="badge">{file.staged ? "staged" : "working tree"}</span>
+            <button className="link" onClick={() => { setHistoryPath(file.path); setMode("history"); }}>File history &amp; blame</button>
             <span style={{ flex: 1 }} />
             {!file.staged && snap.unstaged.some((entry) => entry.path === file.path || entry.old_path === file.path) && (
               <button className="danger" onClick={() => confirm({

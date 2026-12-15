@@ -7,6 +7,7 @@ import { RepositoryTabs } from "../components/layout/RepositoryTabs";
 import { ResizeHandle } from "../components/layout/ResizeHandle";
 import { WorkingPanel } from "../components/panels/WorkingPanel";
 import { HistoryPanel } from "../components/panels/HistoryPanel";
+import { ComparePanel } from "../components/panels/ComparePanel";
 import { Welcome } from "../components/panels/Welcome";
 import { ErrorList } from "../components/common/ErrorList";
 import { GitCheckBanner } from "../components/common/GitCheckBanner";
@@ -86,6 +87,7 @@ export default function App() {
     push: () => { if (repo) void operation("Push", (opId) => pushBranch(repo, "origin", null, false, opId)); },
     workingMode: () => setMode("working"),
     historyMode: () => setMode("history"),
+    compareMode: () => setMode("compare"),
     toggleInspector,
     toggleSidebar,
     migrate: () => show("migration"),
@@ -144,6 +146,7 @@ export default function App() {
   useShortcut("mod+,", () => show("settings"), true);
   useShortcut("mod+1", () => setMode("working"));
   useShortcut("mod+2", () => setMode("history"));
+  useShortcut("mod+3", () => setMode("compare"));
   useShortcut("mod+i", () => toggleInspector());
   useShortcut("mod+b", () => toggleSidebar());
 
@@ -164,7 +167,7 @@ export default function App() {
         {sidebarOpen && <Sidebar />}
         {sidebarOpen && <ResizeHandle target="sidebar" />}
         <main id="main" className="main" aria-label="Repository">
-          {repo ? <><ModeSwitcher />{mode === "working" ? <WorkingPanel /> : <HistoryPanel />}</> : <Welcome />}
+          {repo ? <><ModeSwitcher />{mode === "working" ? <WorkingPanel /> : mode === "history" ? <HistoryPanel /> : <ComparePanel />}</> : <Welcome />}
         </main>
         {inspectorOpen && <ResizeHandle target="inspector" />}
         {inspectorOpen && <InspectorDrawer />}

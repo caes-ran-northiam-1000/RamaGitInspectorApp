@@ -3,16 +3,17 @@ import { useLayoutStore, type Mode } from "../../stores/layoutStore";
 const MODES: { id: Mode; label: string; shortcut: string }[] = [
   { id: "working", label: "Working", shortcut: "⌘1" },
   { id: "history", label: "History", shortcut: "⌘2" },
+  { id: "compare", label: "Compare", shortcut: "⌘3" },
 ];
 
 export function ModeSwitcher() {
-  const mode = useLayoutStore((s) => s.mode);
-  const setMode = useLayoutStore((s) => s.setMode);
+  const mode = useLayoutStore((state) => state.mode);
+  const setMode = useLayoutStore((state) => state.setMode);
   return (
     <nav className="mode-switcher" aria-label="Workspace mode">
-      {MODES.map((m) => (
-        <button key={m.id} aria-pressed={mode === m.id} onClick={() => setMode(m.id)} title={m.shortcut}>
-          {m.label}
+      {MODES.map((item) => (
+        <button key={item.id} aria-pressed={mode === item.id} onClick={() => setMode(item.id)} title={item.shortcut}>
+          {item.label}
         </button>
       ))}
     </nav>

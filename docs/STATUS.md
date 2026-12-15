@@ -76,3 +76,16 @@ The following workspace-foundation changes have been added on `caes`:
 The Git file-preview command refuses path traversal and symlink targets outside the selected repository; previews are capped at 1 MiB and identify binary content rather than attempting to render it.
 
 **Verification note:** the baseline results above predate this Wave A change. The current Wave A changes have not been executed through the macOS build/test environment in this update session. Run the full Rust, TypeScript, lint, Vitest, Playwright, and macOS bundle checks before treating the change as release-verified. The added unit tests cover file-tree construction/filtering, tab-state restoration, and list virtualization.
+
+
+## Wave B implementation update — 2026-12-16
+
+Wave B has been implemented on `caes`:
+
+- **Commit history explorer:** message, author, path, date range and changed-content (Git pickaxe `-S`) filters; commit signature status; multi-commit selection and ordered cherry-pick queue.
+- **File history and blame:** per-file `git log --follow` history, line-porcelain attribution, commit detail and historical file diffs. Accessible from the selected file and commit changed-file list.
+- **Compare workspace:** compare branch, tag, or commit references; show changed-file diffs, merge base, and left/right-only commit counts; list commits unique to the compare reference and cherry-pick a selected ordered queue.
+
+The new Git operations resolve commit references before comparison or cherry-pick, validate repository paths, use argument arrays through `GitRunner`, and run mutations under the repository lock. Multi-commit queues are limited to 64 commits.
+
+**Verification status:** Wave B code and integration tests have been committed, but the new work has not been run through the macOS toolchain in this session. Do not interpret the pre-Wave-A baseline test counts above as verification of Wave A or Wave B. Run formatting, whole-workspace Clippy, Rust tests, frontend typecheck/lint/unit tests, Playwright and the macOS app bundle before release.

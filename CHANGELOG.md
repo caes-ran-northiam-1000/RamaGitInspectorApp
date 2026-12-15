@@ -1,12 +1,16 @@
 # Changelog
 
-## Unreleased — Wave A workspace foundation
+## Unreleased — Wave A and Wave B workspace foundation
 - Added multi-repository tabs with tab-specific selection state and workspace view restoration.
 - Added a Git-backed repository file explorer and bounded safe file previews.
 - Added draggable, keyboard-accessible sidebar and inspector splitters with persisted sizes.
 - Added a side-by-side diff layout alongside unified diffs.
 - Virtualized commit history rows and lazy-loaded dialogs.
 - Expanded the command palette into repository search for branches, tags, stashes, recent commits, and file paths.
+- Added advanced commit history filters for message, author, path, date range and Git pickaxe content search.
+- Added rename-following per-file history and line-porcelain blame inspection.
+- Added a Compare workspace for branch, tag and commit refs, including merge-base and ahead/behind counts.
+- Added ordered multi-commit cherry-pick queues from History and Compare, with a 64-commit safety limit.
 
 
 ## 1.0.0

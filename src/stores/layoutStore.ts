@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { useSelectionStore } from "./selectionStore";
 
-export type Mode = "working" | "history";
+export type Mode = "working" | "history" | "compare";
 const KEY = "rama.workspace-layout.v1";
 
 function readLayout() {
@@ -13,7 +13,7 @@ function readLayout() {
     };
     const modeByRepo: Record<string, Mode> = {};
     for (const [path, mode] of Object.entries(value.modeByRepo ?? {})) {
-      if (mode === "working" || mode === "history") modeByRepo[path] = mode;
+      if (mode === "working" || mode === "history" || mode === "compare") modeByRepo[path] = mode;
     }
     return {
       sidebarWidth: Math.min(440, Math.max(180, value.sidebarWidth ?? 260)),
@@ -25,7 +25,6 @@ function readLayout() {
   }
 }
 const initialLayout = readLayout();
-
 function persistLayout(sidebarWidth: number, inspectorWidth: number, modeByRepo: Record<string, Mode>) {
   try { window.localStorage.setItem(KEY, JSON.stringify({ sidebarWidth, inspectorWidth, modeByRepo })); }
   catch { /* Optional workspace preference. */ }

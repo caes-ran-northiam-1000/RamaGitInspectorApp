@@ -41,6 +41,10 @@ npm run tauri dev
 - Unified and side-by-side diffs, with hunk/line staging retained.
 - Searchable commands, branches, tags, stashes, recent commits, and files.
 - Virtualized commit history and lazily loaded dialogs.
+- Filterable commit history (message, author, path, date range and changed-content search).
+- Per-file rename-following history and line-level blame attribution.
+- Three-way reference comparison with merge-base and ahead/behind commit counts.
+- Ordered multi-commit cherry-pick queues from history and compare-only commit ranges.
 
 ## Layout
 - `crates/rama-core`: Git and GitHub engine, no GUI dependencies (see `docs/adr/0004-rama-core-crate.md`)
