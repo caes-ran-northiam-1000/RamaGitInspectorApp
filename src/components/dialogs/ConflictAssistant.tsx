@@ -41,7 +41,7 @@ export function ConflictAssistant() {
   }, [sides.data?.path, sides.data?.working]);
 
   const hasMarkers = content.split("\n").some((line) =>
-    line.startsWith("<<<<<<< ") || line === "=======" || line.startsWith(">>>>>>> "),
+    line.startsWith("<<<<<<< ") || line.startsWith("=======") || line.startsWith(">>>>>>> "),
   );
 
   return (

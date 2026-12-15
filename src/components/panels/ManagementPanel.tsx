@@ -493,7 +493,7 @@ function ConflictWorkbench({ repo }: { repo: string }) {
   });
 
   useEffect(() => { setContent(sides.data?.working ?? ""); }, [sides.data?.path, sides.data?.working]);
-  const hasMarkers = content.split("\n").some((line) => line.startsWith("<<<<<<< ") || line === "=======" || line.startsWith(">>>>>>> "));
+  const hasMarkers = content.split("\n").some((line) => line.startsWith("<<<<<<< ") || line.startsWith("=======") || line.startsWith(">>>>>>> "));
 
   return (
     <section className="management-section">
