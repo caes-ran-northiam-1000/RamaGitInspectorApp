@@ -1,0 +1,111 @@
+//! Rama Git Inspector App desktop shell.
+//!
+//! Registers the command layer and the dialog plugin. All Git and GitHub logic
+//! lives in the `rama-core` crate; this crate only wires it to Tauri.
+
+mod commands;
+mod events;
+mod state;
+
+use commands::{
+    advanced, branches, commits, environment, github, history, journal, recovery, remotes,
+    repository, stashes, status, sync, tags, worktrees,
+};
+use state::AppContext;
+use tauri::Manager;
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&data_dir)?;
+            app.manage(AppContext::new(data_dir));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            repository::open_repository,
+            repository::init_repository,
+            repository::effective_config,
+            repository::recent_repositories,
+            repository::set_recent_pinned,
+            repository::remove_recent,
+            repository::cancel_operation,
+            status::get_status,
+            status::diff_file,
+            status::stage_paths,
+            status::unstage_paths,
+            status::stage_hunks,
+            status::discard_file,
+            history::commit_log,
+            history::commit_detail,
+            history::commit_patch,
+            branches::list_branches,
+            branches::create_branch,
+            branches::checkout_branch,
+            branches::delete_branch,
+            branches::rename_branch,
+            branches::set_upstream,
+            branches::merge_branch,
+            branches::abort_in_progress,
+            commits::create_commit,
+            commits::revert_commit,
+            commits::cherry_pick_commit,
+            remotes::list_remotes,
+            remotes::add_remote,
+            remotes::set_remote_url,
+            remotes::rename_remote,
+            remotes::remove_remote,
+            tags::list_tags,
+            tags::create_tag,
+            tags::delete_tag,
+            tags::push_tag,
+            stashes::list_stashes,
+            stashes::save_stash,
+            stashes::apply_stash,
+            stashes::drop_stash,
+            worktrees::list_worktrees,
+            worktrees::add_worktree,
+            worktrees::remove_worktree,
+            sync::fetch_remote,
+            sync::pull_branch,
+            sync::push_branch,
+            sync::clone_repository,
+            recovery::list_backups,
+            recovery::restore_backup,
+            recovery::delete_backup,
+            recovery::prune_recovery,
+            recovery::list_recovery_patches,
+            recovery::apply_recovery_patch,
+            journal::journal_recent,
+            journal::journal_export,
+            github::github_sign_in_start,
+            github::github_sign_in_poll,
+            github::github_account,
+            github::github_sign_out,
+            github::github_owners,
+            github::github_create_repository,
+            github::github_migration_plan,
+            github::github_migrate,
+            advanced::conflicts_list,
+            advanced::conflict_sides,
+            advanced::conflict_mark_resolved,
+            advanced::conflict_take_side,
+            advanced::rebase_interactive,
+            advanced::push_force_with_lease,
+            advanced::stash_paths,
+            advanced::submodules_list,
+            advanced::lfs_status,
+            advanced::stage_lines,
+            advanced::stash_apply_paths,
+            advanced::operation_status,
+            advanced::operation_continue,
+            advanced::operation_skip,
+            advanced::stash_files,
+            environment::git_environment,
+            environment::watch_repository,
+            environment::unwatch_repository,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Rama Git Inspector App");
+}

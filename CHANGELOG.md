@@ -1,0 +1,24 @@
+# Changelog
+
+## 1.0.0
+- First release identity: `Rama Git Inspector App` 1.0.0, bundle identifier `com.ramagitinspectorapp.rama`.
+- Local-first Git workspace with status and staging, history, branches, remotes, stashes, conflicts, rebase,
+  recovery, the repository watcher, and GitHub integration kept as an optional sign-in.
+- GitHub tokens now use the 1.0.0 bundle identifier keychain service.
+- Added release and signing scripts for macOS app-bundle builds.
+  See `docs/STATUS.md` for verified and deferred behaviour.
+
+## 0.1.0 (second pass)
+- Line-level staging and unstaging.
+- Conflict assistant; interactive rebase (reorder, squash, fixup, drop) with HEAD backed up first.
+- Force push with lease: typed confirmation, backup of the remote tip, refused if the remote moved.
+- Partial stash (save and restore selected paths), submodule status, Git LFS awareness.
+- Filesystem watcher for live refresh; first-run Git version check.
+- Theme and density toggles; word-level diff highlight; commit graph lanes; shortcut sheet (⌘/).
+- Accessibility: focus-visible styles, skip link, axe and contrast checks.
+- Friendlier errors with suggested actions and "Copy diagnostics" (redacted).
+- Playwright end-to-end specs; fuzz tests for the diff parser and redaction; CI runs e2e and clippy on the whole workspace.
+
+## 0.1.0 (third pass)
+- Paused merge, rebase, cherry-pick or revert: continue (refused while conflicts remain), skip a rebase commit, abort, and rebase step progress.
+- Stash: list a stash's files and restore only the chosen ones, keeping the stash.

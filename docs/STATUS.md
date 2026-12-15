@@ -1,0 +1,62 @@
+# Implementation status
+
+Last full verification: 2026-12-15 on macOS, with Node 22 and stable Rust.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Rust format | `cargo fmt --all -- --check` | clean |
+| Rust lints (whole workspace, including the Tauri shell) | `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| Engine tests | `cargo test -p rama-core` | 100 tests pass (unit, advanced, operations, network, safety, commits, status, partial, fuzz) |
+| Frontend types | `npm run typecheck` | clean |
+| Frontend lint | `npm run lint` | clean |
+| Frontend unit and component | `npm test` | 50 tests pass (includes axe-core and contrast checks) |
+| Production build | `npm run build` | succeeds |
+| End to end | `npm run e2e` | 11 specs pass in Chromium (backend mocked) |
+| Keychain round trip | `cargo test -p rama-core --test keychain -- --ignored` | 1 test passes on macOS |
+| macOS app bundle | `npm run tauri build -- --bundles app` | built successfully; ad hoc signature applied |
+
+## Implemented
+- **Git engine (`crates/rama-core`):** runner with cancellation and redacted journal; status; diff;
+  hunk and line-level staging; history; branches; tags; stashes (save selected paths, restore selected paths from a stash);
+  remotes; worktrees; config; commits with hook detection; fetch, pull, push (no force); clone; backups and recovery patches;
+  GitHub device flow, repository creation, migration planner; conflict assistant (list, sides, take side, mark resolved);
+  interactive rebase (reorder, squash, fixup, drop, with HEAD backed up first); force-push-with-lease (typed confirmation,
+  remote tip backed up first, refused if the remote moved); submodule status; Git LFS awareness; filesystem watcher (`notify`:
+  FSEvents on macOS, inotify on Linux); first-run Git version check; in-progress operations (continue, skip a rebase commit,
+  abort, rebase step progress, refused while conflicts remain); listing a stash's files.
+- **Tauri shell (`src-tauri`):** commands for all of the above; per-repo watcher emits `repo-changed`; compiles and passes clippy.
+- **Frontend:** theme toggle (system, light, dark) and density toggle (comfortable, compact) in the context bar; word-level diff highlight;
+  commit graph lanes in History; conflict assistant, rebase, and force-push dialogs; keyboard shortcut sheet (⌘/); focus-visible styles;
+  skip link; reduced-motion rule; Git-too-old banner; friendlier error copy with suggested actions; "Copy diagnostics" (redacted,
+  includes the recent journal); onboarding copy that says GitHub is optional and new repositories are created empty;
+  i18n scaffold with English catalogue and fallback.
+- **Tests:** property-based fuzz tests for the diff parser, path unquoting and redaction; axe-core accessibility checks on the
+  welcome screen, shortcut sheet and preference controls; WCAG contrast checks computed from the real design tokens in light and dark;
+  Playwright specs (including a paused rebase, a paused merge, and restoring chosen files from a stash) for open repository, stage and commit, word highlight, discard with confirmation (and cancel), migration wizard dry run
+  (plan shown, no push), shortcut sheet, theme and density persistence.
+
+## Written but not verified here
+- **GitHub live behaviour**: no `RAMA_GITHUB_CLIENT_ID` was available, so live github.com sign-in was not configured or exercised.
+- **Manual dev-app flows**: watcher, stash restore, conflict assistant, rebase continue/skip/abort and
+  force-push-with-lease are covered by Rust and mocked E2E tests, but the full interactive macOS workflow
+  was not manually exercised with a test remote.
+- **Other macOS versions**: the bundle was launched only on this macOS host.
+- **Apple signing**: no signing or notarization credentials were available; the release uses an ad hoc signature.
+- **App icon**: the committed icon set remains placeholder artwork derived from the existing 512 x 512
+  PNG; no 1024 x 1024 source PNG was supplied for `npx tauri icon`.
+- **FSEvents on macOS:** the watcher is tested on Linux (inotify). The same `notify` API selects FSEvents on macOS; confirm on a Mac.
+- **Playwright against the real app:** the specs run the real frontend with a scripted backend, not the Tauri binary.
+- **GitHub live behaviour:** no test contacts github.com.
+- **Signed release build:** `scripts/build-macos.sh` and `release.yml` have never run; they need Apple credentials.
+
+## Not implemented
+- **Tauri auto-update with signed manifests.** This needs an update endpoint and a signing key pair that only you can create and hold.
+  Once they exist, add `tauri-plugin-updater`, set the public key and endpoint in `tauri.conf.json`, and sign each release.
+- **Hunk-level stash, submodule actions (init, update), and LFS file actions.** These are views and awareness only.
+- **Localisation beyond English.** The scaffold is in place; no other language ships.
+
+## Suggested next steps
+- Add Playwright coverage for line staging and the rebase planner.
+- Add a visual regression check for the two themes and both densities.
+- Run the keychain test and the signed build on a Mac before the first release.
+- Set up the updater once you have a signing key and an update host.

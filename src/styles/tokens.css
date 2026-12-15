@@ -1,0 +1,69 @@
+/* Design tokens. Light is the default; dark follows the system or an explicit choice. */
+:root {
+  color-scheme: light dark;
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --bg: #f6f7f9;
+  --bg-elevated: #ffffff;
+  --bg-sunken: #eceef2;
+  --border: #d6dae1;
+  --text: #1d2330;
+  --text-muted: #5b6474;
+  --accent: #2857c5;
+  --accent-text: #ffffff;
+  --danger: #b42318;
+  --warning: #9a6700;
+  --success: #1a7f37;
+  --add-bg: #e6f6ec;
+  --add-text: #116329;
+  --remove-bg: #fdeceb;
+  --remove-text: #8a1c14;
+  --hunk-bg: #eef3fb;
+  --focus: #2857c5;
+  --radius: 8px;
+  --gutter: 16px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14171d;
+    --bg-elevated: #1b1f27;
+    --bg-sunken: #10131a;
+    --border: #2d333e;
+    --text: #e6e9ef;
+    --text-muted: #9aa3b2;
+    --accent: #6d97f0;
+    --accent-text: #0c1322;
+    --danger: #ff8a80;
+    --warning: #f0c060;
+    --success: #6fd38b;
+    --add-bg: #12301f;
+    --add-text: #8be0a8;
+    --remove-bg: #3a1a19;
+    --remove-text: #ffb1a9;
+    --hunk-bg: #1d2636;
+    --focus: #6d97f0;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #14171d;
+  --bg-elevated: #1b1f27;
+  --bg-sunken: #10131a;
+  --border: #2d333e;
+  --text: #e6e9ef;
+  --text-muted: #9aa3b2;
+  --accent: #6d97f0;
+  --accent-text: #0c1322;
+  --danger: #ff8a80;
+  --warning: #f0c060;
+  --success: #6fd38b;
+  --add-bg: #12301f;
+  --add-text: #8be0a8;
+  --remove-bg: #3a1a19;
+  --remove-text: #ffb1a9;
+  --hunk-bg: #1d2636;
+  --focus: #6d97f0;
+}

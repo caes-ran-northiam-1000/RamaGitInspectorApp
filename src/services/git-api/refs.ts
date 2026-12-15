@@ -1,0 +1,37 @@
+import { call } from "./client";
+import type { BackupRef, BranchInfo, RemoteInfo, StashEntry, TagInfo, WorktreeRecord } from "../../types/refs";
+
+export const listBranches = (repo: string) => call<BranchInfo[]>("list_branches", { repo });
+export const createBranch = (repo: string, name: string, start: string | null, checkout: boolean) =>
+  call<void>("create_branch", { repo, name, start, checkout });
+export const checkoutBranch = (repo: string, target: string, isRemote: boolean) =>
+  call<void>("checkout_branch", { repo, target, isRemote });
+export const deleteBranch = (repo: string, name: string, force: boolean) =>
+  call<string>("delete_branch", { repo, name, force });
+export const setUpstream = (repo: string, branch: string, upstream: string) =>
+  call<void>("set_upstream", { repo, branch, upstream });
+export const mergeBranch = (repo: string, source: string) => call<void>("merge_branch", { repo, source });
+export const abortInProgress = (repo: string) => call<void>("abort_in_progress", { repo });
+
+export const listTags = (repo: string) => call<TagInfo[]>("list_tags", { repo });
+export const createTag = (repo: string, name: string, target: string | null, message: string | null) =>
+  call<void>("create_tag", { repo, name, target, message });
+export const deleteTag = (repo: string, name: string) => call<string>("delete_tag", { repo, name });
+
+export const listRemotes = (repo: string) => call<RemoteInfo[]>("list_remotes", { repo });
+export const addRemote = (repo: string, name: string, url: string) => call<void>("add_remote", { repo, name, url });
+export const removeRemote = (repo: string, name: string) => call<void>("remove_remote", { repo, name });
+
+export const listStashes = (repo: string) => call<StashEntry[]>("list_stashes", { repo });
+export const saveStash = (repo: string, message: string | null, includeUntracked: boolean) =>
+  call<void>("save_stash", { repo, message, includeUntracked });
+export const applyStash = (repo: string, index: number, pop: boolean) =>
+  call<void>("apply_stash", { repo, index, pop });
+export const dropStash = (repo: string, index: number) => call<string>("drop_stash", { repo, index });
+
+export const listWorktrees = (repo: string) => call<WorktreeRecord[]>("list_worktrees", { repo });
+
+export const listBackups = (repo: string) => call<BackupRef[]>("list_backups", { repo });
+export const restoreBackup = (repo: string, refName: string, newBranch: string) =>
+  call<void>("restore_backup", { repo, refName, newBranch });
+export const deleteBackup = (repo: string, refName: string) => call<void>("delete_backup", { repo, refName });

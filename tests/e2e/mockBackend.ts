@@ -1,0 +1,111 @@
+/**
+ * A scripted stand-in for the Tauri backend, injected before the app loads.
+ * It answers the same command names with the same shapes as the Rust layer, and
+ * records every call so specs can assert on what the UI asked for.
+ *
+ * It is a function body serialized into the page, so it must not close over
+ * anything from this file.
+ */
+export function installMockBackend(): void {
+  type Entry = { path: string; staged: string | null; unstaged: string | null; untracked: boolean; conflicted: boolean; submodule: boolean; orig_path: null };
+  const state = {
+    repo: "/mock/demo",
+    staged: [] as Entry[],
+    unstaged: [
+      { path: "src/app.ts", staged: null, unstaged: "modified", untracked: false, conflicted: false, submodule: false, orig_path: null },
+    ] as Entry[],
+    operation: null as null | { kind: string; current: number | null; total: number | null; conflicts: number; can_skip: boolean },
+    stashes: [] as { index: number; name: string; subject: string }[],
+    calls: [] as { cmd: string; args: unknown }[],
+    unhandled: [] as string[],
+  };
+  const entry = (path: string) => ({ path, staged: null, unstaged: "modified", untracked: false, conflicted: false, submodule: false, orig_path: null });
+  const status = () => ({
+    branch: { oid: "abc1234", head: "main", upstream: null, ahead: 0, behind: 0 },
+    staged: state.staged,
+    unstaged: state.unstaged,
+    untracked: [],
+    conflicted: [],
+    in_progress: { merge: state.operation?.kind === "merge", rebase: state.operation?.kind === "rebase", cherry_pick: false, revert: false },
+    clean: state.staged.length === 0 && state.unstaged.length === 0,
+  });
+  const repoInfo = () => ({
+    path: state.repo, name: "demo", kind: "normal", git_dir: state.repo + "/.git", common_dir: state.repo + "/.git",
+    head_branch: "main", head_oid: "abc1234", unborn: false, detached: false, read_only: false,
+  });
+  const diff = (path: string) => [{
+    path, old_path: null, is_binary: false, is_new: false, is_deleted: false, is_rename: false,
+    hunks: [{
+      index: 0, header: "@@ -1,2 +1,2 @@", old_start: 1, old_lines: 2, new_start: 1, new_lines: 2, additions: 1, deletions: 1, raw: "",
+      lines: [
+        { kind: "context", old_no: 1, new_no: 1, text: "import a" },
+        { kind: "remove", old_no: 2, new_no: null, text: "const count = 1;" },
+        { kind: "add", old_no: null, new_no: 2, text: "const total = 1;" },
+      ],
+    }],
+  }];
+  const branches = [{ name: "main", full_name: "refs/heads/main", is_remote: false, is_current: true, oid: "abc1234", upstream: null, ahead: 0, behind: 0, gone: false, committed_unix: 1700000000, subject: "Initial commit" }];
+  const answers: Record<string, (args: any) => unknown> = {
+    get_status: () => status(),
+    open_repository: () => repoInfo(),
+    recent_repositories: () => [],
+    effective_config: () => [],
+    commit_log: () => [{ sha: "abc1234abc1234abc1234abc1234abc1234abc12", short_sha: "abc1234", parents: [], author_name: "Dev", author_email: "d@example.com", author_unix: 1700000000, refs: ["main"], signature: "N", subject: "Initial commit" }],
+    list_branches: () => branches,
+    list_remotes: () => [],
+    list_tags: () => [],
+    list_stashes: () => state.stashes,
+    operation_status: () => state.operation ?? { kind: null, current: null, total: null, conflicts: 0, can_skip: false },
+    operation_continue: () => { state.operation = null; return null; },
+    operation_skip: () => { state.operation = null; return null; },
+    stash_files: () => ["src/app.ts", "src/lib.ts"],
+    stash_apply_paths: () => null,
+    list_worktrees: () => [],
+    list_backups: () => [],
+    list_recovery_patches: () => [],
+    journal_recent: () => [],
+    submodules_list: () => [],
+    lfs_status: () => ({ installed: false, version: null, patterns: [], tracked_files: null }),
+    git_environment: () => ({ installed: true, version: "git version 2.43.0", supported: true, minimum: "2.31.0", message: "ok" }),
+    watch_repository: () => null,
+    unwatch_repository: () => null,
+    diff_file: ({ path }: { path: string }) => diff(path),
+    stage_paths: ({ paths }: { paths: string[] }) => {
+      for (const p of paths) {
+        const e = state.unstaged.find((x) => x.path === p);
+        if (e) { state.unstaged = state.unstaged.filter((x) => x !== e); state.staged.push({ ...e, staged: "modified", unstaged: null }); }
+      }
+      return null;
+    },
+    unstage_paths: () => null,
+    discard_file: ({ path }: { path: string }) => { state.unstaged = state.unstaged.filter((x) => x.path !== path); return "backup"; },
+    create_commit: ({ message }: { message: string }) => { state.staged = []; return "def5678"; },
+    github_account: () => ({ login: "octo", id: 1, name: null, avatar_url: null }),
+    github_owners: () => ({ user: { login: "octo", id: 1, name: null, avatar_url: null }, owners: [{ login: "octo", kind: "user" }] }),
+    github_create_repository: ({ name }: { name: string }) => ({ full_name: `octo/${name}`, html_url: "", clone_url: "", ssh_url: "", default_branch: "main", private: true }),
+    github_migration_plan: () => ({ target_url: "https://github.com/octo/demo.git", remote_name: "origin", previous_origin_url: null, remote_ref_count: 0, blockers: [], refs: [{ name: "refs/heads/main", local_oid: "abc1234", remote_oid: null, action: { action: "create" } }] }),
+    github_migrate: () => { throw { kind: "unknown", message: "dry run must not migrate", details: null, suggested_actions: [], recoverable: true }; },
+    "plugin:dialog|open": () => state.repo,
+    "plugin:event|listen": () => 1,
+    "plugin:event|unlisten": () => null,
+  };
+  const w = window as unknown as Record<string, unknown>;
+  w.__RAMA_MOCK__ = state;
+  w.__TAURI_INTERNALS__ = {
+    invoke: async (cmd: string, args?: any) => {
+      state.calls.push({ cmd, args });
+      const handler = answers[cmd];
+      if (!handler) {
+        state.unhandled.push(cmd);
+        return null;
+      }
+      return handler(args ?? {});
+    },
+    transformCallback: (cb: (...a: unknown[]) => void) => {
+      const id = Math.floor(Math.random() * 1e9);
+      (w as Record<string, unknown>)[`_${id}`] = cb;
+      return id;
+    },
+    metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
+  };
+}

@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = ["crates/rama-core", "src-tauri"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.77"
+license = "UNLICENSED"
+authors = ["Rama Git Inspector contributors"]
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["process", "io-util", "sync", "time", "rt", "macros", "fs"] }
+rama-core = { path = "crates/rama-core" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
