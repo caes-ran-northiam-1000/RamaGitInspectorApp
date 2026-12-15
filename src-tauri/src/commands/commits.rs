@@ -6,7 +6,11 @@ use tauri::{AppHandle, State};
 
 #[tauri::command]
 pub async fn create_commit(
-    app: AppHandle, state: State<'_, AppContext>, repo: String, message: String, amend: bool,
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    message: String,
+    amend: bool,
 ) -> CmdResult<String> {
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
@@ -17,7 +21,10 @@ pub async fn create_commit(
 
 #[tauri::command]
 pub async fn revert_commit(
-    app: AppHandle, state: State<'_, AppContext>, repo: String, rev: String,
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    rev: String,
 ) -> CmdResult<()> {
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
@@ -28,7 +35,10 @@ pub async fn revert_commit(
 
 #[tauri::command]
 pub async fn cherry_pick_commit(
-    app: AppHandle, state: State<'_, AppContext>, repo: String, rev: String,
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    rev: String,
 ) -> CmdResult<()> {
     cherry_pick_commits(app, state, repo, vec![rev]).await
 }

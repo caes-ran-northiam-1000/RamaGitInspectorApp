@@ -32,18 +32,19 @@ export function ComparePanel() {
   }, [branches.data, tags.data]);
 
   const currentOid = branches.data?.find((branch) => branch.is_current)?.oid;
+  const distinctBranch = branches.data?.find(
+    (branch) => !branch.is_current && branch.oid !== currentOid,
+  );
+  const distinctTag = tags.data?.find((tag) => tag.oid !== currentOid);
   const fallback =
-    branches.data?.find((branch) => !branch.is_current && branch.oid !== currentOid)?.full_name ??
-    (tags.data?.find((tag) => tag.oid !== currentOid)
-      ? `refs/tags/${tags.data.find((tag) => tag.oid !== currentOid)!.name}`
-      : undefined) ??
+    distinctBranch?.full_name ??
+    (distinctTag ? `refs/tags/${distinctTag.name}` : undefined) ??
     branches.data?.find((branch) => branch.oid !== currentOid)?.full_name ??
     "";
 
   useEffect(() => {
     if (!right && fallback) setRight(fallback);
-    else if (right && !refs.some((item) => item.value === right)) setRight(fallback);
-  }, [right, fallback, refs]);
+  }, [right, fallback]);
   useEffect(() => { setQueued([]); }, [left, right]);
 
   const comparison = useQuery({
@@ -55,7 +56,7 @@ export function ComparePanel() {
 
   const rightOnly = useQuery({
     queryKey: repoKey(repo ?? "", "compare-commits", left, right),
-    queryFn: () => commitLog({ repo: repo!, limit: 100, skip: 0, rev: `${left}..${right}`, signatures: true }),
+    queryFn: () => commitLog({ repo: repo!, limit: 100, skip: 0, rev: `${left}..${right}`, signatures: false }),
     enabled: Boolean(repo && left && right && left !== right),
     staleTime: 5_000,
   });
@@ -81,19 +82,19 @@ export function ComparePanel() {
       <div className="compare-toolbar">
         <div className="compare-reference">
           <label htmlFor="compare-left">Base reference</label>
-          <select id="compare-left" value={left} onChange={(event) => setLeft(event.target.value)}>
-            {refs.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select>
+          <input id="compare-left" list="compare-reference-options" value={left}
+            onChange={(event) => setLeft(event.target.value)} placeholder="Branch, tag or commit SHA…" />
         </div>
         <span className="compare-arrow" aria-hidden="true">→</span>
         <div className="compare-reference">
           <label htmlFor="compare-right">Compare against</label>
-          <select id="compare-right" value={right} onChange={(event) => setRight(event.target.value)}>
-            <option value="">Choose reference…</option>
+          <input id="compare-right" list="compare-reference-options" value={right}
+            onChange={(event) => setRight(event.target.value)} placeholder="Branch, tag or commit SHA…" />
+          <datalist id="compare-reference-options">
             {refs.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select>
+          </datalist>
         </div>
-        <span className="muted compare-hint">Diff direction: base → compare. Commit queue applies compare-only commits to the checked-out branch.</span>
+        <span className="muted compare-hint">Type a branch, tag or commit SHA. Diff direction: base → compare; queue applies compare-only commits to the checked-out branch.</span>
       </div>
       {left === right && right && <EmptyState>Choose two different references.</EmptyState>}
       {comparison.isLoading && <EmptyState>Comparing references…</EmptyState>}

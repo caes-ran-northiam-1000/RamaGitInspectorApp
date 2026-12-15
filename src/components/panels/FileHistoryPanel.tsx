@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { useSelectionStore } from "../../stores/selectionStore";
 import { repoKey } from "../../hooks/useRepository";
 import { fileBlame, fileHistory, commitDetail, commitPatch } from "../../services/git-api/history";
@@ -12,11 +13,12 @@ import { relativeTime } from "../../utils/format";
 
 export function FileHistoryPanel({ repo, path }: { repo: string; path: string }) {
   const selectedCommit = useSelectionStore((state) => state.commit);
+  const [limit, setLimit] = useState(100);
   const selectCommit = useSelectionStore((state) => state.selectCommit);
   const setHistoryPath = useSelectionStore((state) => state.setHistoryPath);
   const commits = useQuery({
-    queryKey: repoKey(repo, "file-history", path),
-    queryFn: () => fileHistory(repo, path, 300, 0),
+    queryKey: repoKey(repo, "file-history", path, String(limit)),
+    queryFn: () => fileHistory(repo, path, limit, 0),
   });
   const active = commits.data?.find((commit) => commit.sha === selectedCommit) ?? commits.data?.[0];
   const detail = useQuery({
@@ -65,6 +67,11 @@ export function FileHistoryPanel({ repo, path }: { repo: string; path: string })
                 </button>
               )} />
           )}
+          {(commits.data?.length ?? 0) >= limit && limit < 500 && (
+            <button style={{ marginTop: 8 }} onClick={() => setLimit((value) => Math.min(500, value + 100))}>
+              Load more file history
+            </button>
+          )}
         </div>
         <div className="pane" aria-label="File history details">
           {active && detail.data ? <>
@@ -85,16 +92,27 @@ export function FileHistoryPanel({ repo, path }: { repo: string; path: string })
           {blame.isFetching && <p className="muted">Loading blame…</p>}
           {blame.data && <>
             <h3 className="section-title">Line attribution ({blame.data.length} lines)</h3>
-            <div className="blame-table" role="list" aria-label="Git blame lines">
-              {blame.data.map((line) => (
-                <div className="blame-row" role="listitem" key={`${line.line_number}-${line.sha}`}>
-                  <button className="blame-commit mono" title={line.summary} disabled={/^0+$/.test(line.sha)} onClick={() => selectCommit(line.sha)}>{line.short_sha}</button>
+            <VirtualList
+              items={blame.data}
+              itemHeight={25}
+              height={360}
+              label="Git blame lines"
+              renderItem={(line) => (
+                <div className="blame-row">
+                  <button
+                    className="blame-commit mono"
+                    title={line.summary}
+                    disabled={/^0+$/.test(line.sha)}
+                    onClick={() => selectCommit(line.sha)}
+                  >
+                    {line.short_sha}
+                  </button>
                   <span className="blame-author" title={line.author_email}>{line.author}</span>
                   <span className="blame-line-number">{line.line_number}</span>
                   <code>{line.content || " "}</code>
                 </div>
-              ))}
-            </div>
+              )}
+            />
           </>}
           {blame.error && <p className="muted" role="status">Blame is unavailable for this file. Try a committed text file.</p>}
         </div>

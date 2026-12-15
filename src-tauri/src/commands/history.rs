@@ -5,6 +5,7 @@ use rama_core::history::{self, BlameLine, CommitDetail, CompareResult, LogOption
 use rama_core::parse::log::CommitSummary;
 use tauri::State;
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn commit_log(
     state: State<'_, AppContext>,

@@ -23,6 +23,7 @@ interface HistoryFilters {
   pickaxe: string;
   since: string;
   until: string;
+  signatures: boolean;
 }
 
 function LaneCell({ lane, passing, parentLanes, width }: { lane: number; passing: number[]; parentLanes: number[]; width: number }) {
@@ -54,10 +55,10 @@ function CommitHistoryPanel({ repo }: { repo: string }) {
   const setHistoryPath = useSelectionStore((state) => state.setHistoryPath);
   const [limit, setLimit] = useState(PAGE);
   const [draft, setDraft] = useState<HistoryFilters>({
-    grep: "", author: "", path: "", pickaxe: "", since: "", until: "",
+    grep: "", author: "", path: "", pickaxe: "", since: "", until: "", signatures: false,
   });
   const [filters, setFilters] = useState<HistoryFilters>({
-    grep: "", author: "", path: "", pickaxe: "", since: "", until: "",
+    grep: "", author: "", path: "", pickaxe: "", since: "", until: "", signatures: false,
   });
   const [queued, setQueued] = useState<string[]>([]);
   const [fileForPatch, setFileForPatch] = useState<string | null>(null);
@@ -70,7 +71,7 @@ function CommitHistoryPanel({ repo }: { repo: string }) {
     queryKey: repoKey(repo, "history-search", String(limit), filters.grep, filters.author, filters.path,
       filters.pickaxe, filters.since, filters.until),
     queryFn: () => commitLog({
-      repo, limit: Math.min(limit, 500), skip: 0, signatures: true,
+      repo, limit: Math.min(limit, 500), skip: 0, signatures: filters.signatures,
       grep: filters.grep || null,
       author: filters.author || null,
       path: filters.path || null,
@@ -116,7 +117,7 @@ function CommitHistoryPanel({ repo }: { repo: string }) {
   });
 
   const clearFilters = () => {
-    const empty = { grep: "", author: "", path: "", pickaxe: "", since: "", until: "" };
+    const empty = { grep: "", author: "", path: "", pickaxe: "", since: "", until: "", signatures: false };
     setDraft(empty);
     setFilters(empty);
     setQueued([]);
@@ -138,6 +139,7 @@ function CommitHistoryPanel({ repo }: { repo: string }) {
             <label>Code change contains <input value={draft.pickaxe} placeholder="Search added/removed text…" onChange={(event) => setDraft({ ...draft, pickaxe: event.target.value })} /></label>
             <label>From <input type="date" value={draft.since} onChange={(event) => setDraft({ ...draft, since: event.target.value })} /></label>
             <label>Until <input type="date" value={draft.until} onChange={(event) => setDraft({ ...draft, until: event.target.value })} /></label>
+            <label className="history-signature-filter"><input type="checkbox" checked={draft.signatures} onChange={(event) => setDraft({ ...draft, signatures: event.target.checked })} /> Verify commit signatures (slower)</label>
           </div>
           <div className="row" style={{ gap: 8, marginTop: 8 }}>
             <button className="primary" onClick={applyFilters}>Apply filters</button>

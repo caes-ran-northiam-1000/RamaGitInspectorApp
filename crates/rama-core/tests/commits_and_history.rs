@@ -104,11 +104,12 @@ async fn file_history_blame_and_reference_comparison_are_available() {
     git(&fx.repo, &["add", "README.md"]);
     git(&fx.repo, &["commit", "-q", "-m", "Update readme"]);
 
-    let history = rama_core::history::file_history(&fx.runner, &fx.repo, "README.md", 50, 0)
-        .await
-        .unwrap();
-    assert_eq!(history.len(), 2);
-    assert_eq!(history[0].subject, "Update readme");
+    let file_commits =
+        rama_core::history::file_history(&fx.runner, &fx.repo, "README.md", 50, 0)
+            .await
+            .unwrap();
+    assert_eq!(file_commits.len(), 2);
+    assert_eq!(file_commits[0].subject, "Update readme");
 
     let blame = rama_core::history::file_blame(&fx.runner, &fx.repo, "README.md")
         .await
@@ -118,15 +119,16 @@ async fn file_history_blame_and_reference_comparison_are_available() {
     assert_eq!(blame[0].content, "# Test");
     assert_eq!(blame[1].summary, "Update readme");
 
-    let initial = history[0].sha.clone();
+    let initial = file_commits[0].sha.clone();
     git(&fx.repo, &["branch", "snapshot", initial.as_str()]);
     write(&fx.repo, "README.md", "# Test\nSecond line\nThird line\n");
     git(&fx.repo, &["add", "README.md"]);
     git(&fx.repo, &["commit", "-q", "-m", "Add third line"]);
 
-    let comparison = rama_core::history::compare_refs(&fx.runner, &fx.repo, "snapshot", "HEAD")
-        .await
-        .unwrap();
+    let comparison =
+        rama_core::history::compare_refs(&fx.runner, &fx.repo, "snapshot", "HEAD")
+            .await
+            .unwrap();
     assert_eq!(comparison.left_only, 0);
     assert_eq!(comparison.right_only, 1);
     assert_eq!(comparison.files.len(), 1);
@@ -142,6 +144,7 @@ async fn ordered_multi_commit_cherry_pick_resolves_refs_before_mutation() {
     git(&fx.repo, &["add", "one.txt"]);
     git(&fx.repo, &["commit", "-q", "-m", "First queued change"]);
     let first = git(&fx.repo, &["rev-parse", "HEAD"]);
+
     write(&fx.repo, "two.txt", "two\n");
     git(&fx.repo, &["add", "two.txt"]);
     git(&fx.repo, &["commit", "-q", "-m", "Second queued change"]);
@@ -156,12 +159,20 @@ async fn ordered_multi_commit_cherry_pick_resolves_refs_before_mutation() {
     .await
     .unwrap();
 
-    assert_eq!(git(&fx.repo, &["log", "-2", "--format=%s"]).lines().collect::<Vec<_>>(),
-        vec!["Second queued change", "First queued change"]);
-    assert_eq!(std::fs::read_to_string(fx.repo.join("one.txt")).unwrap(), "one\n");
-    assert_eq!(std::fs::read_to_string(fx.repo.join("two.txt")).unwrap(), "two\n");
+    let subjects = git(&fx.repo, &["log", "-2", "--format=%s"]);
+    assert_eq!(
+        subjects.lines().collect::<Vec<_>>(),
+        vec!["Second queued change", "First queued change"]
+    );
+    assert_eq!(
+        std::fs::read_to_string(fx.repo.join("one.txt")).unwrap(),
+        "one\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(fx.repo.join("two.txt")).unwrap(),
+        "two\n"
+    );
 }
-
 
 #[tokio::test]
 async fn history_filters_combine_message_author_path_and_changed_content() {
