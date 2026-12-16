@@ -11,14 +11,19 @@ fail() {
 [[ "$(uname -s)" == "Darwin" ]] || fail "The desktop app build is macOS-only."
 [[ "$(uname -m)" == "arm64" ]] || fail "Apple Silicon arm64 is required; detected $(uname -m)."
 
+MACOS_VERSION="$(sw_vers -productVersion)"
+MACOS_MAJOR="${MACOS_VERSION%%.*}"
+(( MACOS_MAJOR >= 14 )) || fail "The full local Playwright verification suite requires macOS 14 (Sonoma) or newer; detected $MACOS_VERSION. The built app's deployment target remains macOS 12."
+
 for tool in git node npm rustup rustc cargo xcodebuild xcode-select xcrun codesign ditto shasum; do
   command -v "$tool" >/dev/null 2>&1 || fail "Missing required tool: $tool"
 done
 
 node - <<'NODE'
 const [major, minor] = process.versions.node.split(".").map(Number);
-if (major < 22 || (major === 22 && minor < 12)) {
-  console.error(`Node.js 22.12 or newer is required; found ${process.versions.node}.`);
+const supported = (major === 22 && minor >= 12) || major === 24 || major === 26;
+if (!supported) {
+  console.error(`Use Node.js 22.12+ (recommended), 24.x or 26.x; found ${process.versions.node}.`);
   process.exit(1);
 }
 NODE
