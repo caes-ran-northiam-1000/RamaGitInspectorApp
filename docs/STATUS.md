@@ -1,6 +1,23 @@
 # Implementation status
 
-Last full verification of the pre-Wave-A baseline: 2026-12-15 on macOS, with Node 22 and stable Rust.
+## Current verification state — 2026-12-16
+
+Waves A–D are implemented on `caes`, but they must not be described as release-verified until the new Apple-Silicon pipeline completes. The first hosted CI attempt stopped at `cargo fmt --all -- --check` before compilation or tests; the first dependency audit stopped on the vulnerable npm dependency tree before Cargo auditing. The historical verification table below is the pre-Wave-A baseline only and does not verify the later waves.
+
+The next validation pass refreshes the npm lockfile from the pinned manifest, normalizes Rust formatting, runs the complete workspace/frontend/E2E/build gates, and audits npm and Cargo dependencies independently. The local equivalent is:
+
+```sh
+git switch caes
+git pull --ff-only origin caes
+nvm install 22
+nvm use 22
+npm run doctor:macos
+npm run verify:local
+npm run build:macos
+```
+
+
+Historical pre-Wave-A baseline (not verification of Waves A–D), last run: 2026-12-15 on macOS, with Node 22 and stable Rust.
 
 | Check | Command | Result |
 | --- | --- | --- |

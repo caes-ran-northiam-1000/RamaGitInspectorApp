@@ -61,8 +61,6 @@ jobs:
         run: |
           VERSION="$(node -p "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).version")"
           test "v$VERSION" = "$GITHUB_REF_NAME"
-      - name: Install npm dependencies
-        run: npm ci
       - name: Build, verify, test and package
         run: ./scripts/build-macos.sh
       - name: Upload unsigned/signed release files

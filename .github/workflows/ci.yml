@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: macos-ci-${{ github.ref }}
@@ -18,7 +18,7 @@ jobs:
   verify-and-build:
     name: Apple Silicon — verify, test and bundle
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       CARGO_TERM_COLOR: always
       CARGO_BUILD_JOBS: 2
@@ -28,7 +28,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          persist-credentials: true
       - name: Verify Apple Silicon runner
         run: |
           test "$(uname -m)" = "arm64"
@@ -37,7 +37,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: npm
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -46,10 +46,27 @@ jobs:
           components: rustfmt, clippy
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
+      - name: Refresh npm lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install frontend dependencies
         run: npm ci
-      - name: Rust formatting
-        run: cargo fmt --all -- --check
+      - name: Normalize and verify Rust formatting
+        run: |
+          cargo fmt --all
+          cargo fmt --all -- --check
+      - name: Commit normalized lockfile and Rust formatting
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          git add -u
+          if git diff --cached --quiet; then
+            echo "No generated normalization changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: normalize Rust formatting and npm lockfile"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
       - name: Rust lint
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Rust tests

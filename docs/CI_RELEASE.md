@@ -2,11 +2,27 @@
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on pushes and pull requests targeting `caes` or `main`. It uses GitHub's `macos-26` standard hosted runner and asserts `uname -m` is `arm64`. The dependency audit runs separately on `ubuntu-latest` because it needs no Apple-specific toolchain. Rust compilation is limited to two concurrent jobs to keep memory pressure predictable on the standard M1 runner. It runs Rust formatting, Clippy and workspace tests; TypeScript checks and lint; Vitest; Playwright; the production frontend build; asset budgets; a reproducible Git CLI benchmark; and a Tauri macOS app-bundle build. The unsigned app archive and benchmark JSON are uploaded as a short-lived artifact.
+`.github/workflows/ci.yml` runs on pushes and pull requests targeting `caes` or `main`. It uses GitHub's `macos-26` standard hosted runner and asserts `uname -m` is `arm64`. The dependency audit runs separately on `ubuntu-latest` because it needs no Apple-specific toolchain. Rust compilation is limited to two concurrent jobs to keep memory pressure predictable on the standard M1 runner. It normalizes Rust formatting, refreshes the npm lockfile from the manifest, then runs Rust formatting verification, Clippy and workspace tests; TypeScript checks and lint; Vitest; Playwright; the production frontend build; asset budgets; a reproducible Git CLI benchmark; and a Tauri macOS app-bundle build. On direct pushes to a repository-owned target branch, any formatter/lockfile normalization is committed before the remaining gates execute. The unsigned app archive and benchmark JSON are uploaded as a short-lived artifact.
 
-`.github/workflows/security.yml` runs npm production dependency audit and Cargo advisory audit on pushes, pull requests, manual dispatch, and a weekly schedule.
+`.github/workflows/security.yml` audits the complete npm dependency tree (including development and test tooling) and runs Cargo advisory scanning as an independent job on pushes, pull requests, manual dispatch, and a weekly schedule.
 
 The workflow's `RAMA_GITHUB_CLIENT_ID` is an optional repository variable. If it is absent, local Git functionality still builds and tests; GitHub device-flow sign-in reports that it is not configured.
+
+## Local Apple Silicon setup
+
+Use Node.js 22.12 or newer, the stable Rust toolchain, Git 2.31 or newer, and Xcode Command Line Tools. From a checkout of `caes`, run:
+
+```sh
+git switch caes
+git pull --ff-only origin caes
+nvm install 22
+nvm use 22
+npm run doctor:macos
+npm run verify:local
+npm run build:macos
+```
+
+The verification script performs a clean `npm ci`, Rust formatting/Clippy/tests, TypeScript/lint/Vitest/Playwright, frontend build, size budgets and the Git benchmark. The build script then creates and verifies the Apple Silicon app archive. See the repository README for the shorter development run path.
 
 ## First-run setup
 
