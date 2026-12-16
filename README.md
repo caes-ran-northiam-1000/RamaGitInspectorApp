@@ -88,7 +88,7 @@ GitHub is optional. Configure a GitHub App Client ID and the required permission
 - `npm run check:bundle` enforces JavaScript, CSS and total asset budgets after `npm run build`.
 - `npm run benchmark:git` measures Git status, history, diff and tracked-file indexing on a synthetic 1,200-file repository; the JSON result is written under `performance-results/`.
 - GitHub Actions runs the full Apple-Silicon CI/build pipeline on `macos-26`, and an independent weekly npm/Cargo advisory audit.
-- The npm lockfile is refreshed from the pinned package manifest before clean CI installs; the Rust workspace is formatted and checked before compilation.
+- CI and local verification install from the committed `package-lock.json` with `npm ci`; CI does not mutate source or dependency locks. npm's full dependency audit and Cargo's advisory audit run as independent workflow jobs.
 - Tag builds create a draft GitHub Release with the arm64 archive and SHA-256 checksum. Archives are marked unsigned unless Developer ID signing and notarization secrets are configured.
 
 ## Layout
