@@ -20,8 +20,6 @@ jobs:
   npm-audit:
     name: Audit all npm dependencies
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -31,33 +29,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Pin npm CLI for deterministic lockfile generation
-        run: npm install --global npm@11.21.3
-      - name: Resolve and refresh lockfile
-        run: |
-          rm -f package-lock.json
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install clean dependency tree
         run: npm ci
       - name: Audit complete npm dependency tree
         run: npm audit --audit-level=low
-      - name: Commit refreshed npm lockfile
-        if: github.event_name == 'push' && github.ref_name == 'caes'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if git diff --quiet -- package-lock.json; then
-            echo "The committed lockfile is already current."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          git commit -m "chore: refresh npm lockfile"
-          AUTH="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" push origin "HEAD:${GITHUB_REF_NAME}"
-
   cargo-audit:
     name: Audit Rust dependencies
     runs-on: ubuntu-latest
