@@ -8,6 +8,9 @@ cd "$(dirname "$0")/.."
 echo "\n== Install exact frontend dependency tree =="
 npm ci
 
+echo "\n== Complete npm dependency audit =="
+npm audit --audit-level=low
+
 echo "\n== Rust formatting =="
 cargo fmt --all -- --check
 
