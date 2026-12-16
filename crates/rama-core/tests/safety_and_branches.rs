@@ -168,7 +168,7 @@ async fn worktree_create_and_remove_are_available() {
     assert_eq!(entries.len(), 2);
     assert!(entries
         .iter()
-        .any(|item| item.path == path.to_string_lossy().to_string()));
+        .any(|item| item.path == path.to_string_lossy()));
 
     rama_core::worktrees::remove(&fx.runner, &fx.repo, path.to_str().unwrap())
         .await
