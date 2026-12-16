@@ -105,7 +105,7 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent "$APP" "dist-ci/Rama-Git-Inspector-App-ci-macos-arm64.zip"
           shasum -a 256 "dist-ci/Rama-Git-Inspector-App-ci-macos-arm64.zip" > "dist-ci/Rama-Git-Inspector-App-ci-macos-arm64.zip.sha256"
       - name: Upload app bundle artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rama-git-inspector-macos-arm64
           path: |
