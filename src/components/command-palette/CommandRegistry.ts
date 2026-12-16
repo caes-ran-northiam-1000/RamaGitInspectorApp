@@ -19,6 +19,7 @@ export type PaletteHandlers = Record<
   | "compareMode"
   | "manageMode"
   | "inspectMode"
+  | "interactiveRebase"
   | "toggleInspector"
   | "toggleSidebar"
   | "migrate"
@@ -43,6 +44,7 @@ export function buildCommands(h: PaletteHandlers): PaletteCommand[] {
     { id: "compare", label: "Show Compare view", shortcut: "⌘3", needsRepo: true, run: h.compareMode },
     { id: "manage", label: "Open Git management center", shortcut: "⌘4", needsRepo: true, run: h.manageMode },
     { id: "inspect", label: "Open repository inspection", shortcut: "⌘5", needsRepo: true, run: h.inspectMode },
+    { id: "rebase", label: "Plan interactive rebase", needsRepo: true, run: h.interactiveRebase },
     { id: "inspector", label: "Toggle inspector", shortcut: "⌘I", needsRepo: false, run: h.toggleInspector },
     { id: "sidebar", label: "Toggle sidebar", shortcut: "⌘B", needsRepo: false, run: h.toggleSidebar },
     { id: "migrate", label: "Migrate or connect to GitHub…", needsRepo: true, run: h.migrate },
