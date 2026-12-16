@@ -410,4 +410,3 @@ async fn conflict_editor_writes_and_stages_only_marker_free_resolution() {
     assert!(conflicts::list(&fx.runner, root).await.unwrap().is_empty());
     assert!(git(root, &["diff", "--cached", "--", "note.txt"]).contains("+combined result"));
 }
-

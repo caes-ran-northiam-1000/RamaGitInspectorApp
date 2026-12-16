@@ -21,7 +21,13 @@ pub async fn list(runner: &GitRunner, repo: &Path) -> CoreResult<Vec<String>> {
     let output = runner
         .run(
             repo,
-            &["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+            &[
+                "ls-files",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+                "-z",
+            ],
         )
         .await?;
     let mut paths: Vec<String> = output
@@ -66,15 +72,12 @@ pub fn preview(repo: &Path, path: &str) -> CoreResult<FilePreview> {
             .with_details(error.to_string())
     })?;
     if !metadata.is_file() {
-        return Err(CoreError::invalid(
-            "Select a file rather than a directory.",
-        ));
+        return Err(CoreError::invalid("Select a file rather than a directory."));
     }
 
     let size = metadata.len();
     let mut file = std::fs::File::open(&candidate).map_err(|error| {
-        CoreError::new(ErrorKind::Io, "Could not open that file.")
-            .with_details(error.to_string())
+        CoreError::new(ErrorKind::Io, "Could not open that file.").with_details(error.to_string())
     })?;
     let mut bytes = Vec::with_capacity(size.min(PREVIEW_LIMIT) as usize);
     file.by_ref()

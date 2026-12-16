@@ -56,11 +56,7 @@ pub struct CompareResult {
 }
 
 fn validate_filter(value: &str, label: &str) -> CoreResult<()> {
-    if value.len() > 256
-        || value.contains('\0')
-        || value.contains('\n')
-        || value.contains('\r')
-    {
+    if value.len() > 256 || value.contains('\0') || value.contains('\n') || value.contains('\r') {
         return Err(CoreError::invalid(format!(
             "The {label} filter is too long or contains invalid characters."
         )));
@@ -82,9 +78,7 @@ fn validate_date(value: &str, label: &str) -> CoreResult<()> {
             }
         })
     {
-        return Err(CoreError::invalid(format!(
-            "Enter {label} as YYYY-MM-DD."
-        )));
+        return Err(CoreError::invalid(format!("Enter {label} as YYYY-MM-DD.")));
     }
     Ok(())
 }
@@ -148,11 +142,19 @@ pub async fn log(
     if opts.follow && opts.path.is_some() {
         args.push("--follow".into());
     }
-    if let Some(value) = opts.grep.as_deref().filter(|value| !value.trim().is_empty()) {
+    if let Some(value) = opts
+        .grep
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
         args.push("--regexp-ignore-case".into());
         args.push(format!("--grep={value}"));
     }
-    if let Some(value) = opts.author.as_deref().filter(|value| !value.trim().is_empty()) {
+    if let Some(value) = opts
+        .author
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
         args.push(format!("--author={value}"));
     }
     if let Some(value) = opts.since.as_deref().filter(|value| !value.is_empty()) {
@@ -177,11 +179,7 @@ pub async fn log(
     Ok(log::parse_log(&output.stdout))
 }
 
-pub async fn commit_detail(
-    runner: &GitRunner,
-    repo: &Path,
-    rev: &str,
-) -> CoreResult<CommitDetail> {
+pub async fn commit_detail(runner: &GitRunner, repo: &Path, rev: &str) -> CoreResult<CommitDetail> {
     reject_option_like(rev, "commit")?;
     let summary = log_one(runner, repo, rev).await?;
     let body = runner
@@ -261,11 +259,7 @@ pub async fn file_history(
 }
 
 /// Parses Git's line-porcelain format into stable, line-addressable blame records.
-pub async fn file_blame(
-    runner: &GitRunner,
-    repo: &Path,
-    path: &str,
-) -> CoreResult<Vec<BlameLine>> {
+pub async fn file_blame(runner: &GitRunner, repo: &Path, path: &str) -> CoreResult<Vec<BlameLine>> {
     validate_repo_path(path)?;
     let output = runner
         .run(repo, &["blame", "--line-porcelain", "--", path])
@@ -397,11 +391,7 @@ pub async fn compare_refs(
 }
 
 /// Resolves a revision to a full commit id, failing if it does not name a commit.
-pub async fn resolve_commit(
-    runner: &GitRunner,
-    repo: &Path,
-    rev: &str,
-) -> CoreResult<String> {
+pub async fn resolve_commit(runner: &GitRunner, repo: &Path, rev: &str) -> CoreResult<String> {
     reject_option_like(rev, "revision")?;
     let spec = format!("{rev}^{{commit}}");
     let out = runner

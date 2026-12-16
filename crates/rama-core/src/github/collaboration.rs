@@ -96,11 +96,15 @@ struct CreatePullRequestBody<'a> {
 
 fn validate_repo_name(full_name: &str) -> CoreResult<(&str, &str)> {
     let Some((owner, name)) = full_name.split_once('/') else {
-        return Err(CoreError::invalid("Choose a GitHub repository in owner/name format."));
+        return Err(CoreError::invalid(
+            "Choose a GitHub repository in owner/name format.",
+        ));
     };
     if owner.is_empty()
         || owner.len() > 39
-        || !owner.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        || !owner
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
         || owner.starts_with('-')
         || owner.ends_with('-')
         || name.starts_with('-')
@@ -110,16 +114,22 @@ fn validate_repo_name(full_name: &str) -> CoreResult<(&str, &str)> {
         || name == ".."
         || name.to_ascii_lowercase().ends_with(".git")
         || name.contains('/')
-        || !name.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'))
+        || !name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'))
     {
-        return Err(CoreError::invalid("That GitHub repository name is not valid."));
+        return Err(CoreError::invalid(
+            "That GitHub repository name is not valid.",
+        ));
     }
     Ok((owner, name))
 }
 
 fn validate_text(value: &str, label: &str, max: usize) -> CoreResult<()> {
     if value.trim().is_empty() || value.len() > max || value.contains('\0') {
-        return Err(CoreError::invalid(format!("Enter a valid {label} (maximum {max} characters).")));
+        return Err(CoreError::invalid(format!(
+            "Enter a valid {label} (maximum {max} characters)."
+        )));
     }
     Ok(())
 }
@@ -133,7 +143,9 @@ fn validate_state(state: &str) -> CoreResult<()> {
 }
 
 pub async fn repositories(client: &GitHubClient) -> CoreResult<Vec<GitHubRepository>> {
-    client.get("/user/repos?sort=updated&per_page=100&type=all").await
+    client
+        .get("/user/repos?sort=updated&per_page=100&type=all")
+        .await
 }
 
 pub async fn issues(
@@ -143,7 +155,9 @@ pub async fn issues(
 ) -> CoreResult<Vec<GitHubIssue>> {
     let (owner, name) = validate_repo_name(repository)?;
     validate_state(state)?;
-    let path = format!("/repos/{owner}/{name}/issues?state={state}&per_page=100&sort=updated&direction=desc");
+    let path = format!(
+        "/repos/{owner}/{name}/issues?state={state}&per_page=100&sort=updated&direction=desc"
+    );
     // GitHub's issues endpoint also returns pull requests. They have a
     // pull_request member; filter those out for this typed issue list.
     #[derive(serde::Deserialize)]
@@ -159,15 +173,19 @@ pub async fn issues(
         pull_request: Option<serde_json::Value>,
     }
     let records: Vec<IssueOrPull> = client.get(&path).await?;
-    Ok(records.into_iter().filter(|record| record.pull_request.is_none()).map(|record| GitHubIssue {
-        number: record.number,
-        title: record.title,
-        state: record.state,
-        html_url: record.html_url,
-        body: record.body,
-        user: record.user,
-        labels: record.labels,
-    }).collect())
+    Ok(records
+        .into_iter()
+        .filter(|record| record.pull_request.is_none())
+        .map(|record| GitHubIssue {
+            number: record.number,
+            title: record.title,
+            state: record.state,
+            html_url: record.html_url,
+            body: record.body,
+            user: record.user,
+            labels: record.labels,
+        })
+        .collect())
 }
 
 pub async fn pull_requests(
@@ -177,7 +195,9 @@ pub async fn pull_requests(
 ) -> CoreResult<Vec<GitHubPullRequest>> {
     let (owner, name) = validate_repo_name(repository)?;
     validate_state(state)?;
-    let path = format!("/repos/{owner}/{name}/pulls?state={state}&per_page=100&sort=updated&direction=desc");
+    let path = format!(
+        "/repos/{owner}/{name}/pulls?state={state}&per_page=100&sort=updated&direction=desc"
+    );
     client.get(&path).await
 }
 
@@ -190,10 +210,20 @@ pub async fn create_issue(
     let (owner, name) = validate_repo_name(repository)?;
     validate_text(title, "issue title", 256)?;
     if body.len() > 65_536 || body.contains('\0') {
-        return Err(CoreError::invalid("Issue body cannot exceed 65,536 characters."));
+        return Err(CoreError::invalid(
+            "Issue body cannot exceed 65,536 characters.",
+        ));
     }
     let path = format!("/repos/{owner}/{name}/issues");
-    client.post(&path, &CreateIssueBody { title: title.trim(), body }).await
+    client
+        .post(
+            &path,
+            &CreateIssueBody {
+                title: title.trim(),
+                body,
+            },
+        )
+        .await
 }
 
 fn validate_pull_request_inputs(title: &str, head: &str, base: &str, body: &str) -> CoreResult<()> {
@@ -208,7 +238,9 @@ fn validate_pull_request_inputs(title: &str, head: &str, base: &str, body: &str)
         || base.contains('\n')
         || base.contains('\r')
     {
-        return Err(CoreError::invalid("The pull request branches or description are not valid."));
+        return Err(CoreError::invalid(
+            "The pull request branches or description are not valid.",
+        ));
     }
     Ok(())
 }
@@ -225,9 +257,18 @@ pub async fn create_pull_request(
     let (owner, name) = validate_repo_name(repository)?;
     validate_pull_request_inputs(title, head, base, body)?;
     let path = format!("/repos/{owner}/{name}/pulls");
-    client.post(&path, &CreatePullRequestBody {
-        title: title.trim(), head: head.trim(), base: base.trim(), body, draft,
-    }).await
+    client
+        .post(
+            &path,
+            &CreatePullRequestBody {
+                title: title.trim(),
+                head: head.trim(),
+                base: base.trim(),
+                body,
+                draft,
+            },
+        )
+        .await
 }
 
 #[cfg(test)]

@@ -114,7 +114,6 @@ pub async fn mark_resolved(
     Ok(())
 }
 
-
 /// Writes an edited resolution beneath the repository root, rejects symlink
 /// escapes, and stages the resolved file only after the contents are persisted.
 pub async fn save_resolution(
@@ -125,7 +124,9 @@ pub async fn save_resolution(
 ) -> CoreResult<()> {
     validate_repo_path(path)?;
     if contents.contains('\0') {
-        return Err(CoreError::invalid("Binary conflict contents cannot be edited as text."));
+        return Err(CoreError::invalid(
+            "Binary conflict contents cannot be edited as text.",
+        ));
     }
     if contains_markers(contents) {
         return Err(CoreError::new(
@@ -135,20 +136,30 @@ pub async fn save_resolution(
         .with_actions(["Remove the conflict markers, then save again"]));
     }
     if contents.len() > 8 * 1024 * 1024 {
-        return Err(CoreError::invalid("A conflict resolution cannot exceed 8 MB."));
+        return Err(CoreError::invalid(
+            "A conflict resolution cannot exceed 8 MB.",
+        ));
     }
     let root = std::fs::canonicalize(repo).map_err(CoreError::from)?;
     let requested = PathBuf::from(path);
-    let parent = requested.parent().filter(|parent| !parent.as_os_str().is_empty())
+    let parent = requested
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
     let parent = std::fs::canonicalize(root.join(parent)).map_err(|error| {
-        CoreError::new(ErrorKind::Io, format!("Could not resolve the parent folder for {path}."))
-            .with_details(error.to_string())
+        CoreError::new(
+            ErrorKind::Io,
+            format!("Could not resolve the parent folder for {path}."),
+        )
+        .with_details(error.to_string())
     })?;
     if !parent.starts_with(&root) {
-        return Err(CoreError::invalid("The resolution path escapes the repository."));
+        return Err(CoreError::invalid(
+            "The resolution path escapes the repository.",
+        ));
     }
-    let name = requested.file_name()
+    let name = requested
+        .file_name()
         .ok_or_else(|| CoreError::invalid("Choose a file path."))?;
     let target = parent.join(name);
     match std::fs::symlink_metadata(&target) {
@@ -160,15 +171,20 @@ pub async fn save_resolution(
             }
             let resolved = std::fs::canonicalize(&target).map_err(CoreError::from)?;
             if !resolved.starts_with(&root) {
-                return Err(CoreError::invalid("The conflict path escapes the repository."));
+                return Err(CoreError::invalid(
+                    "The conflict path escapes the repository.",
+                ));
             }
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(CoreError::from(error)),
     }
     std::fs::write(&target, contents).map_err(|error| {
-        CoreError::new(ErrorKind::Io, format!("Could not save the resolution for {path}."))
-            .with_details(error.to_string())
+        CoreError::new(
+            ErrorKind::Io,
+            format!("Could not save the resolution for {path}."),
+        )
+        .with_details(error.to_string())
     })?;
     mark_resolved(runner, repo, path, false).await?;
     Ok(())

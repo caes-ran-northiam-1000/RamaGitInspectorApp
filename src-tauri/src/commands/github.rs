@@ -212,7 +212,6 @@ pub async fn github_migrate(
     })
 }
 
-
 #[tauri::command]
 pub async fn github_repositories(
     state: State<'_, AppContext>,
@@ -264,6 +263,13 @@ pub async fn github_create_pull_request(
 ) -> CmdResult<github::collaboration::CreatedPullRequest> {
     let client = GitHubClient::new(token(&state)?)?;
     github::collaboration::create_pull_request(
-        &client, &repository, &title, &head, &base, &body, draft,
-    ).await
+        &client,
+        &repository,
+        &title,
+        &head,
+        &base,
+        &body,
+        draft,
+    )
+    .await
 }

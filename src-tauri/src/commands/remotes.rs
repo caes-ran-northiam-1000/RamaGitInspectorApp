@@ -72,7 +72,6 @@ pub async fn remove_remote(
     result
 }
 
-
 #[tauri::command]
 pub async fn prune_remote(
     app: AppHandle,
