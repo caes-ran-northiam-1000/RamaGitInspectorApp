@@ -2,7 +2,7 @@
 
 ## Current verification state — 2026-12-16
 
-Waves A–D are implemented on `caes`, but they must not be described as release-verified until the new Apple-Silicon pipeline completes. The first hosted CI attempt stopped at `cargo fmt --all -- --check` before compilation or tests; the first dependency audit stopped on the vulnerable npm dependency tree before Cargo auditing. The historical verification table below is the pre-Wave-A baseline only and does not verify the later waves.
+Waves A–D are implemented on `caes`. The latest hosted dependency audit passes: the regenerated npm lockfile installs cleanly, npm reports zero known vulnerabilities, and `cargo audit` passes. The committed lockfile now matches the current manifest. The Apple-Silicon compilation and full test workflow is still pending runner allocation; Waves A–D are not yet release-verified. Earlier runs exposed and resolved Rust formatting, npm lockfile-generation, and dependency-version issues. The historical verification table below is the pre-Wave-A baseline only and does not verify the later waves.
 
 The next validation pass refreshes the npm lockfile from the pinned manifest, normalizes Rust formatting, runs the complete workspace/frontend/E2E/build gates, and audits npm and Cargo dependencies independently. The local equivalent is:
 

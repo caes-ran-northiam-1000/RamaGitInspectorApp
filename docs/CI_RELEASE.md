@@ -17,8 +17,6 @@ git switch caes
 git pull --ff-only origin caes
 nvm install 22
 nvm use 22
-npm run doctor:macos
-npm run verify:local
 npm run build:macos
 ```
 

@@ -22,12 +22,10 @@ git switch caes
 git pull --ff-only origin caes
 nvm install 22
 nvm use 22
-npm run doctor:macos
-npm run verify:local
 npm run build:macos
 ```
 
-`doctor:macos` checks the local Apple Silicon build prerequisites. `verify:local` performs a clean npm install and runs Rust formatting, whole-workspace Clippy and tests, TypeScript checks, ESLint, Vitest, Playwright, the production frontend build, bundle budgets and the Git CLI benchmark. `build:macos` repeats those gates, builds the Tauri `.app`, verifies its signature and writes an archive plus SHA-256 checksum under `dist-release/`.
+`doctor:macos` checks the local Apple Silicon build prerequisites. `verify:local` performs a clean npm install and runs Rust formatting, whole-workspace Clippy and tests, TypeScript checks, ESLint, Vitest, Playwright, the production frontend build, bundle budgets and the Git CLI benchmark. `build:macos` runs those gates, builds the Tauri `.app`, verifies its signature and writes an archive plus SHA-256 checksum under `dist-release/`. Run `npm run verify:local` alone when you want the test gates without packaging the app.
 
 To run the app in development after installing dependencies:
 
