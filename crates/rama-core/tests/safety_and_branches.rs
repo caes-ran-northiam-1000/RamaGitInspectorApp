@@ -166,9 +166,10 @@ async fn worktree_create_and_remove_are_available() {
         .await
         .unwrap();
     assert_eq!(entries.len(), 2);
+    let canonical_path = std::fs::canonicalize(&path).unwrap();
     assert!(entries
         .iter()
-        .any(|item| item.path == path.to_string_lossy()));
+        .any(|item| std::path::Path::new(&item.path) == canonical_path.as_path()));
 
     rama_core::worktrees::remove(&fx.runner, &fx.repo, path.to_str().unwrap())
         .await
