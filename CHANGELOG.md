@@ -22,6 +22,12 @@
 - Added Apple Silicon `macos-26` CI, workspace Rust/TypeScript tests, Playwright, app-bundle build, bundle-size budget and reproducible Git CLI performance baseline.
 - Added scheduled npm/Cargo dependency advisory auditing and tag-based draft release packaging with SHA-256 checksums; Developer ID signing and notarization are optional, explicitly configured steps.
 
+- Made the existing interactive rebase planner reachable from the History workspace and command palette, with E2E coverage for plan ordering.
+- Added unit coverage for DiffViewer selected-line staging.
+- Corrected a macOS worktree path assertion and frontend TypeScript integration issues found during full CI validation.
+- Upgraded React Query to 5.108.7 and Tauri CLI to 2.13.1 with a committed npm lockfile.
+- Upgraded the filesystem watcher to notify 9.0.0 and aligned the declared Rust MSRV to 1.91.
+- Updated GitHub Actions checkout, Node setup, artifact upload and release actions to their current major versions.
 
 ## 1.0.0
 - First release identity: `Rama Git Inspector App` 1.0.0, bundle identifier `com.ramagitinspectorapp.rama`.
