@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DiffViewer } from "../../components/diff/DiffViewer";
 import type { FileDiff } from "../../types/diff";
 
@@ -35,5 +35,19 @@ describe("DiffViewer layouts", () => {
     expect(screen.getByText("Previous")).toBeInTheDocument();
     expect(screen.getByText("Working")).toBeInTheDocument();
     expect(screen.getByText("const value = 3;")).toBeInTheDocument();
+  });
+});
+
+
+describe("DiffViewer line staging", () => {
+  it("passes only the selected changed-line indices to the backend action", async () => {
+    const onApply = vi.fn();
+    render(<DiffViewer files={files} lineAction={{ label: "Stage selected lines", unstage: false, onApply }} />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select removed line const value = 2;" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select added line const value = 3;" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stage selected lines (2)" }));
+
+    expect(onApply).toHaveBeenCalledWith("src/example.ts", 0, [1, 2]);
   });
 });
