@@ -2,9 +2,22 @@
 
 ## Current verification state — 2026-12-16
 
-Waves A–D are implemented on `caes`. The dependency audit passed on commit `2385b486`: the committed npm lockfile installs cleanly with zero reported npm vulnerabilities, and `cargo audit` passes. The first complete Apple-Silicon run passed runner validation, dependency installation and Rust formatting, but Clippy stopped on a manual path-separator comparison. That expression was corrected in commit `26ec344`. The full Rust/frontend/E2E/app-bundle pipeline must complete on the corrected commit before these waves can be called release-verified. The historical verification table below is the pre-Wave-A baseline only and does not verify the later waves.
+Waves A–D are implemented on caes. The current branch also includes follow-up integration and maintenance work:
 
-CI and local verification use the committed lockfile as-is (`npm ci`) and check Rust formatting without modifying the source tree. The next validation pass runs the complete workspace/frontend/E2E/app-bundle gates. The local equivalent is:
+- Fixed the Rust Clippy path-comparison and test-allocation findings without suppressing lint rules.
+- Corrected the macOS worktree test to compare canonical filesystem paths.
+- Fixed frontend TypeScript integration errors in management, renamed-file metadata and command-palette handler fixtures.
+- Made the interactive rebase planner reachable from the History workspace and command palette; added Playwright coverage for its commit ordering.
+- Added a DiffViewer unit test for selected-line staging.
+- Upgraded GitHub Actions to current major releases for checkout, Node setup, artifact upload and draft release publication.
+- Updated React Query to 5.108.7 and Tauri CLI to 2.13.1 with a committed matching npm lockfile.
+- Updated the filesystem watcher to notify 9.0.0 and raised the declared Rust MSRV to 1.91 to match the crate's published requirement.
+
+**Dependency security:** the latest hosted security workflow on this branch passed both jobs. npm audit reported zero vulnerabilities, and cargo audit passed.
+
+**Build and test verification:** the latest Apple Silicon CI run is queued and has not completed yet. Earlier runs exposed and fixed Clippy, worktree-path, and TypeScript integration failures. The new line-staging and interactive-rebase tests, the notify 9 migration, frontend suite and macOS app bundle must all pass in the current run before Waves A–D can be called release-verified. The historical table below is strictly the pre-Wave-A baseline and is not evidence for the current implementation.
+
+CI and local verification use the committed lockfiles without rewriting source. The local verification sequence is:
 
 ```sh
 git switch caes
@@ -16,6 +29,7 @@ npm run verify:local
 npm run build:macos
 ```
 
+verify:local performs a clean npm install and audit, Rust formatting/Clippy/tests, TypeScript and ESLint, Vitest, Playwright, production frontend build, bundle budgets and Git CLI benchmark. build:macos runs those gates before building, signing ad hoc when no Developer ID identity is configured, and creating the app archive plus SHA-256 checksum.
 
 Historical pre-Wave-A baseline (not verification of Waves A–D), last run: 2026-12-15 on macOS, with Node 22 and stable Rust.
 
@@ -66,17 +80,17 @@ Historical pre-Wave-A baseline (not verification of Waves A–D), last run: 2026
 - **GitHub live behaviour:** no test contacts github.com.
 - **Signed release build:** `scripts/build-macos.sh` and `release.yml` have never run; they need Apple credentials.
 
-## Not implemented
-- **Tauri auto-update with signed manifests.** This needs an update endpoint and a signing key pair that only you can create and hold. Once they exist, add `tauri-plugin-updater`, set the public key and endpoint in `tauri.conf.json`, and sign each release.
-- **Hunk-level stash.** The current stash workbench supports whole stashes and selective path restoration, not staging/stashing selected diff hunks.
-- **Localisation beyond English.** The scaffold is in place; no other language ships.
-- **GitHub review workflows beyond list/create.** The collaboration workspace lists and creates issues and pull requests; review comments, requested reviewers, merge and close controls remain outside the app.
+## Remaining product work
+- **Tauri auto-update with signed manifests.** This needs an update endpoint and a signing key pair controlled by the maintainer. Once those are supplied, add tauri-plugin-updater, set the public key and endpoint in tauri.conf.json, and sign each release.
+- **Hunk-level stash.** The stash workbench supports whole stashes and selective path restoration, but it does not yet stash only selected diff hunks. This should be implemented with preservation of pre-existing staged/index state and recovery-safe behavior.
+- **Localisation beyond English.** The English catalogue and fallback scaffold exist; no additional language ships. Language selection and reviewed translations are still needed.
+- **GitHub review workflows.** The collaboration workspace lists and creates issues and pull requests. Review comments, requested reviewers, approvals/request-changes, merge and close controls remain outside the app.
+- **Visual regression.** Automated accessibility/contrast checks exist, but there is no screenshot baseline suite covering both themes and both densities.
 
-## Suggested next steps
-- Add Playwright coverage for line staging and the rebase planner.
-- Add a visual regression check for the two themes and both densities.
-- Run the keychain test and the signed build on a Mac before the first release.
-- Set up the updater once you have a signing key and an update host.
+## Release tasks requiring maintainer environment or credentials
+- Run the optional Keychain round-trip test on a Mac with an interactive user keychain.
+- Perform and verify a Developer ID signed/notarized build after the Apple Developer credentials and certificates are configured.
+- Set up the updater once a signing key and update host are available.
 
 
 ## Wave A implementation update — 2026-12-16
