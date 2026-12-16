@@ -8,6 +8,7 @@ pub mod commits;
 pub mod environment;
 pub mod files;
 pub mod github;
+pub mod health;
 pub mod history;
 pub mod journal;
 pub mod recovery;

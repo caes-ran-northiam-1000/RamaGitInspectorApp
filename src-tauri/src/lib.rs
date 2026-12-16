@@ -8,7 +8,7 @@ mod events;
 mod state;
 
 use commands::{
-    advanced, branches, commits, environment, files, github, history, journal, recovery, remotes,
+    advanced, branches, commits, environment, files, github, health, history, journal, recovery, remotes,
     repository, stashes, status, sync, tags, worktrees,
 };
 use state::AppContext;
@@ -92,6 +92,11 @@ pub fn run() {
             github::github_account,
             github::github_sign_out,
             github::github_owners,
+            github::github_repositories,
+            github::github_issues,
+            github::github_pull_requests,
+            github::github_create_issue,
+            github::github_create_pull_request,
             github::github_create_repository,
             github::github_migration_plan,
             github::github_migrate,
@@ -117,6 +122,7 @@ pub fn run() {
             advanced::operation_continue,
             advanced::operation_skip,
             advanced::stash_files,
+            health::repository_health,
             environment::git_environment,
             environment::watch_repository,
             environment::unwatch_repository,

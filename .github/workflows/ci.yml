@@ -1,0 +1,90 @@
+name: macOS CI
+
+on:
+  push:
+    branches: [caes, main]
+  pull_request:
+    branches: [caes, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-and-build:
+    name: Apple Silicon — verify, test and bundle
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      CARGO_TERM_COLOR: always
+      CI: true
+      RAMA_GITHUB_CLIENT_ID: ${{ vars.RAMA_GITHUB_CLIENT_ID }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify Apple Silicon runner
+        run: |
+          test "$(uname -m)" = "arm64"
+          sw_vers
+          xcodebuild -version
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+          components: rustfmt, clippy
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Rust formatting
+        run: cargo fmt --all -- --check
+      - name: Rust lint
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Rust tests
+        run: cargo test --workspace --all-targets
+      - name: Typecheck and lint
+        run: |
+          npm run typecheck
+          npm run lint
+      - name: Frontend tests
+        run: npm test
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+      - name: End-to-end tests
+        run: npm run e2e
+      - name: Production frontend build
+        run: npm run build
+      - name: Bundle size budget
+        run: npm run check:bundle
+      - name: Git CLI performance baseline
+        run: BENCHMARK_ENFORCE=1 npm run benchmark:git
+      - name: Build Apple Silicon macOS app
+        run: npm run tauri build -- --bundles app
+      - name: Package unsigned CI artifact
+        run: |
+          mkdir -p dist-ci
+          APP="target/release/bundle/macos/Rama Git Inspector App.app"
+          test -d "$APP"
+          codesign --force --deep --sign - "$APP"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "dist-ci/Rama-Git-Inspector-App-ci-macos-arm64.zip"
+          shasum -a 256 "dist-ci/Rama-Git-Inspector-App-ci-macos-arm64.zip" > "dist-ci/Rama-Git-Inspector-App-ci-macos-arm64.zip.sha256"
+      - name: Upload app bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rama-git-inspector-macos-arm64
+          path: |
+            dist-ci/
+            performance-results/git-benchmark.json
+          if-no-files-found: error
+          retention-days: 14

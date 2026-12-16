@@ -169,3 +169,65 @@ async fn worktree_create_and_remove_are_available() {
         .unwrap();
     assert_eq!(rama_core::worktrees::list(&fx.runner, &fx.repo).await.unwrap().len(), 1);
 }
+
+
+#[tokio::test]
+async fn repository_health_counts_git_state_and_flags_tracked_credentials() {
+    let fx = repo_with_commit();
+    write(
+        &fx.repo,
+        ".env",
+        "SERVICE_TOKEN=not-a-real-secret\n",
+    );
+    write(
+        &fx.repo,
+        "private.pem",
+        "-----BEGIN OPENSSH PRIVATE KEY-----\nfake test material\n",
+    );
+    git(&fx.repo, &["add", ".env", "private.pem"]);
+    git(&fx.repo, &["commit", "-q", "-m", "Add files for health scan"]);
+    git(
+        &fx.repo,
+        &["remote", "add", "insecure", "http://example.invalid/owner/repo.git"],
+    );
+
+    let report = rama_core::health::inspect(&fx.runner, &fx.repo).await.unwrap();
+    assert!(report.commit_count >= 2);
+    assert!(report.tracked_files >= 3);
+    assert_eq!(report.local_branches, 1);
+    assert_eq!(report.remote_count, 1);
+    assert!(report.findings.iter().any(|finding| {
+        finding.code == "tracked-sensitive-file" && finding.path.as_deref() == Some(".env")
+    }));
+    assert!(report.findings.iter().any(|finding| {
+        finding.code == "tracked-sensitive-file" && finding.path.as_deref() == Some("private.pem")
+    }));
+    assert!(report.findings.iter().any(|finding| finding.code == "insecure-http-remote"));
+    assert!(report.findings.iter().all(|finding| !finding.detail.contains("not-a-real-secret")));
+}
+
+
+#[tokio::test]
+async fn repository_health_scans_staged_blob_even_when_working_file_is_cleaned() {
+    let fx = repo_with_commit();
+    write(&fx.repo, "src/token-example.txt", "no credential here\n");
+    git(&fx.repo, &["add", "src/token-example.txt"]);
+    git(&fx.repo, &["commit", "-q", "-m", "Add example file"]);
+
+    write(
+        &fx.repo,
+        "src/token-example.txt",
+        "const token = 'ghp_abcdefghijklmnopqrstuvwxyz123456';\n",
+    );
+    git(&fx.repo, &["add", "src/token-example.txt"]);
+    write(&fx.repo, "src/token-example.txt", "working copy is clean again\n");
+
+    let report = rama_core::health::inspect(&fx.runner, &fx.repo).await.unwrap();
+    assert!(report.findings.iter().any(|finding| {
+        finding.code == "staged-secret-pattern"
+            && finding.path.as_deref() == Some("src/token-example.txt")
+    }));
+    assert!(report.findings.iter().all(|finding| {
+        !finding.detail.contains("ghp_abcdefghijklmnopqrstuvwxyz123456")
+    }));
+}

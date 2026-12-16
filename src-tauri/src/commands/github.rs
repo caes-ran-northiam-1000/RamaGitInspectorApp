@@ -211,3 +211,59 @@ pub async fn github_migrate(
         verify,
     })
 }
+
+
+#[tauri::command]
+pub async fn github_repositories(
+    state: State<'_, AppContext>,
+) -> CmdResult<Vec<github::collaboration::GitHubRepository>> {
+    let client = GitHubClient::new(token(&state)?)?;
+    github::collaboration::repositories(&client).await
+}
+
+#[tauri::command]
+pub async fn github_issues(
+    state: State<'_, AppContext>,
+    repository: String,
+    state_filter: String,
+) -> CmdResult<Vec<github::collaboration::GitHubIssue>> {
+    let client = GitHubClient::new(token(&state)?)?;
+    github::collaboration::issues(&client, &repository, &state_filter).await
+}
+
+#[tauri::command]
+pub async fn github_pull_requests(
+    state: State<'_, AppContext>,
+    repository: String,
+    state_filter: String,
+) -> CmdResult<Vec<github::collaboration::GitHubPullRequest>> {
+    let client = GitHubClient::new(token(&state)?)?;
+    github::collaboration::pull_requests(&client, &repository, &state_filter).await
+}
+
+#[tauri::command]
+pub async fn github_create_issue(
+    state: State<'_, AppContext>,
+    repository: String,
+    title: String,
+    body: String,
+) -> CmdResult<github::collaboration::CreatedIssue> {
+    let client = GitHubClient::new(token(&state)?)?;
+    github::collaboration::create_issue(&client, &repository, &title, &body).await
+}
+
+#[tauri::command]
+pub async fn github_create_pull_request(
+    state: State<'_, AppContext>,
+    repository: String,
+    title: String,
+    head: String,
+    base: String,
+    body: String,
+    draft: bool,
+) -> CmdResult<github::collaboration::CreatedPullRequest> {
+    let client = GitHubClient::new(token(&state)?)?;
+    github::collaboration::create_pull_request(
+        &client, &repository, &title, &head, &base, &body, draft,
+    ).await
+}

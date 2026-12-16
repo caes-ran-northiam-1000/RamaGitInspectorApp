@@ -1,7 +1,12 @@
 import { call } from "./client";
 import type {
+  CreatedIssue,
+  CreatedPullRequest,
   CreatedRepo,
   DeviceCode,
+  GitHubIssue,
+  GitHubPullRequest,
+  GitHubRepositorySummary,
   GitHubUser,
   MigrationPlan,
   Owner,
@@ -34,3 +39,18 @@ export const migrate = (
   repo: string,
   request: { target: MigrationTargetArgs; strategy: RemoteStrategy; backup_previous: boolean; refs: string[]; op_id: string },
 ) => call<{ remote: string; pushed: number; verify: VerifyReport }>("github_migrate", { repo, request });
+
+
+export const githubRepositories = () => call<GitHubRepositorySummary[]>("github_repositories");
+export const githubIssues = (repository: string, stateFilter: "open" | "closed" | "all") =>
+  call<GitHubIssue[]>("github_issues", { repository, stateFilter });
+export const githubPullRequests = (repository: string, stateFilter: "open" | "closed" | "all") =>
+  call<GitHubPullRequest[]>("github_pull_requests", { repository, stateFilter });
+export const githubCreateIssue = (repository: string, title: string, body: string) =>
+  call<CreatedIssue>("github_create_issue", { repository, title, body });
+export const githubCreatePullRequest = (
+  repository: string, title: string, head: string, base: string, body: string, draft: boolean,
+) => call<CreatedPullRequest>("github_create_pull_request", {
+  repository, title, head, base, body, draft,
+});
+

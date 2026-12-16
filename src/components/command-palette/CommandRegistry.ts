@@ -18,12 +18,14 @@ export type PaletteHandlers = Record<
   | "historyMode"
   | "compareMode"
   | "manageMode"
+  | "inspectMode"
   | "toggleInspector"
   | "toggleSidebar"
   | "migrate"
   | "recovery"
   | "journal"
-  | "settings",
+  | "settings"
+  | "shortcuts",
   () => void | Promise<void>
 >;
 
@@ -40,12 +42,14 @@ export function buildCommands(h: PaletteHandlers): PaletteCommand[] {
     { id: "history", label: "Show History view", shortcut: "⌘2", needsRepo: true, run: h.historyMode },
     { id: "compare", label: "Show Compare view", shortcut: "⌘3", needsRepo: true, run: h.compareMode },
     { id: "manage", label: "Open Git management center", shortcut: "⌘4", needsRepo: true, run: h.manageMode },
+    { id: "inspect", label: "Open repository inspection", shortcut: "⌘5", needsRepo: true, run: h.inspectMode },
     { id: "inspector", label: "Toggle inspector", shortcut: "⌘I", needsRepo: false, run: h.toggleInspector },
     { id: "sidebar", label: "Toggle sidebar", shortcut: "⌘B", needsRepo: false, run: h.toggleSidebar },
     { id: "migrate", label: "Migrate or connect to GitHub…", needsRepo: true, run: h.migrate },
     { id: "recovery", label: "Open Recovery", needsRepo: false, run: h.recovery },
     { id: "journal", label: "Open operation journal", needsRepo: false, run: h.journal },
     { id: "settings", label: "Appearance settings", shortcut: "⌘,", needsRepo: false, run: h.settings },
+    { id: "shortcuts", label: "Keyboard shortcuts", shortcut: "⌘/", needsRepo: false, run: h.shortcuts },
   ];
 }
 

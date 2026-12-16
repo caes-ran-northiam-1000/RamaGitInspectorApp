@@ -16,6 +16,7 @@ pub mod diff;
 pub mod error;
 pub mod files;
 pub mod github;
+pub mod health;
 pub mod history;
 pub mod journal;
 pub mod lfs;

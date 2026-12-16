@@ -158,3 +158,67 @@
   .conflict-stage-grid { grid-template-columns:minmax(0,1fr); }
   .lfs-summary { grid-template-columns:minmax(0,1fr); }
 }
+
+
+.badge.danger { color:var(--danger); border-color:color-mix(in srgb,var(--danger) 35%,var(--border)); background:color-mix(in srgb,var(--danger) 9%,var(--bg-elevated)); }
+.health-summary-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.health-summary-grid > div { display:grid; gap:4px; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--bg-elevated); }
+.health-summary-grid strong { overflow-wrap:anywhere; }
+.health-result-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-top:8px; }
+.health-result-heading h4 { margin:0; font-size:13px; }
+.health-result-heading p { margin:3px 0 0; font-size:11px; }
+.health-findings { display:grid; gap:8px; }
+.health-finding { display:grid; gap:6px; padding:11px 12px; border:1px solid var(--border); border-left-width:3px; border-radius:8px; background:var(--bg-elevated); }
+.health-finding.severity-critical { border-left-color:var(--danger); }
+.health-finding.severity-warning { border-left-color:var(--warning); }
+.health-finding.severity-info { border-left-color:var(--text-muted); }
+.health-finding-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.health-finding-head strong { min-width:0; overflow-wrap:anywhere; }
+.health-finding-path { overflow-wrap:anywhere; color:var(--text-muted); font-size:11px; }
+.health-finding p { margin:0; font-size:12px; line-height:1.5; }
+.health-recommendation { color:var(--text-muted); }
+.health-disclaimer { margin:4px 0 0; font-size:11px; line-height:1.45; }
+.github-workspace { min-width:0; }
+.github-connect-panel { display:grid; gap:10px; max-width:640px; padding:18px; border:1px solid var(--border); border-radius:10px; background:var(--bg-elevated); }
+.github-connect-panel h4,.github-connect-panel p { margin:0; }
+.github-connect-panel p { font-size:12px; line-height:1.5; }
+.github-device-code { justify-self:start; padding:8px 14px; border:1px solid var(--border); border-radius:8px; background:var(--bg-sunken); font:700 24px/1.2 var(--font-mono); letter-spacing:3px; }
+.github-repository-picker { display:flex; align-items:end; justify-content:space-between; gap:12px; }
+.github-repository-picker label { display:grid; gap:5px; width:min(600px,100%); font-size:12px; color:var(--text-muted); }
+.github-repository-picker select { width:100%; }
+.github-view-tabs { display:flex; align-items:center; gap:6px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+.github-view-tabs button[aria-pressed="true"] { background:var(--accent); color:var(--accent-text); border-color:transparent; }
+.github-view-tabs label { display:flex; align-items:center; gap:7px; margin-left:auto; color:var(--text-muted); font-size:11px; }
+.github-view-tabs select { min-width:100px; }
+.github-record-list { display:grid; gap:7px; }
+.github-record { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 11px; border:1px solid var(--border); border-radius:8px; background:var(--bg-elevated); }
+.github-record-main { display:grid; gap:4px; min-width:0; }
+.github-record-main > strong { overflow-wrap:anywhere; }
+.github-record-main > .muted { font-size:11px; }
+.github-record > a,.github-repository-picker > a { flex:none; font-size:11px; }
+.github-create-form { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.github-create-form .github-wide-field { grid-column:1 / -1; }
+.github-create-form textarea { width:100%; min-height:72px; resize:vertical; }
+.github-create-form .github-form-note { grid-column:1 / -1; margin:0; font-size:11px; }
+.journal-filter-row { display:flex; align-items:end; gap:12px; margin-top:12px; }
+.journal-filter-row > label:first-child { display:grid; flex:1; gap:5px; font-size:12px; color:var(--text-muted); }
+.journal-filter-row .check-field { display:flex; align-items:center; gap:7px; white-space:nowrap; font-size:12px; }
+.journal-entries { max-height:52vh; overflow:auto; }
+.journal-entry { display:flex; flex-direction:column; align-items:stretch !important; gap:4px; padding:9px 4px !important; }
+.journal-command-line { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+.journal-command-line strong { min-width:0; overflow-wrap:anywhere; font-size:11px; }
+.journal-repo { overflow-wrap:anywhere; }
+.recovery-section-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.recovery-section-heading .section-title { margin-bottom:0; }
+.recovery-prune-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px; border:1px solid var(--border); border-radius:8px; background:var(--bg-elevated); }
+.recovery-prune-row p { margin:3px 0 0; font-size:11px; }
+@media (max-width:760px) {
+  .health-summary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .health-result-heading,.recovery-prune-row { align-items:flex-start; flex-direction:column; }
+  .github-repository-picker,.github-record { align-items:flex-start; flex-direction:column; }
+  .github-create-form { grid-template-columns:minmax(0,1fr); }
+  .github-create-form .github-wide-field,.github-create-form .github-form-note { grid-column:auto; }
+  .journal-filter-row { align-items:stretch; flex-direction:column; }
+  .github-view-tabs { flex-wrap:wrap; }
+  .github-view-tabs label { margin-left:0; }
+}

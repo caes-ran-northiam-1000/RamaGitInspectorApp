@@ -50,10 +50,10 @@ Last full verification of the pre-Wave-A baseline: 2026-12-15 on macOS, with Nod
 - **Signed release build:** `scripts/build-macos.sh` and `release.yml` have never run; they need Apple credentials.
 
 ## Not implemented
-- **Tauri auto-update with signed manifests.** This needs an update endpoint and a signing key pair that only you can create and hold.
-  Once they exist, add `tauri-plugin-updater`, set the public key and endpoint in `tauri.conf.json`, and sign each release.
-- **Hunk-level stash, submodule actions (init, update), and LFS file actions.** These are views and awareness only.
+- **Tauri auto-update with signed manifests.** This needs an update endpoint and a signing key pair that only you can create and hold. Once they exist, add `tauri-plugin-updater`, set the public key and endpoint in `tauri.conf.json`, and sign each release.
+- **Hunk-level stash.** The current stash workbench supports whole stashes and selective path restoration, not staging/stashing selected diff hunks.
 - **Localisation beyond English.** The scaffold is in place; no other language ships.
+- **GitHub review workflows beyond list/create.** The collaboration workspace lists and creates issues and pull requests; review comments, requested reviewers, merge and close controls remain outside the app.
 
 ## Suggested next steps
 - Add Playwright coverage for line staging and the rebase planner.
@@ -106,3 +106,18 @@ Wave C has been implemented on `caes` and connected to a new **Manage** workspac
 Additional real-Git integration tests cover conflict-editor save and stage, remote rename/prune, tag push/remote deletion and worktree creation/removal.
 
 **Verification status:** the Wave C changes have not been run through the macOS build/test toolchain in this session. Earlier baseline test counts predate Wave A, Wave B and Wave C. Treat all three waves as pending local validation until the full Rust, frontend, E2E and macOS bundle checks pass.
+
+
+
+## Wave D implementation update — 2026-12-16
+
+Wave D has been implemented on `caes`:
+
+- **Recovery and journal:** recovery now shows patch sizes and prunes expired backup refs and saved patches only after typed confirmation. The operation journal supports command/repository search and failure-only filtering while retaining full JSONL export.
+- **Repository health and security:** a bounded local scan reports branch/commit/file counts, object-store size, dirty state, shallow history, stale upstreams, missing root ignore rules and unencrypted HTTP remotes. It checks tracked and non-ignored untracked filenames/content and scans the Git index separately to detect secrets staged and then removed from the working copy. It never returns matched secret text, skips symlinks and caps scan size/file count. Findings are heuristic; this is not a full malware/dependency/history scanner.
+- **GitHub collaboration:** the dedicated Inspect workspace reuses the existing device flow and keychain token for repository listing, issue/PR listing, issue creation and regular/draft pull request creation. It is accessible from the mode switcher, command palette and `⌘5`. Required GitHub App permission configuration is documented in `docs/GITHUB_APP_SETUP.md`.
+- **Accessibility and E2E tests:** added axe checks for the GitHub sign-in landing page and repository health view, plus Playwright coverage for health reporting and GitHub issue/PR workflows.
+- **Performance engineering:** added production JavaScript/CSS/asset size budgets and a reproducible Git CLI baseline benchmark over 1,200 tracked files and 121 commits. Benchmark output is persisted as a CI artifact.
+- **CI and release engineering:** added macOS Apple-Silicon CI on the current `macos-26` runner, full Rust/TypeScript/unit/E2E/build checks, npm and Cargo advisory audits, and tag-triggered draft release packaging with SHA-256 checksums. Unsigned archives are explicitly labeled; Developer ID signing/notarization runs only when credentials are supplied.
+
+**Verification status:** the Wave D source and test changes have been committed, but local execution and the first hosted Actions runs are still required to verify compilation, lint, tests, app packaging and the GitHub API permissions. The historical verification table above remains the pre-Wave-A baseline and must not be interpreted as validation of Waves A–D.
