@@ -22,6 +22,7 @@ describe("command palette inspection navigation", () => {
       recovery: vi.fn(),
       journal: vi.fn(),
       settings: vi.fn(),
+      shortcuts: vi.fn(),
     };
     const command = buildCommands(handlers).find((item) => item.id === "inspect");
     expect(command).toMatchObject({
