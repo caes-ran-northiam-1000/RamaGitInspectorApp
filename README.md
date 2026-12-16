@@ -78,6 +78,7 @@ GitHub is optional. Set `RAMA_GITHUB_CLIENT_ID` to the public client ID of your 
 - A dedicated Inspect workspace (`⌘5`) for repository health/security and GitHub collaboration; it lists repositories, issues and pull requests, and creates issues and draft/regular pull requests.
 - A recovery center with typed-confirmation retention pruning, plus a searchable, failure-filterable local operation journal.
 - Ordered multi-commit cherry-pick queues from history and compare-only commit ranges.
+- An interactive rebase planner reachable from History and the command palette, with commit reordering, pick, squash, fixup and drop actions; the backend creates a recovery backup before rewriting history.
 
 ## GitHub integration
 
