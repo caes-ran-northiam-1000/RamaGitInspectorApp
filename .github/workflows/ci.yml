@@ -46,6 +46,8 @@ jobs:
           components: rustfmt, clippy
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
+      - name: Pin npm CLI for deterministic lockfile generation
+        run: npm install --global npm@11.21.3
       - name: Refresh npm lockfile
         run: |
           rm -f package-lock.json

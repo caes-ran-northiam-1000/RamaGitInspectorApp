@@ -29,6 +29,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: Pin npm CLI for deterministic lockfile generation
+        run: npm install --global npm@11.21.3
       - name: Resolve and refresh lockfile
         run: |
           rm -f package-lock.json
