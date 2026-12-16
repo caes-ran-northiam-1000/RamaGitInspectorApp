@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSelectionStore } from "../../stores/selectionStore";
+import { useDialogStore } from "../../stores/dialogStore";
 import { repoKey } from "../../hooks/useRepository";
 import { useCommand } from "../../hooks/useCommand";
 import { useDestructiveAction } from "../../hooks/useDestructiveAction";
@@ -53,6 +54,7 @@ function CommitHistoryPanel({ repo }: { repo: string }) {
   const commit = useSelectionStore((state) => state.commit);
   const selectCommit = useSelectionStore((state) => state.selectCommit);
   const setHistoryPath = useSelectionStore((state) => state.setHistoryPath);
+  const showDialog = useDialogStore((state) => state.show);
   const [limit, setLimit] = useState(PAGE);
   const [draft, setDraft] = useState<HistoryFilters>({
     grep: "", author: "", path: "", pickaxe: "", since: "", until: "", signatures: false,
@@ -151,6 +153,7 @@ function CommitHistoryPanel({ repo }: { repo: string }) {
       <div className="history-commit-actions">
         <span className="muted">{log.data?.length ?? 0} commits loaded · queue limit 64</span>
         <span style={{ flex: 1 }} />
+        <button disabled={(log.data?.length ?? 0) < 2} onClick={() => showDialog("rebase")}>Interactive rebase…</button>
         {queued.length > 0 && <>
           <span className="badge">{queued.length} selected</span>
           <button className="primary" onClick={cherryPickSelection}>Cherry-pick queue</button>
