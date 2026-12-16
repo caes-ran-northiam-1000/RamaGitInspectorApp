@@ -45,10 +45,7 @@ pub async fn list(runner: &GitRunner, repo: &Path) -> CoreResult<Vec<String>> {
 /// the selected repository, preventing traversal and symlink escapes.
 pub fn preview(repo: &Path, path: &str) -> CoreResult<FilePreview> {
     validate_repo_path(path)?;
-    if path
-        .split(['/', '\\'])
-        .any(|part| part == ".git")
-    {
+    if path.split(['/', '\\']).any(|part| part == ".git") {
         return Err(CoreError::invalid(
             "Git's internal metadata directory cannot be previewed.",
         ));
