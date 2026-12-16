@@ -14,7 +14,13 @@
 - Added a dedicated Manage workspace covering local/remote branches, remotes, tags, stashes, worktrees, submodules, Git LFS and conflict resolution.
 - Connected missing remote rename/prune and remote-tag deletion commands; added branch rename, worktree creation/removal and complete remote/tag actions.
 - Added selective stash inspection/restoration, branch upstream/merge controls, submodule init/update and repository-local LFS track/pull/push controls.
-- Added a three-stage conflict editor with guarded write-and-stage behavior; rejects unresolved markers, oversized text, binary input and symlink escapes.\n- Added a bounded repository health and credential-exposure scan covering tracked, untracked and staged Git index content; reports only finding metadata, never matched secret values.\n- Added a dedicated Inspect workspace (`⌘5`) for repository health/security and GitHub collaboration, including repository browsing, issue/PR listing and issue/PR creation through the Keychain-backed device-flow account.\n- Expanded recovery with typed-confirmation retention pruning, saved-patch sizes and synchronized refresh; expanded the operation journal with search and failure filtering.\n- Added GitHub App permission/setup documentation.\n- Added Apple Silicon `macos-26` CI, workspace Rust/TypeScript tests, Playwright, app-bundle build, bundle-size budget and reproducible Git CLI performance baseline.\n- Added scheduled npm/Cargo dependency advisory auditing and tag-based draft release packaging with SHA-256 checksums; Developer ID signing and notarization are optional, explicitly configured steps.
+- Added a three-stage conflict editor with guarded write-and-stage behavior; rejects unresolved markers, oversized text, binary input and symlink escapes.
+- Added a bounded repository health and credential-exposure scan covering tracked, untracked and staged Git index content; reports only finding metadata, never matched secret values.
+- Added a dedicated Inspect workspace (`⌘5`) for repository health/security and GitHub collaboration, including repository browsing, issue/PR listing and issue/PR creation through the Keychain-backed device-flow account.
+- Expanded recovery with typed-confirmation retention pruning, saved-patch sizes and synchronized refresh; expanded the operation journal with search and failure filtering.
+- Added GitHub App permission/setup documentation.
+- Added Apple Silicon `macos-26` CI, workspace Rust/TypeScript tests, Playwright, app-bundle build, bundle-size budget and reproducible Git CLI performance baseline.
+- Added scheduled npm/Cargo dependency advisory auditing and tag-based draft release packaging with SHA-256 checksums; Developer ID signing and notarization are optional, explicitly configured steps.
 
 
 ## 1.0.0
