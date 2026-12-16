@@ -7,7 +7,7 @@ Git operations run through the Git CLI with argument arrays, never through a she
 
 - Apple Silicon Mac (arm64), macOS 14 (Sonoma) or later for the complete local verification suite. The app's configured deployment target remains macOS 12.
 - Git 2.31 or later.
-- Node.js 22.12+ (recommended), 24.x or 26.x (the repository's `.nvmrc` selects Node 22).
+- Node.js 22.13+ (recommended), 24.x or 26.x (the repository's `.nvmrc` selects Node 22).
 - Stable Rust toolchain with `rustfmt` and `clippy`.
 - Xcode Command Line Tools / macOS SDK.
 

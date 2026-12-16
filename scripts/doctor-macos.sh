@@ -21,9 +21,9 @@ done
 
 node - <<'NODE'
 const [major, minor] = process.versions.node.split(".").map(Number);
-const supported = (major === 22 && minor >= 12) || major === 24 || major === 26;
+const supported = (major === 22 && minor >= 13) || major === 24 || major === 26;
 if (!supported) {
-  console.error(`Use Node.js 22.12+ (recommended), 24.x or 26.x; found ${process.versions.node}.`);
+  console.error(`Use Node.js 22.13+ (recommended), 24.x or 26.x; found ${process.versions.node}.`);
   process.exit(1);
 }
 NODE
