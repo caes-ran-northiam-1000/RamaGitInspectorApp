@@ -12,7 +12,7 @@ use crate::status;
 use crate::tags;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 const MAX_SCAN_FILES: usize = 2_000;
 const MAX_SCAN_BYTES: u64 = 24 * 1024 * 1024;
@@ -154,6 +154,23 @@ fn parse_object_size(stdout: &str) -> u64 {
         .saturating_mul(1024)
 }
 
+fn has_symlink_component(root: &Path, relative: &Path) -> bool {
+    let mut current = root.to_path_buf();
+    for component in relative.components() {
+        match component {
+            Component::Normal(part) => current.push(part),
+            Component::CurDir => continue,
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return true,
+        }
+        match std::fs::symlink_metadata(&current) {
+            Ok(metadata) if metadata.file_type().is_symlink() => return true,
+            Ok(_) => {}
+            Err(_) => return false,
+        }
+    }
+    false
+}
+
 fn scan_file(
     root: &Path,
     path: &str,
@@ -187,14 +204,15 @@ fn scan_file(
         *incomplete = true;
         return;
     }
+    if has_symlink_component(root, &relative) {
+        *incomplete = true;
+        return;
+    }
     let candidate = root.join(relative);
     let Ok(metadata) = std::fs::symlink_metadata(&candidate) else {
         return;
     };
     if !metadata.file_type().is_file() {
-        if metadata.file_type().is_symlink() {
-            *incomplete = true;
-        }
         return;
     }
     if metadata.len() > MAX_FILE_BYTES {
@@ -430,5 +448,22 @@ mod tests {
     #[test]
     fn object_store_size_is_converted_from_kibibytes() {
         assert_eq!(parse_object_size("size: 2\nsize-pack: 10\n"), 12 * 1024);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_symlinked_parent_components() {
+        use std::os::unix::fs::symlink;
+
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("repo");
+        let outside = temp.path().join("outside");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(outside.join("secret.txt"), "not to be read").unwrap();
+        symlink(&outside, root.join("linked")).unwrap();
+
+        assert!(has_symlink_component(&root, Path::new("linked/secret.txt")));
+        assert!(!has_symlink_component(&root, Path::new("ordinary.txt")));
     }
 }
