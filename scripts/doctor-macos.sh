@@ -19,6 +19,14 @@ for tool in git node npm rustup rustc cargo xcodebuild xcode-select xcrun codesi
   command -v "$tool" >/dev/null 2>&1 || fail "Missing required tool: $tool"
 done
 
+RUST_VERSION="$(rustc --version | awk '{print $2}')"
+RUST_MAJOR="${RUST_VERSION%%.*}"
+RUST_REST="${RUST_VERSION#*.}"
+RUST_MINOR="${RUST_REST%%.*}"
+if (( RUST_MAJOR < 1 || (RUST_MAJOR == 1 && RUST_MINOR < 91) )); then
+  fail "Rust 1.91 or newer is required by the workspace dependencies; detected $RUST_VERSION."
+fi
+
 node - <<'NODE'
 const [major, minor] = process.versions.node.split(".").map(Number);
 const supported = (major === 22 && minor >= 13) || major === 24 || major === 26;
