@@ -106,7 +106,7 @@ The following workspace-foundation changes have been added on `caes`:
 
 The Git file-preview command refuses path traversal and symlink targets outside the selected repository; previews are capped at 1 MiB and identify binary content rather than attempting to render it.
 
-**Verification note:** the baseline results above predate this Wave A change. The current Wave A changes have not been executed through the macOS build/test environment in this update session. Run the full Rust, TypeScript, lint, Vitest, Playwright, and macOS bundle checks before treating the change as release-verified. The added unit tests cover file-tree construction/filtering, tab-state restoration, and list virtualization.
+**Verification note:** Use the current verification state at the top of this file for the combined Wave A–D results. The historical baseline table does not verify these changes.
 
 
 ## Wave B implementation update — 2026-12-16
@@ -119,7 +119,7 @@ Wave B has been implemented on `caes`:
 
 The new Git operations resolve commit references before comparison or cherry-pick, validate repository paths, use argument arrays through `GitRunner`, and run mutations under the repository lock. Multi-commit queues are limited to 64 commits.
 
-**Verification status:** Wave B code and integration tests have been committed, but the new work has not been run through the macOS toolchain in this session. Do not interpret the pre-Wave-A baseline test counts above as verification of Wave A or Wave B. Run formatting, whole-workspace Clippy, Rust tests, frontend typecheck/lint/unit tests, Playwright and the macOS app bundle before release.
+**Verification note:** Use the current verification state at the top of this file for the combined Wave A–D results. The historical baseline table does not verify these changes.
 
 
 ## Wave C implementation update — 2026-12-16
@@ -136,7 +136,7 @@ Wave C has been implemented on `caes` and connected to a new **Manage** workspac
 
 Additional real-Git integration tests cover conflict-editor save and stage, remote rename/prune, tag push/remote deletion and worktree creation/removal.
 
-**Verification status:** the Wave C changes have not been run through the macOS build/test toolchain in this session. Earlier baseline test counts predate Wave A, Wave B and Wave C. Treat all three waves as pending local validation until the full Rust, frontend, E2E and macOS bundle checks pass.
+**Verification note:** Use the current verification state at the top of this file for the combined Wave A–D results. The historical baseline table does not verify these changes.
 
 
 
@@ -151,4 +151,4 @@ Wave D has been implemented on `caes`:
 - **Performance engineering:** added production JavaScript/CSS/asset size budgets and a reproducible Git CLI baseline benchmark over 1,200 tracked files and 121 commits. Benchmark output is persisted as a CI artifact.
 - **CI and release engineering:** added macOS Apple-Silicon CI on the current `macos-26` runner, full Rust/TypeScript/unit/E2E/build checks, npm and Cargo advisory audits, and tag-triggered draft release packaging with SHA-256 checksums. Unsigned archives are explicitly labeled; Developer ID signing/notarization runs only when credentials are supplied.
 
-**Verification status:** the Wave D source and test changes have been committed, but local execution and the first hosted Actions runs are still required to verify compilation, lint, tests, app packaging and the GitHub API permissions. The historical verification table above remains the pre-Wave-A baseline and must not be interpreted as validation of Waves A–D.
+**Verification note:** Use the current verification state at the top of this file for the combined Wave A–D results. The historical baseline table does not verify these changes.
