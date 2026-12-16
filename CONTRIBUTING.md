@@ -13,7 +13,7 @@ Rama Git Inspector is a macOS-first, local-first Git client. Keep repository ope
 
 ## Local checks
 
-Install Node 22, a stable Rust toolchain and Git. Then run:
+Install Node 22, Rust 1.91 or newer and Git. Then run:
 
 ```sh
 npm ci
