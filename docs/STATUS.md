@@ -2,9 +2,9 @@
 
 ## Current verification state — 2026-12-16
 
-Waves A–D are implemented on `caes`. The latest hosted dependency audit passes: the regenerated npm lockfile installs cleanly, npm reports zero known vulnerabilities, and `cargo audit` passes. The committed lockfile now matches the current manifest. The Apple-Silicon compilation and full test workflow is still pending runner allocation; Waves A–D are not yet release-verified. Earlier runs exposed and resolved Rust formatting, npm lockfile-generation, and dependency-version issues. The historical verification table below is the pre-Wave-A baseline only and does not verify the later waves.
+Waves A–D are implemented on `caes`. The dependency audit passed on commit `2385b486`: the committed npm lockfile installs cleanly with zero reported npm vulnerabilities, and `cargo audit` passes. The first complete Apple-Silicon run passed runner validation, dependency installation and Rust formatting, but Clippy stopped on a manual path-separator comparison. That expression was corrected in commit `26ec344`. The full Rust/frontend/E2E/app-bundle pipeline must complete on the corrected commit before these waves can be called release-verified. The historical verification table below is the pre-Wave-A baseline only and does not verify the later waves.
 
-The next validation pass refreshes the npm lockfile from the pinned manifest, normalizes Rust formatting, runs the complete workspace/frontend/E2E/build gates, and audits npm and Cargo dependencies independently. The local equivalent is:
+CI and local verification use the committed lockfile as-is (`npm ci`) and check Rust formatting without modifying the source tree. The next validation pass runs the complete workspace/frontend/E2E/app-bundle gates. The local equivalent is:
 
 ```sh
 git switch caes
