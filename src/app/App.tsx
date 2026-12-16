@@ -92,6 +92,7 @@ export default function App() {
     compareMode: () => setMode("compare"),
     manageMode: () => setMode("manage"),
     inspectMode: () => setMode("inspect"),
+    interactiveRebase: () => show("rebase"),
     toggleInspector,
     toggleSidebar,
     migrate: () => show("migration"),
