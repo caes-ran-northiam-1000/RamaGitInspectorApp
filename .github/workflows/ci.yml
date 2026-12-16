@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: macos-ci-${{ github.ref }}
@@ -46,36 +46,10 @@ jobs:
           components: rustfmt, clippy
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
-      - name: Pin npm CLI for deterministic lockfile generation
-        run: npm install --global npm@11.21.3
-      - name: Refresh npm lockfile
-        run: |
-          rm -f package-lock.json
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install frontend dependencies
         run: npm ci
-      - name: Normalize and verify Rust formatting
-        run: |
-          cargo fmt --all
-          cargo fmt --all -- --check
-      - name: Commit normalized lockfile and Rust formatting
-        if: github.event_name == 'push'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          AUTH="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" fetch origin "$GITHUB_REF_NAME"
-          git reset --mixed FETCH_HEAD
-          git add -u -- package-lock.json crates src-tauri
-          if git diff --cached --quiet; then
-            echo "No generated normalization changes."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore: normalize Rust formatting"
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" push origin "HEAD:${GITHUB_REF_NAME}"
+      - name: Verify Rust formatting
+        run: cargo fmt --all -- --check
       - name: Rust lint
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Rust tests
