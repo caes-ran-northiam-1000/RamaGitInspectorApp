@@ -10,7 +10,7 @@ The workflow's `RAMA_GITHUB_CLIENT_ID` is an optional repository variable. If it
 
 ## Local Apple Silicon setup
 
-Use Node.js 22.13 or newer, the stable Rust toolchain, Git 2.31 or newer, and Xcode Command Line Tools. From a checkout of `caes`, run:
+Use Node.js 22.13 or newer, Rust 1.91 or newer, Git 2.31 or newer, and Xcode Command Line Tools. From a checkout of `caes`, run:
 
 ```sh
 git switch caes
