@@ -260,4 +260,12 @@ mod tests {
         ).unwrap();
         assert_eq!(repository.default_branch, None);
     }
+
+    #[test]
+    fn repository_creation_response_accepts_an_empty_default_branch() {
+        let repository: super::super::models::RepoResponse = serde_json::from_str(
+            r#"{"full_name":"octo/empty","html_url":"https://github.com/octo/empty","clone_url":"https://github.com/octo/empty.git","ssh_url":"git@github.com:octo/empty.git","default_branch":null,"private":true}"#,
+        ).unwrap();
+        assert_eq!(repository.default_branch, None);
+    }
 }

@@ -67,7 +67,12 @@ export function GitHubPanel() {
     let delay = Math.max(device.interval, 5) * 1000;
     const tick = async () => {
       const result: SignInStatus | undefined = await run(() => gh.signInPoll(device.device_code));
-      if (cancelled || !result) return;
+      if (cancelled) return;
+      if (!result) {
+        delay = Math.min(delay * 2, 30_000);
+        timer = window.setTimeout(tick, delay);
+        return;
+      }
       if (result.status === "signed_in") {
         setDevice(null);
         setMessage("GitHub sign-in completed.");
@@ -169,6 +174,7 @@ export function GitHubPanel() {
         {repositories.data.length === 100 && <p className="muted">Showing the 100 most recently updated repositories. The API list is capped to keep the workspace responsive.</p>}
         {!repository && <EmptyState>No accessible repositories were returned for this account.</EmptyState>}
         {repository && <>
+          <p className="muted github-list-limit">Showing up to 100 most recently updated items for this filter.</p>
           <div className="github-view-tabs">
             <button aria-pressed={view === "issues"} onClick={() => setView("issues")}>Issues</button>
             <button aria-pressed={view === "pulls"} onClick={() => setView("pulls")}>Pull requests</button>
