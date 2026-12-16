@@ -46,7 +46,7 @@ pub async fn list(runner: &GitRunner, repo: &Path) -> CoreResult<Vec<String>> {
 pub fn preview(repo: &Path, path: &str) -> CoreResult<FilePreview> {
     validate_repo_path(path)?;
     if path
-        .split(|character| character == '/' || character == '\\')
+        .split(['/', '\\'])
         .any(|part| part == ".git")
     {
         return Err(CoreError::invalid(
