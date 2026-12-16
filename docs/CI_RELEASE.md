@@ -2,7 +2,7 @@
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on pushes and pull requests targeting `caes` or `main`. It uses GitHub's `macos-26` hosted runner and asserts `uname -m` is `arm64`. It runs Rust formatting, Clippy and workspace tests; TypeScript checks and lint; Vitest; Playwright; the production frontend build; asset budgets; a reproducible Git CLI benchmark; and a Tauri macOS app-bundle build. The unsigned app archive and benchmark JSON are uploaded as a short-lived artifact.
+`.github/workflows/ci.yml` runs on pushes and pull requests targeting `caes` or `main`. It uses GitHub's `macos-26` standard hosted runner and asserts `uname -m` is `arm64`. The dependency audit runs separately on `ubuntu-latest` because it needs no Apple-specific toolchain. Rust compilation is limited to two concurrent jobs to keep memory pressure predictable on the standard M1 runner. It runs Rust formatting, Clippy and workspace tests; TypeScript checks and lint; Vitest; Playwright; the production frontend build; asset budgets; a reproducible Git CLI benchmark; and a Tauri macOS app-bundle build. The unsigned app archive and benchmark JSON are uploaded as a short-lived artifact.
 
 `.github/workflows/security.yml` runs npm production dependency audit and Cargo advisory audit on pushes, pull requests, manual dispatch, and a weekly schedule.
 

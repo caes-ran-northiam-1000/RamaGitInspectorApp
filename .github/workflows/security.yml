@@ -19,7 +19,7 @@ concurrency:
 jobs:
   audit:
     name: npm and Cargo advisories
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
