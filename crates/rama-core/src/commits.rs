@@ -1,7 +1,4 @@
-//! Commit, amend, revert, and cherry-pick.
-//!
-//! Commit messages are sent on stdin (`--file=-`), so they are never quoted
-//! into an argument or shell string.
+//! Commit, amend, revert, cherry-pick and ordered cherry-pick batches.
 
 use crate::branches::reject_option_like;
 use crate::error::{CoreError, CoreResult};
@@ -21,7 +18,6 @@ pub fn validate_message(message: &str) -> CoreResult<String> {
     Ok(format!("{trimmed}\n"))
 }
 
-/// Creates a commit from the index. Returns the new HEAD commit id.
 pub async fn create(
     runner: &GitRunner,
     repo: &Path,
@@ -43,21 +39,20 @@ pub async fn create(
             },
         )
         .await;
-    if let Err(e) = result {
-        // Git prints only the hook's own output when a hook rejects a commit, so the
-        // pattern matcher cannot see the word "hook". Check for installed hooks instead.
-        if e.kind == crate::error::ErrorKind::GitFailed && has_commit_hooks(runner, repo).await {
+    if let Err(error) = result {
+        if error.kind == crate::error::ErrorKind::GitFailed && has_commit_hooks(runner, repo).await
+        {
             return Err(crate::error::CoreError::new(
                 crate::error::ErrorKind::HookFailed,
                 "A repository hook stopped this commit.",
             )
-            .with_details(e.details.unwrap_or_default())
+            .with_details(error.details.unwrap_or_default())
             .with_actions([
                 "Read the hook output below",
                 "Fix the reported problem and try again",
             ]));
         }
-        return Err(e);
+        return Err(error);
     }
     head_oid(runner, repo).await
 }
@@ -69,13 +64,48 @@ pub async fn revert(runner: &GitRunner, repo: &Path, rev: &str) -> CoreResult<()
 }
 
 pub async fn cherry_pick(runner: &GitRunner, repo: &Path, rev: &str) -> CoreResult<()> {
-    reject_option_like(rev, "commit")?;
-    runner.run(repo, &["cherry-pick", rev]).await?;
+    let revisions = [rev.to_string()];
+    cherry_pick_many(runner, repo, &revisions).await
+}
+
+/// Applies an ordered selection of commits. Each revision is resolved before
+/// mutation; Git performs the sequence and pauses normally if a conflict occurs.
+pub async fn cherry_pick_many(
+    runner: &GitRunner,
+    repo: &Path,
+    revisions: &[String],
+) -> CoreResult<()> {
+    if revisions.is_empty() {
+        return Err(CoreError::invalid(
+            "Select at least one commit to cherry-pick.",
+        ));
+    }
+    if revisions.len() > 64 {
+        return Err(CoreError::invalid(
+            "A cherry-pick queue can contain at most 64 commits.",
+        ));
+    }
+
+    let mut resolved = Vec::with_capacity(revisions.len());
+    let mut seen = std::collections::HashSet::new();
+    for revision in revisions {
+        reject_option_like(revision, "commit")?;
+        let oid = crate::history::resolve_commit(runner, repo, revision).await?;
+        if !seen.insert(oid.clone()) {
+            return Err(CoreError::invalid(
+                "The cherry-pick queue contains a duplicate commit.",
+            ));
+        }
+        resolved.push(oid);
+    }
+
+    let mut args = vec!["cherry-pick"];
+    args.extend(resolved.iter().map(String::as_str));
+    runner.run(repo, &args).await?;
     Ok(())
 }
 
-/// Aborts an in-progress merge, revert, cherry-pick, or rebase. Chooses the
-/// right command by inspecting the in-progress state.
+/// Aborts an in-progress merge, revert, cherry-pick, or rebase.
 pub async fn abort_in_progress(runner: &GitRunner, repo: &Path) -> CoreResult<()> {
     let state = crate::status::snapshot(runner, repo).await?.in_progress;
     let args: &[&str] = if state.merge {

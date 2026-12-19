@@ -379,3 +379,35 @@ async fn partial_stash_apply_restores_only_chosen_files_and_keeps_the_stash() {
         "stash must be kept"
     );
 }
+
+#[tokio::test]
+async fn conflict_editor_writes_and_stages_only_marker_free_resolution() {
+    let fx = repo_with_commit();
+    let root = &fx.repo;
+    git(root, &["checkout", "-q", "-b", "topic"]);
+    write(root, "note.txt", "topic version\n");
+    git(root, &["add", "note.txt"]);
+    git(root, &["commit", "-q", "-m", "topic change"]);
+    git(root, &["checkout", "-q", "main"]);
+    write(root, "note.txt", "main version\n");
+    git(root, &["add", "note.txt"]);
+    git(root, &["commit", "-q", "-m", "main change"]);
+    let merged = git_status(root, &["merge", "topic"]);
+    assert!(!merged);
+
+    let marker_text = read(root, "note.txt");
+    assert!(conflicts::contains_markers(&marker_text));
+    let err = conflicts::save_resolution(&fx.runner, root, "note.txt", &marker_text)
+        .await
+        .unwrap_err();
+    assert_eq!(err.kind, ErrorKind::Conflict);
+    assert_eq!(read(root, "note.txt"), marker_text);
+
+    conflicts::save_resolution(&fx.runner, root, "note.txt", "combined result\n")
+        .await
+        .unwrap();
+    assert_eq!(read(root, "note.txt"), "combined result\n");
+    assert!(conflicts::list(&fx.runner, root).await.unwrap().is_empty());
+    assert!(git(root, &["diff", "--cached", "--", "note.txt"]).contains("+combined result"));
+}
+

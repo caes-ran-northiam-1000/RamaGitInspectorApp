@@ -1,6 +1,6 @@
 # Implementation status
 
-Last full verification: 2026-12-15 on macOS, with Node 22 and stable Rust.
+Last full verification of the pre-Wave-A baseline: 2026-12-15 on macOS, with Node 22 and stable Rust.
 
 | Check | Command | Result |
 | --- | --- | --- |
@@ -50,13 +50,74 @@ Last full verification: 2026-12-15 on macOS, with Node 22 and stable Rust.
 - **Signed release build:** `scripts/build-macos.sh` and `release.yml` have never run; they need Apple credentials.
 
 ## Not implemented
-- **Tauri auto-update with signed manifests.** This needs an update endpoint and a signing key pair that only you can create and hold.
-  Once they exist, add `tauri-plugin-updater`, set the public key and endpoint in `tauri.conf.json`, and sign each release.
-- **Hunk-level stash, submodule actions (init, update), and LFS file actions.** These are views and awareness only.
+- **Tauri auto-update with signed manifests.** This needs an update endpoint and a signing key pair that only you can create and hold. Once they exist, add `tauri-plugin-updater`, set the public key and endpoint in `tauri.conf.json`, and sign each release.
+- **Hunk-level stash.** The current stash workbench supports whole stashes and selective path restoration, not staging/stashing selected diff hunks.
 - **Localisation beyond English.** The scaffold is in place; no other language ships.
+- **GitHub review workflows beyond list/create.** The collaboration workspace lists and creates issues and pull requests; review comments, requested reviewers, merge and close controls remain outside the app.
 
 ## Suggested next steps
 - Add Playwright coverage for line staging and the rebase planner.
 - Add a visual regression check for the two themes and both densities.
 - Run the keychain test and the signed build on a Mac before the first release.
 - Set up the updater once you have a signing key and an update host.
+
+
+## Wave A implementation update — 2026-12-16
+
+The following workspace-foundation changes have been added on `caes`:
+
+- Multi-repository tabs with per-tab file, commit, history-path, and workspace-mode restoration while the app is running.
+- A repository file explorer backed by Git's tracked and unignored-untracked file listing, with filtering and bounded, path-safe text previews.
+- Draggable sidebar and inspector splitters with keyboard controls, reset-on-double-click, and persisted panel widths.
+- Unified and side-by-side diff layouts, retaining hunk and line selection and word-level highlighting.
+- Fixed-row virtualization for commit history and lazy-loaded dialogs to reduce initial work and DOM pressure.
+- A command palette that searches commands plus branches, tags, stashes, recent commits, and repository file paths.
+
+The Git file-preview command refuses path traversal and symlink targets outside the selected repository; previews are capped at 1 MiB and identify binary content rather than attempting to render it.
+
+**Verification note:** the baseline results above predate this Wave A change. The current Wave A changes have not been executed through the macOS build/test environment in this update session. Run the full Rust, TypeScript, lint, Vitest, Playwright, and macOS bundle checks before treating the change as release-verified. The added unit tests cover file-tree construction/filtering, tab-state restoration, and list virtualization.
+
+
+## Wave B implementation update — 2026-12-16
+
+Wave B has been implemented on `caes`:
+
+- **Commit history explorer:** message, author, path, date range and changed-content (Git pickaxe `-S`) filters; commit signature status; multi-commit selection and ordered cherry-pick queue.
+- **File history and blame:** per-file `git log --follow` history, line-porcelain attribution, commit detail and historical file diffs. Accessible from the selected file and commit changed-file list.
+- **Compare workspace:** compare branch, tag, or commit references; show changed-file diffs, merge base, and left/right-only commit counts; list commits unique to the compare reference and cherry-pick a selected ordered queue.
+
+The new Git operations resolve commit references before comparison or cherry-pick, validate repository paths, use argument arrays through `GitRunner`, and run mutations under the repository lock. Multi-commit queues are limited to 64 commits.
+
+**Verification status:** Wave B code and integration tests have been committed, but the new work has not been run through the macOS toolchain in this session. Do not interpret the pre-Wave-A baseline test counts above as verification of Wave A or Wave B. Run formatting, whole-workspace Clippy, Rust tests, frontend typecheck/lint/unit tests, Playwright and the macOS app bundle before release.
+
+
+## Wave C implementation update — 2026-12-16
+
+Wave C has been implemented on `caes` and connected to a new **Manage** workspace (⌘4):
+
+- **Branch center:** create, switch, rename, set upstream, merge, safely delete local branches, and check out remote-tracking branches.
+- **Remote and tag center:** add/edit/rename/remove remotes, prune stale tracking refs, create lightweight or annotated tags, push tags, delete local tags with recovery backup, and delete a remote tag with typed confirmation.
+- **Stash workbench:** save with optional untracked files, apply, pop, drop with a recovery backup, inspect stash contents and selectively restore paths while retaining the stash.
+- **Worktree manager:** add a worktree on a new/existing branch or detached HEAD, inspect linked worktrees and remove clean worktrees.
+- **Submodule manager:** inspect states and recursively initialize/update all submodules or one selected path.
+- **Git LFS manager:** detect LFS, install repository-local hooks, track/untrack patterns, pull objects and push all LFS objects to a remote.
+- **Conflict workbench:** inspect base/ours/theirs, edit the working result, and save+stage only after marker checks. Backend rejects binary text input, marker-bearing resolutions over the marker guard, oversized input, symbolic-link targets and paths escaping the repository root.
+
+Additional real-Git integration tests cover conflict-editor save and stage, remote rename/prune, tag push/remote deletion and worktree creation/removal.
+
+**Verification status:** the Wave C changes have not been run through the macOS build/test toolchain in this session. Earlier baseline test counts predate Wave A, Wave B and Wave C. Treat all three waves as pending local validation until the full Rust, frontend, E2E and macOS bundle checks pass.
+
+
+
+## Wave D implementation update — 2026-12-16
+
+Wave D has been implemented on `caes`:
+
+- **Recovery and journal:** recovery now shows patch sizes and prunes expired backup refs and saved patches only after typed confirmation. The operation journal supports command/repository search and failure-only filtering while retaining full JSONL export.
+- **Repository health and security:** a bounded local scan reports branch/commit/file counts, object-store size, dirty state, shallow history, stale upstreams, missing root ignore rules and unencrypted HTTP remotes. It checks tracked and non-ignored untracked filenames/content and scans the Git index separately to detect secrets staged and then removed from the working copy. It never returns matched secret text, skips symlinks and caps scan size/file count. Findings are heuristic; this is not a full malware/dependency/history scanner.
+- **GitHub collaboration:** the dedicated Inspect workspace reuses the existing device flow and keychain token for repository listing, issue/PR listing, issue creation and regular/draft pull request creation. It is accessible from the mode switcher, command palette and `⌘5`. Required GitHub App permission configuration is documented in `docs/GITHUB_APP_SETUP.md`.
+- **Accessibility and E2E tests:** added axe checks for the GitHub sign-in landing page and repository health view, plus Playwright coverage for health reporting and GitHub issue/PR workflows.
+- **Performance engineering:** added production JavaScript/CSS/asset size budgets and a reproducible Git CLI baseline benchmark over 1,200 tracked files and 121 commits. Benchmark output is persisted as a CI artifact.
+- **CI and release engineering:** added macOS Apple-Silicon CI on the current `macos-26` runner, full Rust/TypeScript/unit/E2E/build checks, npm and Cargo advisory audits, and tag-triggered draft release packaging with SHA-256 checksums. Unsigned archives are explicitly labeled; Developer ID signing/notarization runs only when credentials are supplied.
+
+**Verification status:** the Wave D source and test changes have been committed, but local execution and the first hosted Actions runs are still required to verify compilation, lint, tests, app packaging and the GitHub API permissions. The historical verification table above remains the pre-Wave-A baseline and must not be interpreted as validation of Waves A–D.

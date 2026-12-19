@@ -6,6 +6,7 @@ export interface ConflictSides {
   theirs: string | null;
   has_markers: boolean;
   is_binary: boolean;
+  working: string | null;
 }
 
 export type TodoAction = "pick" | "squash" | "fixup" | "drop";

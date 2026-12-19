@@ -2,6 +2,7 @@
 //! repository creation. GitHub is optional; nothing here is needed for local work.
 
 pub mod auth;
+pub mod collaboration;
 pub mod client;
 pub mod device_flow;
 pub mod models;

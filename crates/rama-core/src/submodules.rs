@@ -67,6 +67,23 @@ pub async fn list(runner: &GitRunner, repo: &Path) -> CoreResult<Vec<SubmoduleEn
     Ok(parse_status(&out.stdout))
 }
 
+
+/// Initializes an uninitialized submodule or updates it to the commit recorded by
+/// the superproject, recursively initializing nested submodules.
+pub async fn update(runner: &GitRunner, repo: &Path, path: Option<&str>) -> CoreResult<()> {
+    let mut args: Vec<String> = vec![
+        "submodule".into(), "update".into(), "--init".into(), "--recursive".into(),
+    ];
+    if let Some(path) = path {
+        crate::partial::validate_repo_path(path)?;
+        args.push("--".into());
+        args.push(path.into());
+    }
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    runner.run(repo, &refs).await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
