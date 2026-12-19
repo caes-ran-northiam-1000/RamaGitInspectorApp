@@ -21,7 +21,8 @@ export type PaletteHandlers = Record<
   | "migrate"
   | "recovery"
   | "journal"
-  | "settings",
+  | "settings"
+  | "shortcuts",
   () => void | Promise<void>
 >;
 
@@ -42,6 +43,7 @@ export function buildCommands(h: PaletteHandlers): PaletteCommand[] {
     { id: "recovery", label: "Open Recovery", needsRepo: false, run: h.recovery },
     { id: "journal", label: "Open operation journal", needsRepo: false, run: h.journal },
     { id: "settings", label: "Appearance settings", shortcut: "⌘,", needsRepo: false, run: h.settings },
+    { id: "shortcuts", label: "Keyboard shortcuts", shortcut: "⌘/", needsRepo: false, run: h.shortcuts },
   ];
 }
 
