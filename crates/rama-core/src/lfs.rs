@@ -22,7 +22,9 @@ pub fn parse_gitattributes(text: &str) -> Vec<String> {
         .filter_map(|line| {
             let mut parts = line.split_whitespace();
             let pattern = parts.next()?;
-            parts.any(|attribute| attribute == "filter=lfs").then(|| pattern.to_string())
+            parts
+                .any(|attribute| attribute == "filter=lfs")
+                .then(|| pattern.to_string())
         })
         .collect()
 }
@@ -32,10 +34,16 @@ pub fn count_ls_files(text: &str) -> usize {
 }
 
 pub async fn status(runner: &GitRunner, repo: &Path) -> CoreResult<LfsStatus> {
-    let version_out = runner.run_with(repo, &["lfs", "version"], RunOptions {
-        allow_failure: true,
-        ..Default::default()
-    }).await;
+    let version_out = runner
+        .run_with(
+            repo,
+            &["lfs", "version"],
+            RunOptions {
+                allow_failure: true,
+                ..Default::default()
+            },
+        )
+        .await;
     let (installed, version) = match version_out {
         Ok(output) if output.exit_code == 0 => (true, Some(output.stdout.trim().to_string())),
         _ => (false, None),
@@ -43,15 +51,26 @@ pub async fn status(runner: &GitRunner, repo: &Path) -> CoreResult<LfsStatus> {
     let attributes = std::fs::read_to_string(repo.join(".gitattributes")).unwrap_or_default();
     let patterns = parse_gitattributes(&attributes);
     let tracked_files = if installed {
-        let output = runner.run_with(repo, &["lfs", "ls-files", "--name-only"], RunOptions {
-            allow_failure: true,
-            ..Default::default()
-        }).await?;
+        let output = runner
+            .run_with(
+                repo,
+                &["lfs", "ls-files", "--name-only"],
+                RunOptions {
+                    allow_failure: true,
+                    ..Default::default()
+                },
+            )
+            .await?;
         (output.exit_code == 0).then(|| count_ls_files(&output.stdout))
     } else {
         None
     };
-    Ok(LfsStatus { installed, version, patterns, tracked_files })
+    Ok(LfsStatus {
+        installed,
+        version,
+        patterns,
+        tracked_files,
+    })
 }
 
 fn validate_pattern(pattern: &str) -> CoreResult<()> {
@@ -89,10 +108,16 @@ pub async fn untrack(runner: &GitRunner, repo: &Path, pattern: &str) -> CoreResu
 
 /// Downloads the LFS objects required for the current checkout.
 pub async fn pull(runner: &GitRunner, repo: &Path, remote: Option<&str>) -> CoreResult<()> {
-    if let Some(remote) = remote { validate_remote_name(remote)?; }
+    if let Some(remote) = remote {
+        validate_remote_name(remote)?;
+    }
     match remote {
-        Some(remote) => { runner.run(repo, &["lfs", "pull", remote]).await?; }
-        None => { runner.run(repo, &["lfs", "pull"]).await?; }
+        Some(remote) => {
+            runner.run(repo, &["lfs", "pull", remote]).await?;
+        }
+        None => {
+            runner.run(repo, &["lfs", "pull"]).await?;
+        }
     }
     Ok(())
 }

@@ -4,37 +4,64 @@ A macOS desktop Git client built with Tauri 2, React and a pure Rust Git engine 
 Git operations run through the Git CLI with argument arrays, never through a shell.
 
 ## Requirements
-- macOS 12 or later (Windows and Linux are not targeted yet)
-- Git 2.31 or later
-- Node 20 or 22 (see `.nvmrc`) and a Rust toolchain
 
-## Setup
+- Apple Silicon Mac (arm64), macOS 14 (Sonoma) or later for the complete local verification suite. The app's configured deployment target remains macOS 12.
+- Git 2.31 or later.
+- Node.js 22.13+ (recommended), 24.x or 26.x (the repository's `.nvmrc` selects Node 22).
+- Stable Rust toolchain 1.91 or newer with `rustfmt` and `clippy`.
+- Xcode Command Line Tools / macOS SDK.
+
+Windows and Linux desktop builds are not targets. The Rust engine and frontend tests can be run separately on other platforms, but the full app build is macOS-only.
+
+## Pull, verify and build locally
+
+From the repository directory:
+
 ```sh
-npm install
-npx tauri icon path/to/1024.png   # generates src-tauri/icons/ (not yet committed)
-export RAMA_GITHUB_CLIENT_ID=<your GitHub App client id>   # public id; no secret is used
+git switch caes
+git pull --ff-only origin caes
+nvm install 22
+nvm use 22
+npm run build:macos
+```
+
+`doctor:macos` checks the local Apple Silicon build prerequisites. `verify:local` performs a clean npm install and runs Rust formatting, whole-workspace Clippy and tests, TypeScript checks, ESLint, Vitest, Playwright, the production frontend build, bundle budgets and the Git CLI benchmark. `build:macos` runs those gates, builds the Tauri `.app`, verifies its signature and writes an archive plus SHA-256 checksum under `dist-release/`. Run `npm run verify:local` alone when you want the test gates without packaging the app.
+
+To run the app in development after installing dependencies:
+
+```sh
+npm ci
 npm run tauri dev
 ```
 
+GitHub is optional. Set `RAMA_GITHUB_CLIENT_ID` to the public client ID of your configured GitHub App to enable device-flow sign-in. No client secret is embedded in the app.
+
 ## Scripts
+
 | Command | Purpose |
 | --- | --- |
+| `npm run doctor:macos` | Check Apple Silicon local build prerequisites |
+| `npm run verify:local` | Run the complete local formatting, lint, test and frontend quality gates |
+| `npm run build:macos` | Verify, compile, bundle and archive the Apple Silicon app |
 | `npm run dev` | Vite dev server only |
-| `npm run build` | Typecheck and production build |
+| `npm run build` | Typecheck and production frontend build |
 | `npm test` | Vitest unit and component tests |
+| `npm run e2e` | Playwright specs against the scripted backend |
 | `npm run lint` | ESLint |
-| `cargo test -p rama-core` | Rust unit and integration tests (needs only Git) |
-| `npm run tauri build` | macOS app bundle (needs WebKit, macOS) |
+| `cargo test --workspace --all-targets` | Rust tests for the complete workspace |
+| `npm run tauri dev` | Run the desktop application in development |
+| `npm run tauri build -- --bundles app` | Build the macOS app bundle without creating the release archive |
 
 ## Privacy and security
-- GitHub tokens live only in the macOS Keychain. They are passed to Git through `GIT_CONFIG_*` environment
-  variables and are never written to the remote URL or to the journal.
+
+- GitHub tokens live only in the macOS Keychain. They are passed to Git through `GIT_CONFIG_*` environment variables and are never written to the remote URL or to the journal.
 - The journal is stored locally and redacts URL credentials and token-shaped strings.
 - No telemetry. See `PRIVACY.md`.
 - Force push is not offered. Pushes that would overwrite remote history are blocked.
 - Destructive actions create a backup ref or a recovery patch first.
 
 ## Workspace capabilities
+
 - Multi-repository tabs with independent file and commit selection.
 - Git-backed repository file tree with filtered navigation and bounded previews.
 - Resizable sidebar and inspector panels.
@@ -51,6 +78,7 @@ npm run tauri dev
 - A dedicated Inspect workspace (`⌘5`) for repository health/security and GitHub collaboration; it lists repositories, issues and pull requests, and creates issues and draft/regular pull requests.
 - A recovery center with typed-confirmation retention pruning, plus a searchable, failure-filterable local operation journal.
 - Ordered multi-commit cherry-pick queues from history and compare-only commit ranges.
+- An interactive rebase planner reachable from History and the command palette, with commit reordering, pick, squash, fixup and drop actions; the backend creates a recovery backup before rewriting history.
 
 ## GitHub integration
 
@@ -60,20 +88,24 @@ GitHub is optional. Configure a GitHub App Client ID and the required permission
 
 - `npm run check:bundle` enforces JavaScript, CSS and total asset budgets after `npm run build`.
 - `npm run benchmark:git` measures Git status, history, diff and tracked-file indexing on a synthetic 1,200-file repository; the JSON result is written under `performance-results/`.
-- GitHub Actions runs the full Apple-Silicon CI/build pipeline on `macos-26`, and a weekly npm/Cargo advisory audit.
+- GitHub Actions runs the full Apple-Silicon CI/build pipeline on `macos-26`, and an independent weekly npm/Cargo advisory audit.
+- CI and local verification install from the committed `package-lock.json` with `npm ci`; CI does not mutate source or dependency locks. npm's full dependency audit and Cargo's advisory audit run as independent workflow jobs.
 - Tag builds create a draft GitHub Release with the arm64 archive and SHA-256 checksum. Archives are marked unsigned unless Developer ID signing and notarization secrets are configured.
 
 ## Layout
+
 - `crates/rama-core`: Git and GitHub engine, no GUI dependencies (see `docs/adr/0004-rama-core-crate.md`)
 - `src-tauri`: Tauri commands, events and app state
 - `src`: React frontend
 - `docs`: design plan, ADRs, status
 
 ## License
+
 MIT. See `LICENSE`.
 
-## Testing
+## Testing notes
+
 - `npm test`: unit and component tests, including accessibility and contrast checks.
 - `npm run e2e`: Playwright specs in Chromium against a scripted backend. Set `PW_CHROME_PATH` to use an installed Chrome.
-- `cargo test -p rama-core`: engine tests against real Git repositories, plus fuzz properties.
-- `cargo test -p rama-core --test keychain -- --ignored`: keychain round trip, run on a Mac only.
+- `cargo test --workspace --all-targets`: engine and Tauri-shell Rust tests.
+- `RAMA_RUN_KEYCHAIN_TESTS=1 npm run verify:local`: opt into the ignored macOS Keychain round-trip test; it may prompt for Keychain access.

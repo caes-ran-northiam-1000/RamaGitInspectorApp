@@ -233,7 +233,6 @@ pub async fn stash_files(
     stashes::files(&state.runner, &path, index).await
 }
 
-
 #[tauri::command]
 pub async fn conflict_save_resolution(
     app: AppHandle,

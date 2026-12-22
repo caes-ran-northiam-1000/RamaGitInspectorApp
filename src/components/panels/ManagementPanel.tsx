@@ -7,7 +7,6 @@ import { useDestructiveAction } from "../../hooks/useDestructiveAction";
 import * as refs from "../../services/git-api/refs";
 import * as advanced from "../../services/git-api/advanced";
 import { EmptyState } from "../common/EmptyState";
-import { baseName } from "../../utils/format";
 
 type Section = "branches" | "remotes-tags" | "stashes" | "worktrees" | "submodules" | "lfs" | "conflicts";
 const SECTIONS: { id: Section; label: string }[] = [
@@ -289,7 +288,6 @@ function StashManager({ repo }: { repo: string }) {
   const stashes = useStashes(repo);
   const status = useStatus(repo);
   const run = useCommand();
-  const confirm = useDestructiveAction();
   const [message, setMessage] = useState("");
   const [includeUntracked, setIncludeUntracked] = useState(true);
   const [openIndex, setOpenIndex] = useState<number | null>(null);

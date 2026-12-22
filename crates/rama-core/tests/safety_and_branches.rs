@@ -92,7 +92,6 @@ async fn stash_drop_is_backed_up() {
         .is_empty());
 }
 
-
 #[tokio::test]
 async fn remote_rename_and_prune_work_through_the_git_engine() {
     let fx = repo_with_commit();
@@ -107,7 +106,9 @@ async fn remote_rename_and_prune_work_through_the_git_engine() {
         .await
         .unwrap();
 
-    let remotes = rama_core::remotes::list(&fx.runner, &fx.repo).await.unwrap();
+    let remotes = rama_core::remotes::list(&fx.runner, &fx.repo)
+        .await
+        .unwrap();
     assert_eq!(remotes.len(), 1);
     assert_eq!(remotes[0].name, "upstream");
     assert_eq!(remotes[0].fetch_url, bare.to_string_lossy().to_string());
@@ -133,7 +134,8 @@ async fn tag_push_and_remote_delete_are_available() {
     rama_core::tags::push(&fx.runner, &fx.repo, "origin", "release-1")
         .await
         .unwrap();
-    assert!(git(&bare, &["show-ref", "--verify", "refs/tags/release-1"]).contains("refs/tags/release-1"));
+    assert!(git(&bare, &["show-ref", "--verify", "refs/tags/release-1"])
+        .contains("refs/tags/release-1"));
 
     rama_core::tags::delete_remote(&fx.runner, &fx.repo, "origin", "release-1")
         .await
@@ -160,38 +162,54 @@ async fn worktree_create_and_remove_are_available() {
     .await
     .unwrap();
 
-    let entries = rama_core::worktrees::list(&fx.runner, &fx.repo).await.unwrap();
+    let entries = rama_core::worktrees::list(&fx.runner, &fx.repo)
+        .await
+        .unwrap();
     assert_eq!(entries.len(), 2);
-    assert!(entries.iter().any(|item| item.path == path.to_string_lossy().to_string()));
+    let canonical_path = std::fs::canonicalize(&path).unwrap();
+    assert!(entries
+        .iter()
+        .any(|item| std::path::Path::new(&item.path) == canonical_path.as_path()));
 
     rama_core::worktrees::remove(&fx.runner, &fx.repo, path.to_str().unwrap())
         .await
         .unwrap();
-    assert_eq!(rama_core::worktrees::list(&fx.runner, &fx.repo).await.unwrap().len(), 1);
+    assert_eq!(
+        rama_core::worktrees::list(&fx.runner, &fx.repo)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
 }
-
 
 #[tokio::test]
 async fn repository_health_counts_git_state_and_flags_tracked_credentials() {
     let fx = repo_with_commit();
-    write(
-        &fx.repo,
-        ".env",
-        "SERVICE_TOKEN=not-a-real-secret\n",
-    );
+    write(&fx.repo, ".env", "SERVICE_TOKEN=not-a-real-secret\n");
     write(
         &fx.repo,
         "private.pem",
         "-----BEGIN OPENSSH PRIVATE KEY-----\nfake test material\n",
     );
     git(&fx.repo, &["add", ".env", "private.pem"]);
-    git(&fx.repo, &["commit", "-q", "-m", "Add files for health scan"]);
     git(
         &fx.repo,
-        &["remote", "add", "insecure", "http://example.invalid/owner/repo.git"],
+        &["commit", "-q", "-m", "Add files for health scan"],
+    );
+    git(
+        &fx.repo,
+        &[
+            "remote",
+            "add",
+            "insecure",
+            "http://example.invalid/owner/repo.git",
+        ],
     );
 
-    let report = rama_core::health::inspect(&fx.runner, &fx.repo).await.unwrap();
+    let report = rama_core::health::inspect(&fx.runner, &fx.repo)
+        .await
+        .unwrap();
     assert!(report.commit_count >= 2);
     assert!(report.tracked_files >= 3);
     assert_eq!(report.local_branches, 1);
@@ -202,10 +220,15 @@ async fn repository_health_counts_git_state_and_flags_tracked_credentials() {
     assert!(report.findings.iter().any(|finding| {
         finding.code == "tracked-sensitive-file" && finding.path.as_deref() == Some("private.pem")
     }));
-    assert!(report.findings.iter().any(|finding| finding.code == "insecure-http-remote"));
-    assert!(report.findings.iter().all(|finding| !finding.detail.contains("not-a-real-secret")));
+    assert!(report
+        .findings
+        .iter()
+        .any(|finding| finding.code == "insecure-http-remote"));
+    assert!(report
+        .findings
+        .iter()
+        .all(|finding| !finding.detail.contains("not-a-real-secret")));
 }
-
 
 #[tokio::test]
 async fn repository_health_scans_staged_blob_even_when_working_file_is_cleaned() {
@@ -220,14 +243,22 @@ async fn repository_health_scans_staged_blob_even_when_working_file_is_cleaned()
         "const token = 'ghp_abcdefghijklmnopqrstuvwxyz123456';\n",
     );
     git(&fx.repo, &["add", "src/token-example.txt"]);
-    write(&fx.repo, "src/token-example.txt", "working copy is clean again\n");
+    write(
+        &fx.repo,
+        "src/token-example.txt",
+        "working copy is clean again\n",
+    );
 
-    let report = rama_core::health::inspect(&fx.runner, &fx.repo).await.unwrap();
+    let report = rama_core::health::inspect(&fx.runner, &fx.repo)
+        .await
+        .unwrap();
     assert!(report.findings.iter().any(|finding| {
         finding.code == "staged-secret-pattern"
             && finding.path.as_deref() == Some("src/token-example.txt")
     }));
     assert!(report.findings.iter().all(|finding| {
-        !finding.detail.contains("ghp_abcdefghijklmnopqrstuvwxyz123456")
+        !finding
+            .detail
+            .contains("ghp_abcdefghijklmnopqrstuvwxyz123456")
     }));
 }

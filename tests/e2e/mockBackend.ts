@@ -16,6 +16,7 @@ export function installMockBackend(): void {
     ] as Entry[],
     operation: null as null | { kind: string; current: number | null; total: number | null; conflicts: number; can_skip: boolean },
     stashes: [] as { index: number; name: string; subject: string }[],
+    commits: [{ sha: "abc1234abc1234abc1234abc1234abc1234abc12", short_sha: "abc1234", parents: [], author_name: "Dev", author_email: "d@example.com", author_unix: 1700000000, refs: ["main"], signature: "N", subject: "Initial commit" }],
     calls: [] as { cmd: string; args: unknown }[],
     unhandled: [] as string[],
   };
@@ -50,7 +51,7 @@ export function installMockBackend(): void {
     open_repository: () => repoInfo(),
     recent_repositories: () => [],
     effective_config: () => [],
-    commit_log: () => [{ sha: "abc1234abc1234abc1234abc1234abc1234abc12", short_sha: "abc1234", parents: [], author_name: "Dev", author_email: "d@example.com", author_unix: 1700000000, refs: ["main"], signature: "N", subject: "Initial commit" }],
+    commit_log: () => state.commits,
     list_branches: () => branches,
     list_remotes: () => [],
     list_tags: () => [],

@@ -105,7 +105,7 @@ export function WorkingPanel() {
             <span className="badge">{file.staged ? "staged" : "working tree"}</span>
             <button className="link" onClick={() => { setHistoryPath(file.path); setMode("history"); }}>File history &amp; blame</button>
             <span style={{ flex: 1 }} />
-            {!file.staged && snap.unstaged.some((entry) => entry.path === file.path || entry.old_path === file.path) && (
+            {!file.staged && snap.unstaged.some((entry) => entry.path === file.path || entry.orig_path === file.path) && (
               <button className="danger" onClick={() => confirm({
                 title: `Discard changes to ${file.path}?`,
                 description: "The changes are saved as a recovery patch first, so they can be applied again from Recovery.",

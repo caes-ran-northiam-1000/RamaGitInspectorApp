@@ -62,7 +62,6 @@ pub async fn push_tag(
     result
 }
 
-
 #[tauri::command]
 pub async fn delete_remote_tag(
     app: AppHandle,

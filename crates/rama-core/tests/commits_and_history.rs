@@ -96,7 +96,6 @@ async fn failing_pre_commit_hook_is_classified_as_hook_failure() {
     assert!(err.details.unwrap().contains("lint failed"));
 }
 
-
 #[tokio::test]
 async fn file_history_blame_and_reference_comparison_are_available() {
     let fx = repo_with_commit();
@@ -104,10 +103,9 @@ async fn file_history_blame_and_reference_comparison_are_available() {
     git(&fx.repo, &["add", "README.md"]);
     git(&fx.repo, &["commit", "-q", "-m", "Update readme"]);
 
-    let file_commits =
-        rama_core::history::file_history(&fx.runner, &fx.repo, "README.md", 50, 0)
-            .await
-            .unwrap();
+    let file_commits = rama_core::history::file_history(&fx.runner, &fx.repo, "README.md", 50, 0)
+        .await
+        .unwrap();
     assert_eq!(file_commits.len(), 2);
     assert_eq!(file_commits[0].subject, "Update readme");
 
@@ -125,10 +123,9 @@ async fn file_history_blame_and_reference_comparison_are_available() {
     git(&fx.repo, &["add", "README.md"]);
     git(&fx.repo, &["commit", "-q", "-m", "Add third line"]);
 
-    let comparison =
-        rama_core::history::compare_refs(&fx.runner, &fx.repo, "snapshot", "HEAD")
-            .await
-            .unwrap();
+    let comparison = rama_core::history::compare_refs(&fx.runner, &fx.repo, "snapshot", "HEAD")
+        .await
+        .unwrap();
     assert_eq!(comparison.left_only, 0);
     assert_eq!(comparison.right_only, 1);
     assert_eq!(comparison.files.len(), 1);

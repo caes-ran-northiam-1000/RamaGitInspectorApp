@@ -12,7 +12,7 @@ use crate::status;
 use crate::tags;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 const MAX_SCAN_FILES: usize = 2_000;
 const MAX_SCAN_BYTES: u64 = 24 * 1024 * 1024;
@@ -77,13 +77,17 @@ fn finding(
 
 fn sensitive_filename(path: &str) -> Option<&'static str> {
     let name = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
-    if name == ".env" || (name.starts_with(".env.") && ![
-        ".env.example", ".env.sample", ".env.template", ".env.test",
-    ].contains(&name.as_str())) {
+    if name == ".env"
+        || (name.starts_with(".env.")
+            && ![".env.example", ".env.sample", ".env.template", ".env.test"]
+                .contains(&name.as_str()))
+    {
         return Some("Environment files often contain application credentials.");
     }
-    if matches!(name.as_str(), "id_rsa" | "id_ed25519" | "id_ecdsa" | "id_dsa")
-        || name.ends_with(".pem")
+    if matches!(
+        name.as_str(),
+        "id_rsa" | "id_ed25519" | "id_ecdsa" | "id_dsa"
+    ) || name.ends_with(".pem")
         || name.ends_with(".key")
         || name.ends_with(".p12")
         || name.ends_with(".pfx")
@@ -110,7 +114,9 @@ fn has_high_confidence_secret(content: &str) -> Option<&'static str> {
         for (index, _) in upper.match_indices(prefix) {
             let candidate = upper.as_bytes().get(index..index + 20);
             if candidate.is_some_and(|bytes| {
-                bytes[4..].iter().all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit())
+                bytes[4..]
+                    .iter()
+                    .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit())
             }) {
                 return Some("A value matches the shape of an AWS access-key identifier.");
             }
@@ -122,15 +128,22 @@ fn has_high_confidence_secret(content: &str) -> Option<&'static str> {
             content[index + prefix.len()..]
                 .chars()
                 .take_while(|ch| ch.is_ascii_alphanumeric() || *ch == '_')
-                .count() >= if prefix == "github_pat_" { 40 } else { 30 }
+                .count()
+                >= if prefix == "github_pat_" { 40 } else { 30 }
         }) {
             return Some("A value matches the shape of a GitHub access token.");
         }
     }
 
-    if content.contains("xoxb-") && content.match_indices("xoxb-").any(|(index, _)| {
-        content[index + 5..].chars().take_while(|ch| ch.is_ascii_alphanumeric() || *ch == '-').count() >= 30
-    }) {
+    if content.contains("xoxb-")
+        && content.match_indices("xoxb-").any(|(index, _)| {
+            content[index + 5..]
+                .chars()
+                .take_while(|ch| ch.is_ascii_alphanumeric() || *ch == '-')
+                .count()
+                >= 30
+        })
+    {
         return Some("A value matches the shape of a Slack bot token.");
     }
     None
@@ -149,9 +162,29 @@ fn parse_object_size(stdout: &str) -> u64 {
             }
         }
     }
-    values.get("size").copied().unwrap_or(0)
+    values
+        .get("size")
+        .copied()
+        .unwrap_or(0)
         .saturating_add(values.get("size-pack").copied().unwrap_or(0))
         .saturating_mul(1024)
+}
+
+fn has_symlink_component(root: &Path, relative: &Path) -> bool {
+    let mut current = root.to_path_buf();
+    for component in relative.components() {
+        match component {
+            Component::Normal(part) => current.push(part),
+            Component::CurDir => continue,
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return true,
+        }
+        match std::fs::symlink_metadata(&current) {
+            Ok(metadata) if metadata.file_type().is_symlink() => return true,
+            Ok(_) => {}
+            Err(_) => return false,
+        }
+    }
+    false
 }
 
 fn scan_file(
@@ -187,14 +220,15 @@ fn scan_file(
         *incomplete = true;
         return;
     }
+    if has_symlink_component(root, &relative) {
+        *incomplete = true;
+        return;
+    }
     let candidate = root.join(relative);
     let Ok(metadata) = std::fs::symlink_metadata(&candidate) else {
         return;
     };
     if !metadata.file_type().is_file() {
-        if metadata.file_type().is_symlink() {
-            *incomplete = true;
-        }
         return;
     }
     if metadata.len() > MAX_FILE_BYTES {
@@ -243,25 +277,50 @@ pub async fn inspect(runner: &GitRunner, repo: &Path) -> CoreResult<RepositoryHe
     let remote_list = remotes::list(runner, &root).await?;
     let tag_list = tags::list(runner, &root).await?;
 
-    let commits = runner.run_with(&root, &["rev-list", "--count", "--all"], crate::runner::RunOptions {
-        allow_failure: true,
-        ..Default::default()
-    }).await?;
+    let commits = runner
+        .run_with(
+            &root,
+            &["rev-list", "--count", "--all"],
+            crate::runner::RunOptions {
+                allow_failure: true,
+                ..Default::default()
+            },
+        )
+        .await?;
     let commit_count = commits.stdout.trim().parse().unwrap_or(0);
 
-    let shallow = runner.run_with(&root, &["rev-parse", "--is-shallow-repository"], crate::runner::RunOptions {
-        allow_failure: true,
-        ..Default::default()
-    }).await?.stdout.trim() == "true";
-    let objects = runner.run_with(&root, &["count-objects", "-v"], crate::runner::RunOptions {
-        allow_failure: true,
-        ..Default::default()
-    }).await?;
+    let shallow = runner
+        .run_with(
+            &root,
+            &["rev-parse", "--is-shallow-repository"],
+            crate::runner::RunOptions {
+                allow_failure: true,
+                ..Default::default()
+            },
+        )
+        .await?
+        .stdout
+        .trim()
+        == "true";
+    let objects = runner
+        .run_with(
+            &root,
+            &["count-objects", "-v"],
+            crate::runner::RunOptions {
+                allow_failure: true,
+                ..Default::default()
+            },
+        )
+        .await?;
     let object_store_bytes = parse_object_size(&objects.stdout);
 
     let tracked_output = runner.run(&root, &["ls-files", "--cached", "-z"]).await?;
-    let untracked_output = runner.run(&root, &["ls-files", "--others", "--exclude-standard", "-z"]).await?;
-    let tracked: BTreeSet<String> = nul_paths(&tracked_output.stdout).map(str::to_string).collect();
+    let untracked_output = runner
+        .run(&root, &["ls-files", "--others", "--exclude-standard", "-z"])
+        .await?;
+    let tracked: BTreeSet<String> = nul_paths(&tracked_output.stdout)
+        .map(str::to_string)
+        .collect();
     let mut all: Vec<(String, bool)> = tracked.iter().map(|path| (path.clone(), true)).collect();
     for path in nul_paths(&untracked_output.stdout) {
         if !tracked.contains(path) {
@@ -280,7 +339,10 @@ pub async fn inspect(runner: &GitRunner, repo: &Path) -> CoreResult<RepositoryHe
             "Add a .gitignore appropriate to the repository's language and tooling.",
         ));
     }
-    if remote_list.iter().any(|remote| remote.fetch_url.to_ascii_lowercase().starts_with("http://")) {
+    if remote_list
+        .iter()
+        .any(|remote| remote.fetch_url.to_ascii_lowercase().starts_with("http://"))
+    {
         findings.push(finding(
             "insecure-http-remote",
             FindingSeverity::Warning,
@@ -290,7 +352,10 @@ pub async fn inspect(runner: &GitRunner, repo: &Path) -> CoreResult<RepositoryHe
             "Switch the remote to HTTPS or SSH after verifying the remote host.",
         ));
     }
-    if branch_list.iter().any(|branch| !branch.is_remote && branch.gone) {
+    if branch_list
+        .iter()
+        .any(|branch| !branch.is_remote && branch.gone)
+    {
         findings.push(finding(
             "gone-upstream",
             FindingSeverity::Warning,
@@ -314,7 +379,14 @@ pub async fn inspect(runner: &GitRunner, repo: &Path) -> CoreResult<RepositoryHe
     let mut bytes_scanned = 0u64;
     let mut scan_incomplete = all.len() > MAX_SCAN_FILES;
     for (path, is_tracked) in all.iter().take(MAX_SCAN_FILES) {
-        scan_file(&root, path, *is_tracked, &mut findings, &mut bytes_scanned, &mut scan_incomplete);
+        scan_file(
+            &root,
+            path,
+            *is_tracked,
+            &mut findings,
+            &mut bytes_scanned,
+            &mut scan_incomplete,
+        );
     }
     // Scan the index as well as the working tree. A secret may have been
     // staged and then removed from the visible file before this inspection.
@@ -343,21 +415,22 @@ pub async fn inspect(runner: &GitRunner, repo: &Path) -> CoreResult<RepositoryHe
     if tracked.len() > MAX_SCAN_FILES {
         scan_incomplete = true;
     }
-    let staged_scan = runner.run_with(
-        &root,
-        &staged_args,
-        RunOptions {
-            allow_failure: true,
-            ..Default::default()
-        },
-    ).await?;
+    let staged_scan = runner
+        .run_with(
+            &root,
+            &staged_args,
+            RunOptions {
+                allow_failure: true,
+                ..Default::default()
+            },
+        )
+        .await?;
     if staged_scan.exit_code > 1 {
         scan_incomplete = true;
     } else {
         for path in nul_paths(&staged_scan.stdout) {
             if !findings.iter().any(|item| {
-                item.path.as_deref() == Some(path)
-                    && item.code.contains("secret-pattern")
+                item.path.as_deref() == Some(path) && item.code.contains("secret-pattern")
             }) {
                 findings.push(finding(
                     "staged-secret-pattern",
@@ -390,7 +463,10 @@ pub async fn inspect(runner: &GitRunner, repo: &Path) -> CoreResult<RepositoryHe
     Ok(RepositoryHealth {
         branch: snapshot.branch.head,
         commit_count,
-        local_branches: branch_list.iter().filter(|branch| !branch.is_remote).count(),
+        local_branches: branch_list
+            .iter()
+            .filter(|branch| !branch.is_remote)
+            .count(),
         remote_branches: branch_list.iter().filter(|branch| branch.is_remote).count(),
         remote_count: remote_list.len(),
         tag_count: tag_list.len(),
@@ -430,5 +506,22 @@ mod tests {
     #[test]
     fn object_store_size_is_converted_from_kibibytes() {
         assert_eq!(parse_object_size("size: 2\nsize-pack: 10\n"), 12 * 1024);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_symlinked_parent_components() {
+        use std::os::unix::fs::symlink;
+
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("repo");
+        let outside = temp.path().join("outside");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(outside.join("secret.txt"), "not to be read").unwrap();
+        symlink(&outside, root.join("linked")).unwrap();
+
+        assert!(has_symlink_component(&root, Path::new("linked/secret.txt")));
+        assert!(!has_symlink_component(&root, Path::new("ordinary.txt")));
     }
 }
