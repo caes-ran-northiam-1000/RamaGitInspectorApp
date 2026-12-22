@@ -71,3 +71,17 @@ pub async fn remove_remote(
     events::repo_changed(&app, &repo);
     result
 }
+
+#[tauri::command]
+pub async fn prune_remote(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    name: String,
+) -> CmdResult<()> {
+    let path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&path).await;
+    let result = remotes::prune(&state.runner, &path, &name).await;
+    events::repo_changed(&app, &repo);
+    result
+}

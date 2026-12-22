@@ -2,31 +2,34 @@ import { call } from "./client";
 import type { ConflictSides, GitCheck, LfsStatus, SubmoduleEntry, TodoStep } from "../../types/advanced";
 
 export const conflictsList = (repo: string) => call<string[]>("conflicts_list", { repo });
-export const conflictSides = (repo: string, path: string) => call<ConflictSides>("conflict_sides", { repo, path });
+export const conflictSides = (repo: string, path: string) =>
+  call<ConflictSides>("conflict_sides", { repo, path });
 export const conflictMarkResolved = (repo: string, path: string, force: boolean) =>
   call<void>("conflict_mark_resolved", { repo, path, force });
 export const conflictTakeSide = (repo: string, path: string, side: "ours" | "theirs") =>
   call<void>("conflict_take_side", { repo, path, side });
+export const conflictSaveResolution = (repo: string, path: string, contents: string) =>
+  call<void>("conflict_save_resolution", { repo, path, contents });
 
-/** Returns the backup ref that holds the commit HEAD had before the rewrite. */
 export const rebaseInteractive = (repo: string, base: string, steps: TodoStep[]) =>
   call<string>("rebase_interactive", { repo, base, steps });
-
-/** Returns the name of the backup ref that holds the overwritten remote tip. */
 export const pushForceWithLease = (
-  repo: string,
-  remote: string,
-  localRef: string,
-  remoteRef: string,
-  expectedRemoteOid: string,
-  opId: string,
+  repo: string, remote: string, localRef: string, remoteRef: string,
+  expectedRemoteOid: string, opId: string,
 ) => call<string>("push_force_with_lease", { repo, remote, localRef, remoteRef, expectedRemoteOid, opId });
 
 export const stashPaths = (repo: string, message: string | null, paths: string[]) =>
   call<void>("stash_paths", { repo, message, paths });
 
 export const submodulesList = (repo: string) => call<SubmoduleEntry[]>("submodules_list", { repo });
+export const submoduleUpdate = (repo: string, path: string | null) =>
+  call<void>("submodule_update", { repo, path });
 export const lfsStatus = (repo: string) => call<LfsStatus>("lfs_status", { repo });
+export const lfsInstallLocal = (repo: string) => call<void>("lfs_install_local", { repo });
+export const lfsTrack = (repo: string, pattern: string) => call<void>("lfs_track", { repo, pattern });
+export const lfsUntrack = (repo: string, pattern: string) => call<void>("lfs_untrack", { repo, pattern });
+export const lfsPull = (repo: string, remote: string | null) => call<void>("lfs_pull", { repo, remote });
+export const lfsPushAll = (repo: string, remote: string) => call<void>("lfs_push_all", { repo, remote });
 
 export const gitEnvironment = () => call<GitCheck>("git_environment");
 export const watchRepository = (repo: string) => call<void>("watch_repository", { repo });
@@ -34,7 +37,6 @@ export const unwatchRepository = (repo: string) => call<void>("unwatch_repositor
 
 export const stageLines = (repo: string, path: string, hunkIndex: number, lineIndices: number[], unstage: boolean) =>
   call<void>("stage_lines", { repo, path, hunkIndex, lineIndices, unstage });
-
 export const stashApplyPaths = (repo: string, index: number, paths: string[]) =>
   call<void>("stash_apply_paths", { repo, index, paths });
 
@@ -45,7 +47,6 @@ export interface OperationStatus {
   conflicts: number;
   can_skip: boolean;
 }
-
 export const operationStatus = (repo: string) => call<OperationStatus>("operation_status", { repo });
 export const operationContinue = (repo: string) => call<void>("operation_continue", { repo });
 export const operationSkip = (repo: string) => call<void>("operation_skip", { repo });

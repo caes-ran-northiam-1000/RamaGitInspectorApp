@@ -13,7 +13,7 @@ export async function pickFolder(title: string): Promise<string | null> {
 /** Validates and opens a repository, then makes it the active one. */
 export async function activateRepository(path: string): Promise<RepoInfo> {
   const info = await openRepository(path);
-  useSelectionStore.getState().setRepo(info.path);
+  useSelectionStore.getState().setRepo(info.path, info.name);
   void queryClient.invalidateQueries({ queryKey: ["recent"] });
   return info;
 }

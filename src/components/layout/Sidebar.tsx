@@ -10,6 +10,7 @@ import * as refs from "../../services/git-api/refs";
 import { EmptyState } from "../common/EmptyState";
 import { baseName } from "../../utils/format";
 import { StatusBar } from "./StatusBar";
+import { FileExplorer } from "../panels/FileExplorer";
 
 export function Sidebar() {
   const repo = useSelectionStore((s) => s.repoPath);
@@ -29,6 +30,7 @@ export function Sidebar() {
   return (
     <aside className="sidebar" aria-label="Repository navigation">
       <div className="sidebar-content">
+        <FileExplorer />
         <form
           className="form"
           onSubmit={(e) => {

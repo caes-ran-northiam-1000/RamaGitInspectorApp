@@ -4,7 +4,6 @@ use crate::state::AppContext;
 use rama_core::commits;
 use tauri::{AppHandle, State};
 
-/// Creates a commit (or amends the last one). The frontend must confirm amending a pushed commit.
 #[tauri::command]
 pub async fn create_commit(
     app: AppHandle,
@@ -41,9 +40,19 @@ pub async fn cherry_pick_commit(
     repo: String,
     rev: String,
 ) -> CmdResult<()> {
+    cherry_pick_commits(app, state, repo, vec![rev]).await
+}
+
+#[tauri::command]
+pub async fn cherry_pick_commits(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    revisions: Vec<String>,
+) -> CmdResult<()> {
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
-    let result = commits::cherry_pick(&state.runner, &path, &rev).await;
+    let result = commits::cherry_pick_many(&state.runner, &path, &revisions).await;
     events::repo_changed(&app, &repo);
     result
 }

@@ -29,3 +29,26 @@ test("aborting a paused operation asks first", async ({ app }) => {
   expect(await mockCalls(app, "abort_in_progress")).toEqual([]);
   await app.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
 });
+
+
+test("interactive rebase planner opens from History and supports commit ordering", async ({ app }) => {
+  await setMockState(app, {
+    commits: [
+      { sha: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", short_sha: "bbbbbbb", parents: ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"], author_name: "Dev", author_email: "dev@example.com", author_unix: 1700000002, refs: ["main"], signature: "N", subject: "Newest commit" },
+      { sha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", short_sha: "aaaaaaa", parents: ["0000000000000000000000000000000000000000"], author_name: "Dev", author_email: "dev@example.com", author_unix: 1700000001, refs: [], signature: "N", subject: "Middle commit" },
+      { sha: "0000000000000000000000000000000000000000", short_sha: "0000000", parents: [], author_name: "Dev", author_email: "dev@example.com", author_unix: 1700000000, refs: [], signature: "N", subject: "Initial commit" },
+    ],
+  });
+  await openDemoRepo(app);
+  await app.getByRole("button", { name: "History" }).click();
+  await app.getByRole("button", { name: "Interactive rebase…" }).click();
+
+  const dialog = app.getByRole("dialog");
+  await expect(dialog.getByLabel("Base commit")).toBeVisible();
+  const plan = dialog.getByRole("list", { name: "Rebase plan, oldest first" });
+  await expect(plan.getByText("Middle commit")).toBeVisible();
+  await expect(plan.getByText("Newest commit")).toBeVisible();
+  await dialog.getByRole("button", { name: "Move Newest commit up" }).click();
+  await expect(plan.locator("li").first()).toContainText("Newest commit");
+  expect(await mockCalls(app, "rebase_interactive")).toEqual([]);
+});

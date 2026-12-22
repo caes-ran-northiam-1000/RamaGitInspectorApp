@@ -1,7 +1,7 @@
-//! Git LFS awareness: whether LFS is installed, which patterns `.gitattributes`
-//! routes through it, and how many files Git LFS reports as tracked.
+//! Git LFS inspection and controlled local operations.
 
-use crate::error::CoreResult;
+use crate::error::{CoreError, CoreResult};
+use crate::remotes::validate_remote_name;
 use crate::runner::{GitRunner, RunOptions};
 use serde::Serialize;
 use std::path::Path;
@@ -15,23 +15,22 @@ pub struct LfsStatus {
     pub tracked_files: Option<usize>,
 }
 
-/// Extracts patterns whose attributes include `filter=lfs`.
 pub fn parse_gitattributes(text: &str) -> Vec<String> {
     text.lines()
         .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .filter_map(|l| {
-            let mut parts = l.split_whitespace();
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .filter_map(|line| {
+            let mut parts = line.split_whitespace();
             let pattern = parts.next()?;
             parts
-                .any(|attr| attr == "filter=lfs")
+                .any(|attribute| attribute == "filter=lfs")
                 .then(|| pattern.to_string())
         })
         .collect()
 }
 
 pub fn count_ls_files(text: &str) -> usize {
-    text.lines().filter(|l| !l.trim().is_empty()).count()
+    text.lines().filter(|line| !line.trim().is_empty()).count()
 }
 
 pub async fn status(runner: &GitRunner, repo: &Path) -> CoreResult<LfsStatus> {
@@ -46,13 +45,13 @@ pub async fn status(runner: &GitRunner, repo: &Path) -> CoreResult<LfsStatus> {
         )
         .await;
     let (installed, version) = match version_out {
-        Ok(out) if out.exit_code == 0 => (true, Some(out.stdout.trim().to_string())),
+        Ok(output) if output.exit_code == 0 => (true, Some(output.stdout.trim().to_string())),
         _ => (false, None),
     };
     let attributes = std::fs::read_to_string(repo.join(".gitattributes")).unwrap_or_default();
     let patterns = parse_gitattributes(&attributes);
     let tracked_files = if installed {
-        let out = runner
+        let output = runner
             .run_with(
                 repo,
                 &["lfs", "ls-files", "--name-only"],
@@ -62,7 +61,7 @@ pub async fn status(runner: &GitRunner, repo: &Path) -> CoreResult<LfsStatus> {
                 },
             )
             .await?;
-        (out.exit_code == 0).then(|| count_ls_files(&out.stdout))
+        (output.exit_code == 0).then(|| count_ls_files(&output.stdout))
     } else {
         None
     };
@@ -72,6 +71,62 @@ pub async fn status(runner: &GitRunner, repo: &Path) -> CoreResult<LfsStatus> {
         patterns,
         tracked_files,
     })
+}
+
+fn validate_pattern(pattern: &str) -> CoreResult<()> {
+    if pattern.trim().is_empty()
+        || pattern.len() > 512
+        || pattern.starts_with('-')
+        || pattern.contains('\0')
+        || pattern.contains('\n')
+        || pattern.contains('\r')
+    {
+        return Err(CoreError::invalid("Enter a valid Git LFS pattern."));
+    }
+    Ok(())
+}
+
+/// Installs LFS hooks and configuration in this repository only.
+pub async fn install_local(runner: &GitRunner, repo: &Path) -> CoreResult<()> {
+    runner.run(repo, &["lfs", "install", "--local"]).await?;
+    Ok(())
+}
+
+/// Starts tracking the supplied pattern by updating this repository's .gitattributes.
+pub async fn track(runner: &GitRunner, repo: &Path, pattern: &str) -> CoreResult<()> {
+    validate_pattern(pattern)?;
+    runner.run(repo, &["lfs", "track", "--", pattern]).await?;
+    Ok(())
+}
+
+/// Removes the supplied pattern from Git LFS tracking.
+pub async fn untrack(runner: &GitRunner, repo: &Path, pattern: &str) -> CoreResult<()> {
+    validate_pattern(pattern)?;
+    runner.run(repo, &["lfs", "untrack", "--", pattern]).await?;
+    Ok(())
+}
+
+/// Downloads the LFS objects required for the current checkout.
+pub async fn pull(runner: &GitRunner, repo: &Path, remote: Option<&str>) -> CoreResult<()> {
+    if let Some(remote) = remote {
+        validate_remote_name(remote)?;
+    }
+    match remote {
+        Some(remote) => {
+            runner.run(repo, &["lfs", "pull", remote]).await?;
+        }
+        None => {
+            runner.run(repo, &["lfs", "pull"]).await?;
+        }
+    }
+    Ok(())
+}
+
+/// Uploads all LFS objects reachable from the requested remote refs.
+pub async fn push_all(runner: &GitRunner, repo: &Path, remote: &str) -> CoreResult<()> {
+    validate_remote_name(remote)?;
+    runner.run(repo, &["lfs", "push", "--all", remote]).await?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -87,5 +142,12 @@ mod tests {
     #[test]
     fn counts_nonblank_ls_files_lines() {
         assert_eq!(count_ls_files("a.psd\n\nb.psd\n"), 2);
+    }
+
+    #[test]
+    fn rejects_flag_like_and_invalid_patterns() {
+        assert!(validate_pattern("*.psd").is_ok());
+        assert!(validate_pattern("--help").is_err());
+        assert!(validate_pattern("*.psd\n--all").is_err());
     }
 }

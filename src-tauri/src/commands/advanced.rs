@@ -232,3 +232,101 @@ pub async fn stash_files(
     let path = state.authorize(&repo)?;
     stashes::files(&state.runner, &path, index).await
 }
+
+#[tauri::command]
+pub async fn conflict_save_resolution(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    path: String,
+    contents: String,
+) -> CmdResult<()> {
+    let repo_path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&repo_path).await;
+    conflicts::save_resolution(&state.runner, &repo_path, &path, &contents).await?;
+    events::repo_changed(&app, &repo);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn submodule_update(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    path: Option<String>,
+) -> CmdResult<()> {
+    let repo_path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&repo_path).await;
+    let result = submodules::update(&state.runner, &repo_path, path.as_deref()).await;
+    events::repo_changed(&app, &repo);
+    result
+}
+
+#[tauri::command]
+pub async fn lfs_install_local(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+) -> CmdResult<()> {
+    let repo_path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&repo_path).await;
+    let result = lfs::install_local(&state.runner, &repo_path).await;
+    events::repo_changed(&app, &repo);
+    result
+}
+
+#[tauri::command]
+pub async fn lfs_track(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    pattern: String,
+) -> CmdResult<()> {
+    let repo_path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&repo_path).await;
+    let result = lfs::track(&state.runner, &repo_path, &pattern).await;
+    events::repo_changed(&app, &repo);
+    result
+}
+
+#[tauri::command]
+pub async fn lfs_untrack(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    pattern: String,
+) -> CmdResult<()> {
+    let repo_path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&repo_path).await;
+    let result = lfs::untrack(&state.runner, &repo_path, &pattern).await;
+    events::repo_changed(&app, &repo);
+    result
+}
+
+#[tauri::command]
+pub async fn lfs_pull(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    remote: Option<String>,
+) -> CmdResult<()> {
+    let repo_path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&repo_path).await;
+    let result = lfs::pull(&state.runner, &repo_path, remote.as_deref()).await;
+    events::repo_changed(&app, &repo);
+    result
+}
+
+#[tauri::command]
+pub async fn lfs_push_all(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    remote: String,
+) -> CmdResult<()> {
+    let repo_path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&repo_path).await;
+    let result = lfs::push_all(&state.runner, &repo_path, &remote).await;
+    events::repo_changed(&app, &repo);
+    result
+}

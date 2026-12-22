@@ -16,7 +16,17 @@ sed -i '' "s/^version = \".*\"/version = \"$VERSION\"/" Cargo.toml 2>/dev/null |
   sed -i "s/^version = \".*\"/version = \"$VERSION\"/" Cargo.toml
 sed -i '' "s/APP_VERSION = \".*\"/APP_VERSION = \"$VERSION\"/" src/app/version.ts 2>/dev/null || \
   sed -i "s/APP_VERSION = \".*\"/APP_VERSION = \"$VERSION\"/" src/app/version.ts
-cargo check -p rama-core >/dev/null
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --all-targets
+npm run typecheck
+npm run lint
+npm test
+npx playwright install chromium
+npm run e2e
+npm run build
+npm run check:bundle
+BENCHMARK_ENFORCE=1 npm run benchmark:git
 
 git add package.json package-lock.json src-tauri/Cargo.toml src-tauri/tauri.conf.json Cargo.toml Cargo.lock src/app/version.ts
 git commit -m "Release v$VERSION"

@@ -11,6 +11,9 @@ export const SHORTCUTS: ShortcutInfo[] = [
   { combo: "mod+/", label: "Keyboard shortcuts", area: "Help" },
   { combo: "mod+1", label: "Working mode", area: "Navigation" },
   { combo: "mod+2", label: "History mode", area: "Navigation" },
+  { combo: "mod+3", label: "Compare mode", area: "Navigation" },
+  { combo: "mod+4", label: "Git management center", area: "Navigation" },
+  { combo: "mod+5", label: "Repository inspection", area: "Navigation" },
   { combo: "mod+b", label: "Toggle sidebar", area: "Navigation" },
   { combo: "mod+i", label: "Toggle inspector", area: "Navigation" },
 ];

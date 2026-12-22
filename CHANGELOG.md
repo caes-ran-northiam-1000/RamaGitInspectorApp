@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased — Waves A–D
+- Added multi-repository tabs with tab-specific selection state and workspace view restoration.
+- Added a Git-backed repository file explorer and bounded safe file previews.
+- Added draggable, keyboard-accessible sidebar and inspector splitters with persisted sizes.
+- Added a side-by-side diff layout alongside unified diffs.
+- Virtualized commit history rows and lazy-loaded dialogs.
+- Expanded the command palette into repository search for branches, tags, stashes, recent commits, and file paths.
+- Added advanced commit history filters for message, author, path, date range and Git pickaxe content search.
+- Added rename-following per-file history and line-porcelain blame inspection.
+- Added a Compare workspace for branch, tag and commit refs, including merge-base and ahead/behind counts.
+- Added ordered multi-commit cherry-pick queues from History and Compare, with a 64-commit safety limit.
+- Added a dedicated Manage workspace covering local/remote branches, remotes, tags, stashes, worktrees, submodules, Git LFS and conflict resolution.
+- Connected missing remote rename/prune and remote-tag deletion commands; added branch rename, worktree creation/removal and complete remote/tag actions.
+- Added selective stash inspection/restoration, branch upstream/merge controls, submodule init/update and repository-local LFS track/pull/push controls.
+- Added a three-stage conflict editor with guarded write-and-stage behavior; rejects unresolved markers, oversized text, binary input and symlink escapes.
+- Added a bounded repository health and credential-exposure scan covering tracked, untracked and staged Git index content; reports only finding metadata, never matched secret values.
+- Added a dedicated Inspect workspace (`⌘5`) for repository health/security and GitHub collaboration, including repository browsing, issue/PR listing and issue/PR creation through the Keychain-backed device-flow account.
+- Expanded recovery with typed-confirmation retention pruning, saved-patch sizes and synchronized refresh; expanded the operation journal with search and failure filtering.
+- Added GitHub App permission/setup documentation.
+- Added Apple Silicon `macos-26` CI, workspace Rust/TypeScript tests, Playwright, app-bundle build, bundle-size budget and reproducible Git CLI performance baseline.
+- Added scheduled npm/Cargo dependency advisory auditing and tag-based draft release packaging with SHA-256 checksums; Developer ID signing and notarization are optional, explicitly configured steps.
+
+- Made the existing interactive rebase planner reachable from the History workspace and command palette, with E2E coverage for plan ordering.
+- Added unit coverage for DiffViewer selected-line staging.
+- Corrected a macOS worktree path assertion and frontend TypeScript integration issues found during full CI validation.
+- Upgraded React Query to 5.108.7 and Tauri CLI to 2.13.1 with a committed npm lockfile.
+- Upgraded the filesystem watcher to notify 9.0.0 and aligned the declared Rust MSRV to 1.91.
+- Updated GitHub Actions checkout, Node setup, artifact upload and release actions to their current major versions.
+
 ## 1.0.0
 - First release identity: `Rama Git Inspector App` 1.0.0, bundle identifier `com.ramagitinspectorapp.rama`.
 - Local-first Git workspace with status and staging, history, branches, remotes, stashes, conflicts, rebase,

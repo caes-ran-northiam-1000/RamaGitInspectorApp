@@ -58,6 +58,49 @@ export interface CreatedRepo {
   html_url: string;
   clone_url: string;
   ssh_url: string;
-  default_branch: string;
+  default_branch: string | null;
   private: boolean;
+}
+
+
+export interface GitHubRepositorySummary {
+  full_name: string;
+  html_url: string;
+  description: string | null;
+  private: boolean;
+  default_branch: string | null;
+}
+export interface GitHubIssue {
+  number: number;
+  title: string;
+  state: string;
+  html_url: string;
+  body: string | null;
+  user: { login: string; avatar_url: string | null };
+  labels: { name: string; color: string }[];
+}
+export interface GitHubPullRequest {
+  number: number;
+  title: string;
+  state: string;
+  html_url: string;
+  body: string | null;
+  user: { login: string; avatar_url: string | null };
+  head: { ref: string; sha: string };
+  base: { ref: string; sha: string };
+  draft: boolean;
+  merged: boolean;
+}
+export interface CreatedIssue {
+  number: number;
+  html_url: string;
+  title: string;
+  state: string;
+}
+export interface CreatedPullRequest {
+  number: number;
+  html_url: string;
+  title: string;
+  state: string;
+  draft: boolean;
 }

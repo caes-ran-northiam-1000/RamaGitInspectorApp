@@ -1,35 +1,30 @@
 #!/usr/bin/env bash
-# Builds and packages the Rama Git Inspector App macOS app bundle.
+# Reproducible Apple Silicon release build. Signing/notarization is optional but explicit.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-: "${RAMA_GITHUB_CLIENT_ID:?Set RAMA_GITHUB_CLIENT_ID to build GitHub sign-in support}"
+./scripts/verify-local.sh
 
-npm run typecheck
-npm test
-cargo test -p rama-core
+VERSION="$(node -p "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).version")"
+APP="target/release/bundle/macos/Rama Git Inspector App.app"
 
 npm run tauri build -- --bundles app
+test -d "$APP" || { echo "Tauri app bundle not found at $APP" >&2; exit 1; }
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
 
 mkdir -p dist-release
-APP="target/release/bundle/macos/Rama Git Inspector App.app"
-test -d "$APP"
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion 1.0.0" "$APP/Contents/Info.plist"
-mkdir -p src-tauri/target/release/bundle/macos
-rm -rf "src-tauri/target/release/bundle/macos/Rama Git Inspector App.app"
-ditto "$APP" "src-tauri/target/release/bundle/macos/Rama Git Inspector App.app"
-rm -rf dist-release/"Rama Git Inspector App.app"
-ditto "$APP" dist-release/"Rama Git Inspector App.app"
-ditto -c -k --sequesterRsrc --keepParent dist-release/"Rama Git Inspector App.app" \
-  dist-release/"Rama-Git-Inspector-App-1.0.0-macos.zip"
-shasum -a 256 dist-release/"Rama-Git-Inspector-App-1.0.0-macos.zip" \
-  > dist-release/"Rama-Git-Inspector-App-1.0.0-macos.zip.sha256"
-
 if [[ -n "${APPLE_SIGNING_IDENTITY:-}" ]]; then
-  ./scripts/sign-and-notarize.sh dist-release/"Rama Git Inspector App.app"
+  ./scripts/sign-and-notarize.sh "$APP"
+  SIGNING_SUFFIX="signed"
 else
   codesign --force --deep --sign - "$APP"
-  codesign --force --deep --sign - "src-tauri/target/release/bundle/macos/Rama Git Inspector App.app"
-  codesign --force --deep --sign - dist-release/"Rama Git Inspector App.app"
+  SIGNING_SUFFIX="unsigned"
 fi
-echo "Artifacts in dist-release/"
+
+ARCHIVE="dist-release/Rama-Git-Inspector-App-${VERSION}-macos-arm64-${SIGNING_SUFFIX}.zip"
+ditto -c -k --sequesterRsrc --keepParent "$APP" "$ARCHIVE"
+shasum -a 256 "$ARCHIVE" > "$ARCHIVE.sha256"
+codesign --verify --deep --strict "$APP"
+echo "Release artifacts:"
+ls -lh "$ARCHIVE" "$ARCHIVE.sha256"

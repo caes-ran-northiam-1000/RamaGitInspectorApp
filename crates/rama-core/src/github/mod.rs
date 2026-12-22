@@ -3,6 +3,7 @@
 
 pub mod auth;
 pub mod client;
+pub mod collaboration;
 pub mod device_flow;
 pub mod models;
 pub mod repos;
