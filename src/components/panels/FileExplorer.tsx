@@ -15,15 +15,15 @@ function TreeNode({ node, selected, onSelect, depth = 0 }: {
   return (
     <div>
       <button
-        className={node.isDirectory ? "file-tree-row directory" : "file-tree-row"}
-        style={{ paddingLeft: 8 + depth * 14 }}
-        aria-expanded={node.isDirectory ? expanded : undefined}
-        aria-current={!node.isDirectory && selected === node.path ? "true" : undefined}
+        className={`file-tree-row ${node.isDirectory ? 'directory' : ''} ${!node.isDirectory && selected === node.path ? 'selected' : ''}`}
         onClick={() => node.isDirectory ? setExpanded((value) => !value) : onSelect(node.path)}
         title={node.path}
       >
-        <span className="file-tree-icon" aria-hidden="true">{node.isDirectory ? (expanded ? "▾" : "▸") : "·"}</span>
-        <span>{node.name}</span>
+        <span className="file-tree-indent" style={{ width: 16 + depth * 16 }} />
+        <span className="file-tree-icon" aria-hidden="true">
+          {node.isDirectory ? (expanded ? "▾" : "▸") : "📄"}
+        </span>
+        <span className="file-tree-name">{node.name}</span>
       </button>
       {node.isDirectory && expanded && node.children.map((child) => (
         <TreeNode key={child.path} node={child} selected={selected} onSelect={onSelect} depth={depth + 1} />
@@ -44,19 +44,40 @@ export function FileExplorer() {
 
   return (
     <section className="file-explorer" aria-label="Repository files">
-      <div className="file-explorer-heading">
-        <h3 className="section-title">Files</h3>
-        <button className="link" onClick={() => void files.refetch()} title="Refresh file tree">↻</button>
+      <div className="file-explorer-header">
+        <h3 className="file-explorer-title">Files</h3>
+        <button 
+          className="file-explorer-refresh"
+          onClick={() => void files.refetch()} 
+          title="Refresh file tree"
+          disabled={files.isFetching}
+        >
+          {files.isFetching ? "⟳" : "↻"}
+        </button>
       </div>
-      <input
-        className="file-explorer-search"
-        aria-label="Filter repository files"
-        placeholder="Filter files…"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
+      
+      <div className="file-explorer-search-wrapper">
+        <span className="file-explorer-search-icon">🔍</span>
+        <input
+          className="file-explorer-search"
+          aria-label="Filter repository files"
+          placeholder="Filter files…"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        {query && (
+          <button 
+            className="file-explorer-clear"
+            onClick={() => setQuery("")}
+            title="Clear search"
+          >
+            ✕
+          </button>
+        )}
+      </div>
+      
       <div className="file-explorer-tree">
-        {files.isLoading && <p className="muted">Indexing files…</p>}
+        {files.isLoading && <div className="file-explorer-loading">Indexing files…</div>}
         {files.error && <EmptyState>Could not read the repository file list.</EmptyState>}
         {files.data?.length === 0 && <EmptyState>No tracked or unignored files.</EmptyState>}
         {filtered.length === 0 && files.data && files.data.length > 0 && <EmptyState>No matching files.</EmptyState>}
@@ -69,7 +90,11 @@ export function FileExplorer() {
           />
         ))}
       </div>
-      <div className="file-explorer-footer">{filtered.length.toLocaleString()} files</div>
+      
+      <div className="file-explorer-footer">
+        <span className="file-explorer-count">{filtered.length.toLocaleString()}</span>
+        <span className="muted">files</span>
+      </div>
     </section>
   );
 }
