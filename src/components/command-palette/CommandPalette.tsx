@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Modal } from "../common/Modal";
 import { matchesQuery, type PaletteCommand } from "./CommandRegistry";
+import { highlightMatch } from "./EnhancedCommandPalette";
 
 export interface PaletteSearchItem {
   id: string;
@@ -12,21 +13,46 @@ export interface PaletteSearchItem {
 
 interface CommandPaletteProps {
   commands: PaletteCommand[];
+  suggestions?: Array<{ id: string; label: string; reason: string; run: () => void; shortcut?: string }>;
+  recent?: PaletteCommand[];
   searchItems?: PaletteSearchItem[];
   hasRepo: boolean;
   onClose: () => void;
 }
 
-export function CommandPalette({ commands, searchItems = [], hasRepo, onClose }: CommandPaletteProps) {
+export function CommandPalette({ commands, suggestions = [], recent = [], searchItems = [], hasRepo, onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
-  const visible = useMemo(() => [
-    ...commands.filter((command) => (hasRepo || !command.needsRepo) && matchesQuery(command.label, query))
-      .map((command) => ({ id: `command:${command.id}`, label: command.label, category: "Command", description: command.shortcut, run: command.run })),
-    ...(query.trim().length >= 2
-      ? searchItems.filter((item) => hasRepo && matchesQuery(`${item.category} ${item.label}`, query)).slice(0, 100)
-      : []),
-  ], [commands, hasRepo, query, searchItems]);
+
+  const visible = useMemo(() => {
+    const items: Array<{ id: string; label: string; category: string; description?: string; run: () => void }> = [];
+
+    if (!query) {
+      suggestions.forEach((s) => {
+        items.push({ id: s.id, label: s.label, category: "Suggested", description: s.reason, run: s.run });
+      });
+      recent.forEach((c) => {
+        items.push({ id: `recent:${c.id}`, label: c.label, category: "Recent", description: c.shortcut, run: c.run });
+      });
+    }
+
+    commands
+      .filter((command) => (hasRepo || !command.needsRepo) && matchesQuery(command.label, query))
+      .forEach((command) => {
+        items.push({ id: `command:${command.id}`, label: command.label, category: "Command", description: command.shortcut, run: command.run });
+      });
+
+    if (query.trim().length >= 2) {
+      searchItems
+        .filter((item) => hasRepo && matchesQuery(`${item.category} ${item.label}`, query))
+        .slice(0, 100)
+        .forEach((item) => {
+          items.push({ id: item.id, label: item.label, category: item.category, description: item.description, run: item.run });
+        });
+    }
+
+    return items;
+  }, [commands, suggestions, recent, hasRepo, query, searchItems]);
 
   const runAt = (position: number) => {
     const item = visible[position];
@@ -50,7 +76,7 @@ export function CommandPalette({ commands, searchItems = [], hasRepo, onClose }:
           <button key={item.id} role="option" aria-selected={position === index} onMouseEnter={() => setIndex(position)} onClick={() => runAt(position)}>
             <span className="palette-entry">
               <span className="palette-category">{item.category}</span>
-              <span className="palette-entry-label">{item.label}</span>
+              <span className="palette-entry-label">{highlightMatch(item.label, query)}</span>
               {item.description && <span className="palette-entry-description">{item.description}</span>}
             </span>
           </button>

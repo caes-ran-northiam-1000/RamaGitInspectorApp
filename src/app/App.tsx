@@ -1,20 +1,25 @@
-import { useEffect, useMemo, lazy, Suspense } from "react";
+import { useEffect, useMemo, lazy, Suspense, useState, useCallback } from "react";
 import { ContextBar } from "../components/layout/ContextBar";
 import { Sidebar } from "../components/layout/Sidebar";
 import { ModeSwitcher } from "../components/layout/ModeSwitcher";
 import { InspectorDrawer } from "../components/layout/InspectorDrawer";
 import { RepositoryTabs } from "../components/layout/RepositoryTabs";
-import { ResizeHandle } from "../components/layout/ResizeHandle";
+import { StatusBar } from "../components/layout/StatusBar";
 import { WorkingPanel } from "../components/panels/WorkingPanel";
 import { HistoryPanel } from "../components/panels/HistoryPanel";
 import { ComparePanel } from "../components/panels/ComparePanel";
 import { ManagementPanel } from "../components/panels/ManagementPanel";
 import { InspectPanel } from "../components/panels/InspectPanel";
+import { ReviewPanel } from "../components/panels/ReviewPanel";
 import { Welcome } from "../components/panels/Welcome";
+import { SyncPanel } from "../components/panels/SyncPanel";
 import { ErrorList } from "../components/common/ErrorList";
 import { GitCheckBanner } from "../components/common/GitCheckBanner";
+import { ToastContainer } from "../components/common/ToastNotification";
+import { ErrorBoundary } from "../components/common/ErrorBoundary";
 import { CommandPalette, type PaletteSearchItem } from "../components/command-palette/CommandPalette";
 import { buildCommands } from "../components/command-palette/CommandRegistry";
+import { useEnhancedCommands } from "../components/command-palette/EnhancedCommandPalette";
 import { useDialogStore } from "../stores/dialogStore";
 import { useLayoutStore } from "../stores/layoutStore";
 import { useSelectionStore } from "../stores/selectionStore";
@@ -51,8 +56,6 @@ export default function App() {
   const mode = useLayoutStore((state) => state.mode);
   const sidebarOpen = useLayoutStore((state) => state.sidebarOpen);
   const inspectorOpen = useLayoutStore((state) => state.inspectorOpen);
-  const sidebarWidth = useLayoutStore((state) => state.sidebarWidth);
-  const inspectorWidth = useLayoutStore((state) => state.inspectorWidth);
   const dialog = useDialogStore((state) => state.open);
   const show = useDialogStore((state) => state.show);
   const close = useDialogStore((state) => state.close);
@@ -61,6 +64,7 @@ export default function App() {
   const setMode = useLayoutStore((state) => state.setMode);
   const toggleInspector = useLayoutStore((state) => state.toggleInspector);
   const toggleSidebar = useLayoutStore((state) => state.toggleSidebar);
+  const [isInitializing, setIsInitializing] = useState(false);
 
   const branches = useBranches(repo);
   const tags = useTags(repo);
@@ -68,19 +72,26 @@ export default function App() {
   const commits = useLog(repo, 300);
   const files = useRepositoryFiles(repo);
 
+  const isLoading = branches.isLoading || tags.isLoading || stashes.isLoading || commits.isLoading || files.isLoading || isInitializing;
+
   useEffect(() => {
     if (!repo) return;
+    setIsInitializing(true);
     setMode(useLayoutStore.getState().modeByRepo[repo] ?? "working");
-    void watchRepository(repo).catch(() => undefined);
+    watchRepository(repo)
+      .catch((err) => {
+        console.error("Failed to watch repository:", err);
+      })
+      .finally(() => setIsInitializing(false));
     return () => { void unwatchRepository(repo).catch(() => undefined); };
   }, [repo, setMode]);
 
-  const openFolder = async () => {
+  const openFolder = useCallback(async () => {
     const path = await pickFolder("Open a Git repository");
     if (path) await run(() => activateRepository(path));
-  };
+  }, [run]);
 
-  const commands = useMemo(() => buildCommands({
+  const commandHandlers = useMemo(() => ({
     openRepository: openFolder,
     newRepository: () => show("init"),
     clone: () => show("clone"),
@@ -92,6 +103,7 @@ export default function App() {
     compareMode: () => setMode("compare"),
     manageMode: () => setMode("manage"),
     inspectMode: () => setMode("inspect"),
+    reviewMode: () => setMode("review"),
     interactiveRebase: () => show("rebase"),
     toggleInspector,
     toggleSidebar,
@@ -100,8 +112,11 @@ export default function App() {
     journal: () => show("journal"),
     settings: () => show("settings"),
     shortcuts: () => show("shortcuts"),
-  }), // eslint-disable-line react-hooks/exhaustive-deps
-  [repo, operation]);
+  }),
+  [repo, operation, setMode, toggleInspector, toggleSidebar, openFolder, show]);
+
+  const commands = useMemo(() => buildCommands(commandHandlers), [commandHandlers]);
+  const { filteredCommands } = useEnhancedCommands(commandHandlers);
 
   const searchItems = useMemo<PaletteSearchItem[]>(() => {
     if (!repo) return [];
@@ -154,46 +169,80 @@ export default function App() {
   useShortcut("mod+3", () => setMode("compare"));
   useShortcut("mod+4", () => setMode("manage"));
   useShortcut("mod+5", () => setMode("inspect"));
+  useShortcut("mod+6", () => setMode("review"));
   useShortcut("mod+i", () => toggleInspector());
   useShortcut("mod+b", () => toggleSidebar());
 
-  const layoutClass = [!sidebarOpen && "no-sidebar", !inspectorOpen && "no-inspector"].filter(Boolean).join(" ");
-  const columns = [
-    ...(sidebarOpen ? [`${sidebarWidth}px`, "5px"] : []),
-    "minmax(0, 1fr)",
-    ...(inspectorOpen ? ["5px", `${inspectorWidth}px`] : []),
-  ].join(" ");
+  const syncPanelOpen = useLayoutStore((s) => s.syncPanelOpen);
+  const setSyncPanelOpen = useLayoutStore((s) => s.setSyncPanelOpen);
+  const overlayClass = (sidebarOpen || inspectorOpen || syncPanelOpen) ? "open" : "";
+
+  const handleOverlayClick = () => {
+    if (sidebarOpen) toggleSidebar();
+    if (inspectorOpen) toggleInspector();
+    if (syncPanelOpen) setSyncPanelOpen(false);
+  };
 
   return (
-    <div className="app workspace-app">
-      <a href="#main" className="skip-link">Skip to content</a>
-      <GitCheckBanner />
-      <ContextBar />
-      <RepositoryTabs />
-      <div className={`body ${layoutClass}`} style={{ gridTemplateColumns: columns }}>
-        {sidebarOpen && <Sidebar />}
-        {sidebarOpen && <ResizeHandle target="sidebar" />}
-        <main id="main" className="main" aria-label="Repository">
-          {repo ? <><ModeSwitcher />{mode === "working" ? <WorkingPanel /> : mode === "history" ? <HistoryPanel />  : mode === "compare" ? <ComparePanel /> : mode === "manage" ? <ManagementPanel /> : <InspectPanel />}</> : <Welcome />}
-        </main>
-        {inspectorOpen && <ResizeHandle target="inspector" />}
-        {inspectorOpen && <InspectorDrawer />}
+    <ErrorBoundary>
+      <div className="app workspace-app">
+        <a href="#main" className="skip-link">Skip to content</a>
+        <GitCheckBanner />
+        <ContextBar />
+        <RepositoryTabs />
+        <div className="body">
+          <div className={`overlay ${overlayClass}`} onClick={handleOverlayClick} />
+          <Sidebar />
+          <InspectorDrawer />
+          <SyncPanel />
+          <main id="main" className="main" aria-label="Repository">
+            {repo ? (
+              <>
+                {isLoading && <div className="panel" style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%" }}><p className="muted">Loading repository…</p></div>}
+                {!isLoading && (
+                  <>
+                    <ModeSwitcher />
+                    {mode === "working" && <WorkingPanel />}
+                    {mode === "history" && <HistoryPanel />}
+                    {mode === "compare" && <ComparePanel />}
+                    {mode === "manage" && <ManagementPanel />}
+                    {mode === "inspect" && <InspectPanel />}
+                    {mode === "review" && <ReviewPanel />}
+                  </>
+                )}
+              </>
+            ) : (
+              <Welcome />
+            )}
+          </main>
+        </div>
+        <ErrorList />
+        <ToastContainer />
+        <StatusBar />
+        <Suspense fallback={<div className="modal-backdrop"><div className="modal" role="status">Loading workspace…</div></div>}>
+          {dialog === "palette" && (
+            <CommandPalette
+              commands={commands}
+              suggestions={filteredCommands.suggestions}
+              recent={filteredCommands.recent}
+              searchItems={searchItems}
+              hasRepo={Boolean(repo)}
+              onClose={close}
+            />
+          )}
+          {dialog === "clone" && <CloneDialog />}
+          {dialog === "init" && <InitRepoDialog />}
+          {dialog === "migration" && <MigrationWizard />}
+          {dialog === "journal" && <JournalDialog />}
+          {dialog === "recovery" && <RecoveryDialog />}
+          {dialog === "conflicts" && <ConflictAssistant />}
+          {dialog === "rebase" && <RebaseDialog />}
+          {dialog === "force-push" && <ForcePushDialog />}
+          {dialog === "shortcuts" && <ShortcutsDialog />}
+          {dialog === "settings" && <SettingsDialog />}
+          {dialog === "confirm" && <ConfirmDialog />}
+        </Suspense>
       </div>
-      <ErrorList />
-      <Suspense fallback={<div className="modal-backdrop"><div className="modal" role="status">Loading workspace…</div></div>}>
-        {dialog === "palette" && <CommandPalette commands={commands} searchItems={searchItems} hasRepo={Boolean(repo)} onClose={close} />}
-        {dialog === "clone" && <CloneDialog />}
-        {dialog === "init" && <InitRepoDialog />}
-        {dialog === "migration" && <MigrationWizard />}
-        {dialog === "journal" && <JournalDialog />}
-        {dialog === "recovery" && <RecoveryDialog />}
-        {dialog === "conflicts" && <ConflictAssistant />}
-        {dialog === "rebase" && <RebaseDialog />}
-        {dialog === "force-push" && <ForcePushDialog />}
-        {dialog === "shortcuts" && <ShortcutsDialog />}
-        {dialog === "settings" && <SettingsDialog />}
-        {dialog === "confirm" && <ConfirmDialog />}
-      </Suspense>
-    </div>
+    </ErrorBoundary>
   );
 }

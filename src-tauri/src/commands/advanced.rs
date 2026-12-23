@@ -234,6 +234,83 @@ pub async fn stash_files(
 }
 
 #[tauri::command]
+pub async fn stage_hunk(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    path: String,
+    hunk_index: usize,
+) -> CmdResult<()> {
+    let repo_path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&repo_path).await;
+    let result = rama_core::partial::stage_hunk(&state.runner, &repo_path, &path, hunk_index).await;
+    events::repo_changed(&app, &repo);
+    result
+}
+
+#[tauri::command]
+pub async fn unstage_hunk(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    path: String,
+    hunk_index: usize,
+) -> CmdResult<()> {
+    let repo_path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&repo_path).await;
+    let result = rama_core::partial::unstage_hunk(&state.runner, &repo_path, &path, hunk_index).await;
+    events::repo_changed(&app, &repo);
+    result
+}
+
+#[tauri::command]
+pub async fn stage_line(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    path: String,
+    hunk_index: usize,
+    line_index: usize,
+) -> CmdResult<()> {
+    let repo_path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&repo_path).await;
+    let result = rama_core::partial::stage_line(&state.runner, &repo_path, &path, hunk_index, line_index).await;
+    events::repo_changed(&app, &repo);
+    result
+}
+
+#[tauri::command]
+pub async fn unstage_line(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    path: String,
+    hunk_index: usize,
+    line_index: usize,
+) -> CmdResult<()> {
+    let repo_path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&repo_path).await;
+    let result = rama_core::partial::unstage_line(&state.runner, &repo_path, &path, hunk_index, line_index).await;
+    events::repo_changed(&app, &repo);
+    result
+}
+
+#[tauri::command]
+pub async fn discard_hunk(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    path: String,
+    hunk_index: usize,
+) -> CmdResult<()> {
+    let repo_path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&repo_path).await;
+    let result = rama_core::partial::discard_hunk(&state.runner, &repo_path, &path, hunk_index).await;
+    events::repo_changed(&app, &repo);
+    result
+}
+
+#[tauri::command]
 pub async fn conflict_save_resolution(
     app: AppHandle,
     state: State<'_, AppContext>,

@@ -221,7 +221,7 @@ function CommitHistoryPanel({ repo }: { repo: string }) {
                   </li>
                 ))}
               </ul>
-              {patch.data && <div style={{ marginTop: 12 }}><DiffViewer files={patch.data} /></div>}
+              {patch.data && <div style={{ marginTop: 12 }}><DiffViewer files={patch.data} autoExpand={true} /></div>}
             </>}
           </div>
         </div>}

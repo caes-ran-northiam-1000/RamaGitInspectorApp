@@ -27,15 +27,19 @@ export interface ConfirmRequest {
 interface DialogState {
   open: DialogKind | null;
   confirm: ConfirmRequest | null;
+  syncMode: "fetch" | "pull" | "push" | null;
   show: (kind: DialogKind) => void;
   close: () => void;
   confirmAction: (request: ConfirmRequest) => void;
+  setSyncMode: (mode: "fetch" | "pull" | "push" | null) => void;
 }
 
 export const useDialogStore = create<DialogState>((set) => ({
   open: null,
   confirm: null,
+  syncMode: null,
   show: (kind) => set({ open: kind }),
-  close: () => set({ open: null, confirm: null }),
+  close: () => set({ open: null, confirm: null, syncMode: null }),
   confirmAction: (request) => set({ open: "confirm", confirm: request }),
+  setSyncMode: (mode) => set({ syncMode: mode }),
 }));

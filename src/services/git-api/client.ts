@@ -13,10 +13,20 @@ export class ApiError extends Error {
 }
 
 /** Calls a Tauri command and normalizes failures into ApiError. */
-export async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+export async function call<T>(command: string, args?: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
   try {
-    return await invoke<T>(command, args);
+    if (signal?.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+    const result = await invoke<T>(command, args);
+    if (signal?.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+    return result;
   } catch (raw) {
+    if (signal?.aborted || raw instanceof DOMException && raw.name === "AbortError") {
+      throw new DOMException("Aborted", "AbortError");
+    }
     if (raw instanceof ApiError) throw raw;
     if (isCoreError(raw)) throw new ApiError(raw);
     throw new ApiError({

@@ -116,6 +116,87 @@ pub async fn stage_hunks(
     apply_to_index(runner, repo, patch, unstage).await
 }
 
+/// Stages a single hunk by index.
+pub async fn stage_hunk(
+    runner: &GitRunner,
+    repo: &Path,
+    path: &str,
+    hunk_index: usize,
+) -> CoreResult<()> {
+    stage_hunks(runner, repo, path, &[hunk_index], false).await
+}
+
+/// Unstages a single hunk by index.
+pub async fn unstage_hunk(
+    runner: &GitRunner,
+    repo: &Path,
+    path: &str,
+    hunk_index: usize,
+) -> CoreResult<()> {
+    stage_hunks(runner, repo, path, &[hunk_index], true).await
+}
+
+/// Stages a single line within a hunk.
+pub async fn stage_line(
+    runner: &GitRunner,
+    repo: &Path,
+    path: &str,
+    hunk_index: usize,
+    line_index: usize,
+) -> CoreResult<()> {
+    stage_lines(runner, repo, path, hunk_index, &[line_index], false).await
+}
+
+/// Unstages a single line within a hunk.
+pub async fn unstage_line(
+    runner: &GitRunner,
+    repo: &Path,
+    path: &str,
+    hunk_index: usize,
+    line_index: usize,
+) -> CoreResult<()> {
+    stage_lines(runner, repo, path, hunk_index, &[line_index], true).await
+}
+
+/// Discards a single hunk from the working tree.
+pub async fn discard_hunk(
+    runner: &GitRunner,
+    repo: &Path,
+    path: &str,
+    hunk_index: usize,
+) -> CoreResult<()> {
+    let diffs = diff_path(runner, repo, path, false).await?;
+    let file = diffs
+        .iter()
+        .find(|f| f.path == path)
+        .or_else(|| diffs.first())
+        .ok_or_else(|| {
+            CoreError::new(ErrorKind::NotFound, "No changes were found for this file.")
+                .with_actions(["Refresh the status and try again"])
+        })?;
+
+    let patch = build_patch(file, &[hunk_index])?;
+    let mut args = vec!["apply", "--reverse", "--whitespace=nowarn"];
+    args.push("-");
+    runner
+        .run_with(
+            repo,
+            &args,
+            RunOptions {
+                stdin: Some(patch.into_bytes()),
+                ..Default::default()
+            },
+        )
+        .await
+        .map_err(|e| {
+            e.with_actions([
+                "Refresh the status; the file may have changed",
+                "Try discarding the whole file",
+            ])
+        })?;
+    Ok(())
+}
+
 /// Builds a patch for one hunk that contains only the selected add or remove lines.
 ///
 /// Unselected removals become context lines, so they stay in the file. Unselected

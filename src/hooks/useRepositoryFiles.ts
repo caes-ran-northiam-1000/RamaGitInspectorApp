@@ -8,5 +8,6 @@ export function useRepositoryFiles(repo: string | null) {
     queryFn: () => listRepositoryFiles(repo!),
     enabled: Boolean(repo),
     staleTime: 3_000,
+    retry: 1,
   });
 }
