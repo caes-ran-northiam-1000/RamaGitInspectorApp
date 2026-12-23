@@ -37,6 +37,16 @@ export const unwatchRepository = (repo: string) => call<void>("unwatch_repositor
 
 export const stageLines = (repo: string, path: string, hunkIndex: number, lineIndices: number[], unstage: boolean) =>
   call<void>("stage_lines", { repo, path, hunkIndex, lineIndices, unstage });
+export const stageHunk = (repo: string, path: string, hunkIndex: number) =>
+  call<void>("stage_hunk", { repo, path, hunkIndex });
+export const unstageHunk = (repo: string, path: string, hunkIndex: number) =>
+  call<void>("unstage_hunk", { repo, path, hunkIndex });
+export const stageLine = (repo: string, path: string, hunkIndex: number, lineIndex: number) =>
+  call<void>("stage_line", { repo, path, hunkIndex, lineIndex });
+export const unstageLine = (repo: string, path: string, hunkIndex: number, lineIndex: number) =>
+  call<void>("unstage_line", { repo, path, hunkIndex, lineIndex });
+export const discardHunk = (repo: string, path: string, hunkIndex: number) =>
+  call<void>("discard_hunk", { repo, path, hunkIndex });
 export const stashApplyPaths = (repo: string, index: number, paths: string[]) =>
   call<void>("stash_apply_paths", { repo, index, paths });
 

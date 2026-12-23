@@ -87,7 +87,7 @@ export function FileHistoryPanel({ repo, path }: { repo: string; path: string })
                 onConfirm: async () => { await run(() => revertCommit(repo, active.sha)); },
               })}>Revert</button>
             </div>
-            {patch.data && <DiffViewer files={patch.data} />}
+            {patch.data && <DiffViewer files={patch.data} autoExpand={true} />}
           </> : <EmptyState>Select a commit to inspect the historical change.</EmptyState>}
           {blame.isFetching && <p className="muted">Loading blame…</p>}
           {blame.data && <>

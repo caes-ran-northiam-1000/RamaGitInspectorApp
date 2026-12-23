@@ -4,8 +4,10 @@ import { useBranches, useRemotes, useStashes, useTags, useWorktrees, useStatus, 
 import { useSelectionStore } from "../../stores/selectionStore";
 import { useCommand } from "../../hooks/useCommand";
 import { useDestructiveAction } from "../../hooks/useDestructiveAction";
+import { useOperation } from "../../hooks/useOperation";
 import * as refs from "../../services/git-api/refs";
 import * as advanced from "../../services/git-api/advanced";
+import { fetchRemote, pullBranch, pushBranch } from "../../services/git-api/sync";
 import { EmptyState } from "../common/EmptyState";
 
 type Section = "branches" | "remotes-tags" | "stashes" | "worktrees" | "submodules" | "lfs" | "conflicts";
@@ -52,8 +54,10 @@ export function ManagementPanel() {
 function BranchManager({ repo }: { repo: string }) {
   const branches = useBranches(repo);
   const remotes = useRemotes(repo);
+  const status = useStatus(repo);
   const run = useCommand();
   const confirm = useDestructiveAction();
+  const operation = useOperation();
   const [newName, setNewName] = useState("");
   const [start, setStart] = useState("HEAD");
   const [checkout, setCheckout] = useState(true);
@@ -61,21 +65,122 @@ function BranchManager({ repo }: { repo: string }) {
   const [renameValue, setRenameValue] = useState("");
   const [upstreamFor, setUpstreamFor] = useState<string | null>(null);
   const [upstreamValue, setUpstreamValue] = useState("");
+  const [expandedBranch, setExpandedBranch] = useState<string | null>(null);
+  const [mergeSource, setMergeSource] = useState<string | null>(null);
+  const [mergeStrategy, setMergeStrategy] = useState<"merge" | "squash" | "rebase">("merge");
 
   const local = branches.data?.filter((branch) => !branch.is_remote) ?? [];
   const remoteBranches = branches.data?.filter((branch) => branch.is_remote) ?? [];
   const upstreamOptions = (remoteBranches ?? []).map((branch) => branch.full_name.replace("refs/remotes/", ""));
+  const currentBranch = branches.data?.find((b) => b.is_current);
+  const isDirty = (status.data?.unstaged?.length ?? 0) > 0 || (status.data?.staged?.length ?? 0) > 0;
+
+  const PROTECTED_BRANCHES = ["main", "master", "develop"];;
+
+  const handleFetch = async () => {
+    await operation("Fetch", (opId) => fetchRemote(repo, null, false, opId));
+  };
+
+  const handlePull = async (strategy: "fast_forward_only" | "merge" | "rebase") => {
+    await operation("Pull", (opId) => pullBranch(repo, strategy, opId));
+  };
+
+  const handlePush = async () => {
+    await operation("Push", (opId) => pushBranch(repo, "origin", null, false, opId));
+  };
+
+  const handleSwitchBranch = async (branchName: string) => {
+    if (isDirty) {
+      confirm({
+        title: "Uncommitted changes",
+        description: "You have uncommitted changes. Choose an option:",
+        confirmLabel: "Stash and switch",
+        destructive: false,
+        onConfirm: async () => {
+          await run(() => refs.saveStash(repo, "Auto-stash before branch switch", true));
+          await run(() => refs.checkoutBranch(repo, branchName, false));
+        },
+      });
+      return;
+    }
+    await run(() => refs.checkoutBranch(repo, branchName, false));
+  };
+
+  const handleDeleteBranch = async (branchName: string) => {
+    if (currentBranch?.name === branchName) {
+      return;
+    }
+    if (PROTECTED_BRANCHES.includes(branchName)) {
+      confirm({
+        title: `Delete protected branch ${branchName}?`,
+        description: "This is a protected branch. Deleting it may affect your workflow.",
+        confirmLabel: "Delete anyway",
+        typeToConfirm: branchName,
+        onConfirm: async () => {
+          await run(() => refs.deleteBranch(repo, branchName, false));
+        },
+      });
+      return;
+    }
+    confirm({
+      title: `Delete branch ${branchName}?`,
+      description: "A backup reference will be created before deletion so you can recover it.",
+      confirmLabel: "Delete branch",
+      onConfirm: async () => {
+        await run(() => refs.deleteBranch(repo, branchName, false));
+      },
+    });
+  };
+
+  const handleMergeBranch = async (source: string) => {
+    confirm({
+      title: `Merge ${source} into ${currentBranch?.name || "current branch"}?`,
+      description: `Strategy: ${mergeStrategy}. This will ${mergeStrategy === "rebase" ? "replay commits on top of" : mergeStrategy === "squash" ? "squash all commits into one on" : "create a merge commit on"} the current branch.`,
+      confirmLabel: "Merge",
+      destructive: mergeStrategy === "rebase",
+      onConfirm: async () => {
+        await run(() => refs.mergeBranch(repo, source));
+        setMergeSource(null);
+      },
+    });
+  };
+
+  const getSyncStatus = (branch: typeof local[0]) => {
+    if (branch.ahead > 0 && branch.behind > 0) return { status: "diverged", label: `↑${branch.ahead} ↓${branch.behind}`, color: "red" };
+    if (branch.ahead > 0) return { status: "ahead", label: `↑${branch.ahead}`, color: "yellow" };
+    if (branch.behind > 0) return { status: "behind", label: `↓${branch.behind}`, color: "orange" };
+    if (branch.upstream) return { status: "synced", label: "Synced", color: "green" };
+    return { status: "local", label: "Local only", color: "gray" };
+  };
 
   return (
     <section className="management-section">
       <div className="management-section-heading">
         <div><h3>Branch management</h3><p className="muted">Create, switch, rename, merge and safely remove local branches.</p></div>
-        <span className="badge">{local.length} local · {remoteBranches.length} remote</span>
+        <div className="management-header-actions">
+          <span className="badge">{local.length} local · {remoteBranches.length} remote</span>
+          <button onClick={handleFetch}>Fetch All</button>
+          {currentBranch?.behind > 0 && <button onClick={() => handlePull("fast_forward_only")}>Pull</button>}
+          {currentBranch?.ahead > 0 && <button onClick={handlePush}>Push</button>}
+        </div>
       </div>
       <form className="management-form" onSubmit={(event) => {
         event.preventDefault();
         if (!newName.trim()) return;
+        if (isDirty && checkout) {
+          confirm({
+            title: "Uncommitted changes",
+            description: "You have uncommitted changes. Create the branch without switching, or stash/commit first.",
+            confirmLabel: "Create without switching",
+            onConfirm: async () => {
+              await run(() => refs.createBranch(repo, newName.trim(), start.trim() || null, false));
+              setNewName("");
+            },
+          });
+          return;
+        }
         void run(() => refs.createBranch(repo, newName.trim(), start.trim() || null, checkout));
+        setNewName("");
       }}>
         <label>New branch name<input value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="feature/my-change" /></label>
         <label>Start point<input value={start} onChange={(event) => setStart(event.target.value)} placeholder="HEAD, branch, tag or commit" /></label>
@@ -87,60 +192,59 @@ function BranchManager({ repo }: { repo: string }) {
       {branches.isLoading && <p className="muted">Reading branches…</p>}
       {local.length === 0 && <EmptyState>No local branches found.</EmptyState>}
       <div className="management-list">
-        {local.map((branch) => (
-          <article className="management-item" key={branch.full_name}>
-            <div className="management-item-main">
-              <strong>{branch.is_current ? "● " : ""}{branch.name}</strong>
-              <span className="muted">{branch.subject || branch.oid.slice(0, 8)}</span>
-              {branch.upstream && <span className="badge">{branch.upstream} · ↑{branch.ahead} ↓{branch.behind}</span>}
-              {branch.gone && <span className="badge warn">upstream gone</span>}
-            </div>
-            <div className="management-actions">
-              {!branch.is_current && <button onClick={() => void run(() => refs.checkoutBranch(repo, branch.name, false))}>Switch</button>}
-              <button onClick={() => { setRenaming(branch.name); setRenameValue(branch.name); }}>Rename</button>
-              <button onClick={() => { setUpstreamFor(branch.name); setUpstreamValue(branch.upstream ?? upstreamOptions[0] ?? ""); }}>Upstream</button>
-              <button onClick={() => {
-                const source = branch.name;
-                confirm({
-                  title: `Merge ${source} into the current branch?`,
-                  description: "Git will create a merge commit when needed. If conflicts occur, the operation remains available in the Conflicts workspace.",
-                  confirmLabel: "Merge branch",
-                  destructive: false,
-                  onConfirm: async () => { await run(() => refs.mergeBranch(repo, source)); },
-                });
-              }}>Merge into current</button>
-              {!branch.is_current && <button className="danger" onClick={() => confirm({
-                title: `Delete branch ${branch.name}?`,
-                description: "Only a safely merged branch is deleted. Rama creates a backup reference before deletion so the branch can be recovered.",
-                confirmLabel: "Delete branch",
-                onConfirm: async () => { await run(() => refs.deleteBranch(repo, branch.name, false)); },
-              })}>Delete</button>}
-            </div>
-            {renaming === branch.name && <form className="inline-edit" onSubmit={(event) => {
-              event.preventDefault();
-              if (renameValue.trim() && renameValue.trim() !== branch.name) {
-                void run(() => refs.renameBranch(repo, branch.name, renameValue.trim()));
-              }
-              setRenaming(null);
-            }}>
-              <input aria-label="New branch name" value={renameValue} onChange={(event) => setRenameValue(event.target.value)} />
-              <button className="primary" type="submit" disabled={!renameValue.trim() || renameValue.trim() === branch.name}>Save name</button>
-              <button type="button" onClick={() => setRenaming(null)}>Cancel</button>
-            </form>}
-            {upstreamFor === branch.name && <form className="inline-edit" onSubmit={(event) => {
-              event.preventDefault();
-              if (upstreamValue) void run(() => refs.setUpstream(repo, branch.name, upstreamValue));
-              setUpstreamFor(null);
-            }}>
-              <select aria-label={`Upstream for ${branch.name}`} value={upstreamValue} onChange={(event) => setUpstreamValue(event.target.value)}>
-                <option value="">Choose remote branch…</option>
-                {upstreamOptions.map((option) => <option key={option} value={option}>{option}</option>)}
-              </select>
-              <button className="primary" type="submit" disabled={!upstreamValue}>Set upstream</button>
-              <button type="button" onClick={() => setUpstreamFor(null)}>Cancel</button>
-            </form>}
-          </article>
-        ))}
+        {local.map((branch) => {
+          const syncStatus = getSyncStatus(branch);
+          return (
+            <article className={`management-item ${branch.is_current ? "current" : ""} ${expandedBranch === branch.name ? "expanded" : ""}`} key={branch.full_name}>
+              <div className="management-item-main" onClick={() => setExpandedBranch(expandedBranch === branch.name ? null : branch.name)}>
+                <strong>{branch.is_current ? "● " : ""}{branch.name}</strong>
+                <span className="muted">{branch.subject || branch.oid.slice(0, 8)}</span>
+                <span className={`badge badge-${syncStatus.color}`}>{syncStatus.label}</span>
+                {PROTECTED_BRANCHES.includes(branch.name) && <span className="badge badge-protected">Protected</span>}
+                {branch.gone && <span className="badge warn">upstream gone</span>}
+              </div>
+              <div className="management-actions">
+                {!branch.is_current && <button onClick={() => handleSwitchBranch(branch.name)}>Switch</button>}
+                <button onClick={() => { setRenaming(branch.name); setRenameValue(branch.name); }}>Rename</button>
+                <button onClick={() => { setUpstreamFor(branch.name); setUpstreamValue(branch.upstream ?? upstreamOptions[0] ?? ""); }}>Upstream</button>
+                <button onClick={() => { setMergeSource(branch.name); }}>Merge into current</button>
+                {!branch.is_current && <button className="danger" onClick={() => handleDeleteBranch(branch.name)}>Delete</button>}
+              </div>
+              {renaming === branch.name && <form className="inline-edit" onSubmit={(event) => {
+                event.preventDefault();
+                if (renameValue.trim() && renameValue.trim() !== branch.name) {
+                  void run(() => refs.renameBranch(repo, branch.name, renameValue.trim()));
+                }
+                setRenaming(null);
+              }}>
+                <input aria-label="New branch name" value={renameValue} onChange={(event) => setRenameValue(event.target.value)} />
+                <button className="primary" type="submit" disabled={!renameValue.trim() || renameValue.trim() === branch.name}>Save name</button>
+                <button type="button" onClick={() => setRenaming(null)}>Cancel</button>
+              </form>}
+              {upstreamFor === branch.name && <form className="inline-edit" onSubmit={(event) => {
+                event.preventDefault();
+                if (upstreamValue) void run(() => refs.setUpstream(repo, branch.name, upstreamValue));
+                setUpstreamFor(null);
+              }}>
+                <select aria-label={`Upstream for ${branch.name}`} value={upstreamValue} onChange={(event) => setUpstreamValue(event.target.value)}>
+                  <option value="">Choose remote branch…</option>
+                  {upstreamOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+                </select>
+                <button className="primary" type="submit" disabled={!upstreamValue}>Set upstream</button>
+                <button type="button" onClick={() => setUpstreamFor(null)}>Cancel</button>
+              </form>}
+              {expandedBranch === branch.name && (
+                <div className="branch-detail">
+                  <div className="branch-detail-info">
+                    <div className="branch-detail-row"><span className="muted">Upstream:</span><span>{branch.upstream || "None"}</span></div>
+                    <div className="branch-detail-row"><span className="muted">Last commit:</span><span className="mono">{branch.oid.slice(0, 8)}</span></div>
+                    {branch.gone && <div className="branch-detail-row warn"><span className="muted">Upstream gone</span></div>}
+                  </div>
+                </div>
+              )}
+            </article>
+          );
+        })}
       </div>
 
       <h4 className="section-title">Remote-tracking branches</h4>
@@ -150,12 +254,27 @@ function BranchManager({ repo }: { repo: string }) {
           <article className="management-item" key={branch.full_name}>
             <div className="management-item-main"><strong>{branch.name}</strong><span className="muted">{branch.subject}</span></div>
             <div className="management-actions">
-              <button onClick={() => void run(() => refs.checkoutBranch(repo, branch.name, true))}>Create tracking branch</button>
+              <button onClick={() => handleSwitchBranch(branch.name)}>Create tracking branch</button>
             </div>
           </article>
         ))}
       </div>
       {remotes.data?.length === 0 && <p className="muted">Add a remote in Remotes &amp; tags, then fetch it to see remote-tracking branches.</p>}
+
+      {mergeSource && (
+        <div className="merge-strategy-dialog">
+          <h4>Merge {mergeSource} into {currentBranch?.name || "current branch"}</h4>
+          <div className="merge-strategy-select">
+            <label><input type="radio" name="merge-strategy" value="merge" checked={mergeStrategy === "merge"} onChange={(e) => setMergeStrategy(e.target.value as any)} /> Merge commit (preserves history)</label>
+            <label><input type="radio" name="merge-strategy" value="squash" checked={mergeStrategy === "squash"} onChange={(e) => setMergeStrategy(e.target.value as any)} /> Squash merge (single commit)</label>
+            <label><input type="radio" name="merge-strategy" value="rebase" checked={mergeStrategy === "rebase"} onChange={(e) => setMergeStrategy(e.target.value as any)} /> Rebase (rewrites history)</label>
+          </div>
+          <div className="merge-dialog-actions">
+            <button onClick={() => setMergeSource(null)}>Cancel</button>
+            <button className="primary" onClick={() => handleMergeBranch(mergeSource)}>Merge</button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

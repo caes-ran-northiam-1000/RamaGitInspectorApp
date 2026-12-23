@@ -38,5 +38,5 @@ export const fileHistory = (repo: string, path: string, limit = 200, skip = 0) =
   call<CommitSummary[]>("file_history", { repo, path, limit, skip });
 export const fileBlame = (repo: string, path: string) =>
   call<BlameLine[]>("file_blame", { repo, path });
-export const compareRefs = (repo: string, left: string, right: string) =>
-  call<CompareResult>("compare_refs", { repo, left, right });
+export const compareRefs = (repo: string, left: string, right: string, signal?: AbortSignal) =>
+  call<CompareResult>("compare_refs", { repo, left, right }, signal);

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { useSelectionStore } from "./selectionStore";
 
-export type Mode = "working" | "history" | "compare" | "manage" | "inspect";
+export type Mode = "working" | "history" | "compare" | "manage" | "inspect" | "review";
 const KEY = "rama.workspace-layout.v1";
 
 function readLayout() {
@@ -13,15 +13,23 @@ function readLayout() {
     };
     const modeByRepo: Record<string, Mode> = {};
     for (const [path, mode] of Object.entries(value.modeByRepo ?? {})) {
-      if (mode === "working" || mode === "history" || mode === "compare" || mode === "manage" || mode === "inspect") modeByRepo[path] = mode;
+      if (mode === "working" || mode === "history" || mode === "compare" || mode === "manage" || mode === "inspect" || mode === "review") modeByRepo[path] = mode;
     }
+    const minSidebar = Math.round(window.innerWidth * 0.3);
+    const maxSidebar = Math.round(window.innerWidth * 0.6);
+    const minInspector = Math.round(window.innerWidth * 0.3);
+    const maxInspector = Math.round(window.innerWidth * 0.6);
     return {
-      sidebarWidth: Math.min(440, Math.max(180, value.sidebarWidth ?? 260)),
-      inspectorWidth: Math.min(500, Math.max(220, value.inspectorWidth ?? 300)),
+      sidebarWidth: Math.min(maxSidebar, Math.max(minSidebar, value.sidebarWidth ?? Math.round(window.innerWidth * 0.4))),
+      inspectorWidth: Math.min(maxInspector, Math.max(minInspector, value.inspectorWidth ?? Math.round(window.innerWidth * 0.4))),
       modeByRepo,
     };
   } catch {
-    return { sidebarWidth: 260, inspectorWidth: 300, modeByRepo: {} as Record<string, Mode> };
+    return { 
+      sidebarWidth: Math.round(window.innerWidth * 0.4), 
+      inspectorWidth: Math.round(window.innerWidth * 0.4), 
+      modeByRepo: {} as Record<string, Mode> 
+    };
   }
 }
 const initialLayout = readLayout();
@@ -35,22 +43,28 @@ interface LayoutState {
   modeByRepo: Record<string, Mode>;
   inspectorOpen: boolean;
   sidebarOpen: boolean;
+  syncPanelOpen: boolean;
   sidebarWidth: number;
   inspectorWidth: number;
+  syncPanelWidth: number;
   setMode: (mode: Mode) => void;
   toggleInspector: () => void;
   toggleSidebar: () => void;
   setSidebarWidth: (width: number) => void;
   setInspectorWidth: (width: number) => void;
+  setSyncPanelOpen: (open: boolean) => void;
+  setSyncPanelWidth: (width: number) => void;
 }
 
 export const useLayoutStore = create<LayoutState>((set) => ({
   mode: "working",
   modeByRepo: initialLayout.modeByRepo,
-  inspectorOpen: true,
-  sidebarOpen: true,
-  sidebarWidth: initialLayout.sidebarWidth,
-  inspectorWidth: initialLayout.inspectorWidth,
+  inspectorOpen: false,
+  sidebarOpen: false,
+  syncPanelOpen: false,
+  sidebarWidth: Math.round(window.innerWidth * 0.4),
+  inspectorWidth: Math.round(window.innerWidth * 0.4),
+  syncPanelWidth: Math.round(window.innerWidth * 0.45),
   setMode: (mode) => set((state) => {
     const repo = useSelectionStore.getState().repoPath;
     const modeByRepo = repo ? { ...state.modeByRepo, [repo]: mode } : state.modeByRepo;
@@ -68,5 +82,10 @@ export const useLayoutStore = create<LayoutState>((set) => ({
     const inspectorWidth = Math.min(500, Math.max(220, Math.round(width)));
     persistLayout(state.sidebarWidth, inspectorWidth, state.modeByRepo);
     return { inspectorWidth };
+  }),
+  setSyncPanelOpen: (open) => set({ syncPanelOpen: open }),
+  setSyncPanelWidth: (width) => set((state) => {
+    const syncPanelWidth = Math.round(width);
+    return { syncPanelWidth };
   }),
 }));

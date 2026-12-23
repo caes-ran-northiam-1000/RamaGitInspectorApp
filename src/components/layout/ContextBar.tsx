@@ -13,6 +13,8 @@ import { baseName } from "../../utils/format";
 export function ContextBar() {
   const repo = useSelectionStore((s) => s.repoPath);
   const show = useDialogStore((s) => s.show);
+  const setSyncMode = useDialogStore((s) => s.setSyncMode);
+  const setSyncPanelOpen = useLayoutStore((s) => s.setSyncPanelOpen);
   const toggleInspector = useLayoutStore((s) => s.toggleInspector);
   const toggleSidebar = useLayoutStore((s) => s.toggleSidebar);
   const status = useStatus(repo);
@@ -58,27 +60,28 @@ export function ContextBar() {
           <span style={{ flex: 1 }} />
           <button
             disabled={!remotes.data?.length}
-            onClick={() =>
-              void operation(`Fetch ${remoteName}`, (opId) => fetchRemote(repo, remoteName, true, opId))
-            }
+            onClick={() => {
+              setSyncMode("fetch");
+              setSyncPanelOpen(true);
+            }}
           >
             Fetch
           </button>
           <button
             disabled={!remotes.data?.length || !branch?.head}
-            onClick={() =>
-              void operation("Pull (fast-forward only)", (opId) => pullBranch(repo, "fast_forward_only", opId))
-            }
+            onClick={() => {
+              setSyncMode("pull");
+              setSyncPanelOpen(true);
+            }}
           >
             Pull
           </button>
           <button
             disabled={!remotes.data?.length || !branch?.head}
-            onClick={() =>
-              void operation(`Push to ${remoteName}`, (opId) =>
-                pushBranch(repo, remoteName, null, !hasUpstream, opId),
-              )
-            }
+            onClick={() => {
+              setSyncMode("push");
+              setSyncPanelOpen(true);
+            }}
           >
             Push
           </button>

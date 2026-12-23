@@ -12,12 +12,23 @@ export function useRepoWatcher() {
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     let disposed = false;
-    onRepoChanged(({ repo }) => {
-      void queryClient.invalidateQueries({ queryKey: ["repo", repo] });
-    }).then((fn) => {
-      if (disposed) fn();
-      else unlisten = fn;
-    });
+
+    const setupListener = async () => {
+      try {
+        const fn = await onRepoChanged(({ repo }) => {
+          void queryClient.invalidateQueries({ queryKey: ["repo", repo] });
+        });
+        if (disposed) {
+          fn();
+        } else {
+          unlisten = fn;
+        }
+      } catch (err) {
+        console.error("Failed to setup repo watcher:", err);
+      }
+    };
+
+    setupListener();
 
     const onFocus = () => void queryClient.invalidateQueries({ queryKey: ["repo"] });
     window.addEventListener("focus", onFocus);

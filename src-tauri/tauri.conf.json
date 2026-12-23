@@ -5,7 +5,7 @@
   "identifier": "com.ramagitinspectorapp.rama",
   "build": {
     "beforeDevCommand": "npm run dev",
-    "devUrl": "http://localhost:1420",
+    "devUrl": "http://localhost:1056",
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },
@@ -18,8 +18,8 @@
         "height": 880,
         "minWidth": 980,
         "minHeight": 640,
-        "titleBarStyle": "Overlay",
-        "hiddenTitle": true
+        "titleBarStyle": "Visible",
+        "hiddenTitle": false
       }
     ],
     "security": {

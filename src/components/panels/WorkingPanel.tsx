@@ -115,8 +115,10 @@ export function WorkingPanel() {
             )}
           </div>
           {diff.isLoading && <EmptyState>Loading diff…</EmptyState>}
+          {diff.error && <EmptyState>Could not load diff. {diff.error instanceof Error ? diff.error.message : 'Try selecting the file again.'}</EmptyState>}
           {diff.data && diff.data.length > 0 && <DiffViewer
             files={diff.data}
+            autoExpand={true}
             hunkAction={file.staged
               ? { label: "Unstage selected hunks", unstage: true, onApply: (path, hunks) => run(() => stageHunks(repo, path, hunks, true)).then(() => undefined) }
               : { label: "Stage selected hunks", unstage: false, onApply: (path, hunks) => run(() => stageHunks(repo, path, hunks, false)).then(() => undefined) }}
