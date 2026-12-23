@@ -7,7 +7,7 @@ import { DiffViewer } from "../diff/DiffViewer";
 import { EmptyState } from "../common/EmptyState";
 import * as advanced from "../../services/git-api/advanced";
 
-type ReviewScope = "working" | "staged" | "custom";
+type ReviewScope = "working" | "staged";
 
 interface SavedReview {
   repo: string;
@@ -129,7 +129,7 @@ export function ReviewPanel() {
       setSelectedHunks({});
       setSelectedLines({});
       toast.success(`Staged ${selectedCount} hunks from ${selectedFileCount} files`);
-    } catch (error) {
+    } catch {
       toast.error("Failed to stage selected hunks");
     }
   };
@@ -145,7 +145,7 @@ export function ReviewPanel() {
       setSelectedHunks({});
       setSelectedLines({});
       toast.success(`Unstaged ${selectedCount} hunks from ${selectedFileCount} files`);
-    } catch (error) {
+    } catch {
       toast.error("Failed to unstage selected hunks");
     }
   };
@@ -165,7 +165,7 @@ export function ReviewPanel() {
       setSelectedHunks({});
       setSelectedLines({});
       toast.success(`Discarded ${selectedCount} hunks from ${selectedFileCount} files`);
-    } catch (error) {
+    } catch {
       toast.error("Failed to discard selected hunks");
     }
   };
@@ -177,38 +177,62 @@ export function ReviewPanel() {
 
   return (
     <div className="review-panel panel">
-      <header className="panel-header">
+      <div className="review-panel-header">
         <div>
-          <h2>Review</h2>
-          <p className="muted">Review and stage changes across files.</p>
+          <h2>Review Changes</h2>
+          <p className="muted">Review and stage changes across files</p>
         </div>
-        <div className="panel-header-actions">
-          <select value={scope} onChange={(e) => setScope(e.target.value as ReviewScope)}>
-            <option value="working">Working changes</option>
-            <option value="staged">Staged changes</option>
-          </select>
-          <button onClick={saveReview}>Save Review</button>
+        <div className="review-panel-actions">
+          <div className="review-scope-toggle">
+            <button 
+              className={scope === "working" ? "active" : ""}
+              onClick={() => setScope("working")}
+            >
+              Working
+            </button>
+            <button 
+              className={scope === "staged" ? "active" : ""}
+              onClick={() => setScope("staged")}
+            >
+              Staged
+            </button>
+          </div>
+          <button onClick={saveReview}>Save Session</button>
         </div>
-      </header>
+      </div>
 
       {savedReview && (
         <div className="review-banner">
           <span>Restore previous review session from {new Date(savedReview.timestamp).toLocaleString()}?</span>
-          <button className="primary" onClick={restoreReview}>Restore</button>
-          <button onClick={() => setSavedReview(null)}>Dismiss</button>
+          <div className="review-banner-actions">
+            <button className="primary" onClick={restoreReview}>Restore</button>
+            <button onClick={() => setSavedReview(null)}>Dismiss</button>
+          </div>
         </div>
       )}
 
-      <div className="review-summary">
-        <span className="review-stat">{files.length} files changed</span>
-        <span className="review-stat">+{totalAdded} lines</span>
-        <span className="review-stat">-{totalRemoved} lines</span>
-        <input
-          className="review-filter"
-          placeholder="Filter files…"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
+      <div className="review-stats-bar">
+        <div className="review-stats">
+          <span className="review-stat">
+            <span className="review-stat-label">Files</span>
+            <span className="review-stat-value">{files.length}</span>
+          </span>
+          <span className="review-stat">
+            <span className="review-stat-label">Added</span>
+            <span className="review-stat-value text-success">+{totalAdded}</span>
+          </span>
+          <span className="review-stat">
+            <span className="review-stat-label">Removed</span>
+            <span className="review-stat-value text-danger">-{totalRemoved}</span>
+          </span>
+        </div>
+        <div className="review-filter">
+          <input
+            placeholder="Filter files…"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+        </div>
       </div>
 
       <div className="review-workspace">
@@ -223,14 +247,22 @@ export function ReviewPanel() {
                 className={`review-file-item ${activeFile === file.path ? "active" : ""} selection-${selectionState}`}
                 onClick={() => setActiveFile(file.path)}
               >
-                <div className="review-file-name">{file.path}</div>
-                <div className="review-file-meta">
-                  {file.is_new && <span className="badge ok">new</span>}
-                  {file.is_deleted && <span className="badge warn">deleted</span>}
-                  {file.is_rename && <span className="badge">renamed</span>}
-                  <span className="muted">{file.hunks.length} hunks</span>
-                  {selectionState !== "none" && <span className="badge">{hunks.length} selected</span>}
+                <div className="review-file-icon">
+                  {file.is_new && <span className="icon">📄</span>}
+                  {file.is_deleted && <span className="icon">🗑️</span>}
+                  {file.is_rename && <span className="icon">📝</span>}
+                  {!file.is_new && !file.is_deleted && !file.is_rename && <span className="icon">📝</span>}
                 </div>
+                <div className="review-file-content">
+                  <div className="review-file-name">{file.path}</div>
+                  <div className="review-file-meta">
+                    <span className="muted">{file.hunks.length} hunks</span>
+                    {selectionState !== "none" && <span className="badge">{hunks.length} selected</span>}
+                  </div>
+                </div>
+                {selectionState !== "none" && (
+                  <div className="review-file-indicator" />
+                )}
               </button>
             );
           })}
@@ -276,20 +308,25 @@ export function ReviewPanel() {
               />
             )
           ) : (
-            <EmptyState>Select a file to review changes</EmptyState>
+            <div className="review-empty-state">
+              <div className="review-empty-icon">📝</div>
+              <h3>Select a file to review</h3>
+              <p className="muted">Choose a file from the list to see its changes</p>
+            </div>
           )}
         </main>
       </div>
 
       {selectedCount > 0 && (
         <div className="review-actions-bar">
-          <span className="review-actions-summary">
-            {selectedCount} hunks selected across {selectedFileCount} files
-          </span>
+          <div className="review-actions-summary">
+            <span className="review-actions-count">{selectedCount}</span>
+            <span className="muted">hunks selected across {selectedFileCount} files</span>
+          </div>
           <div className="review-actions-buttons">
             {scope === "working" && (
               <>
-                <button onClick={handleDiscardSelected} className="danger">Discard Selected</button>
+                <button onClick={handleDiscardSelected} className="danger">Discard</button>
                 <button onClick={handleStageSelected} className="primary">Stage Selected</button>
               </>
             )}

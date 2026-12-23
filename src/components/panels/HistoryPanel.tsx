@@ -16,7 +16,8 @@ import { FileHistoryPanel } from "./FileHistoryPanel";
 
 const PAGE = 100;
 const LANE_WIDTH = 12;
-const ROW_HEIGHT = 30;
+const ROW_HEIGHT = 38;
+
 interface HistoryFilters {
   grep: string;
   author: string;
@@ -56,6 +57,7 @@ function CommitHistoryPanel({ repo }: { repo: string }) {
   const setHistoryPath = useSelectionStore((state) => state.setHistoryPath);
   const showDialog = useDialogStore((state) => state.show);
   const [limit, setLimit] = useState(PAGE);
+  const [showFilters, setShowFilters] = useState(false);
   const [draft, setDraft] = useState<HistoryFilters>({
     grep: "", author: "", path: "", pickaxe: "", since: "", until: "", signatures: false,
   });
@@ -102,7 +104,18 @@ function CommitHistoryPanel({ repo }: { repo: string }) {
     setLimit(PAGE);
     setQueued([]);
     setFilters({ ...draft });
+    setShowFilters(false);
   };
+
+  const clearFilters = () => {
+    const empty = { grep: "", author: "", path: "", pickaxe: "", since: "", until: "", signatures: false };
+    setDraft(empty);
+    setFilters(empty);
+    setQueued([]);
+    setLimit(PAGE);
+    setShowFilters(false);
+  };
+
   const selectedCommits = (log.data ?? [])
     .filter((item) => queued.includes(item.sha))
     .reverse()
@@ -118,113 +131,271 @@ function CommitHistoryPanel({ repo }: { repo: string }) {
     },
   });
 
-  const clearFilters = () => {
-    const empty = { grep: "", author: "", path: "", pickaxe: "", since: "", until: "", signatures: false };
-    setDraft(empty);
-    setFilters(empty);
-    setQueued([]);
-    setLimit(PAGE);
-  };
+  const hasActiveFilters = Object.values(filters).some(v => v !== "" && v !== false);
 
   if (log.isLoading && !log.data) return <EmptyState>Loading commit history…</EmptyState>;
   if (log.error) return <EmptyState>Could not load commit history. Check the filters and repository state.</EmptyState>;
 
   return (
-    <div className="history-workspace panel">
-      <div className="history-search-panel">
-        <details>
-          <summary>Search and filter history</summary>
+    <div className="history-panel panel">
+      <div className="history-panel-header">
+        <div>
+          <h2>Commit History</h2>
+          <p className="muted">Browse, search, and manage commit history</p>
+        </div>
+        <div className="history-panel-actions">
+          <button 
+            className={showFilters ? "active" : ""}
+            onClick={() => setShowFilters(!showFilters)}
+          >
+            <span className="filter-icon">🔍</span>
+            {showFilters ? "Hide Filters" : "Show Filters"}
+          </button>
+          {hasActiveFilters && <button onClick={clearFilters}>Clear Filters</button>}
+        </div>
+      </div>
+
+      {showFilters && (
+        <div className="history-filter-panel">
           <div className="history-filter-grid">
-            <label>Commit message <input value={draft.grep} placeholder="Message contains…" onChange={(event) => setDraft({ ...draft, grep: event.target.value })} /></label>
-            <label>Author <input value={draft.author} placeholder="Name or email…" onChange={(event) => setDraft({ ...draft, author: event.target.value })} /></label>
-            <label>File path <input value={draft.path} placeholder="src/module/file.ts" onChange={(event) => setDraft({ ...draft, path: event.target.value })} /></label>
-            <label>Code change contains <input value={draft.pickaxe} placeholder="Search added/removed text…" onChange={(event) => setDraft({ ...draft, pickaxe: event.target.value })} /></label>
-            <label>From <input type="date" value={draft.since} onChange={(event) => setDraft({ ...draft, since: event.target.value })} /></label>
-            <label>Until <input type="date" value={draft.until} onChange={(event) => setDraft({ ...draft, until: event.target.value })} /></label>
-            <label className="history-signature-filter"><input type="checkbox" checked={draft.signatures} onChange={(event) => setDraft({ ...draft, signatures: event.target.checked })} /> Verify commit signatures (slower)</label>
+            <label className="form-field">
+              <span>Commit message</span>
+              <input 
+                value={draft.grep} 
+                placeholder="Message contains…" 
+                onChange={(event) => setDraft({ ...draft, grep: event.target.value })} 
+              />
+            </label>
+            <label className="form-field">
+              <span>Author</span>
+              <input 
+                value={draft.author} 
+                placeholder="Name or email…" 
+                onChange={(event) => setDraft({ ...draft, author: event.target.value })} 
+              />
+            </label>
+            <label className="form-field">
+              <span>File path</span>
+              <input 
+                value={draft.path} 
+                placeholder="src/module/file.ts" 
+                onChange={(event) => setDraft({ ...draft, path: event.target.value })} 
+              />
+            </label>
+            <label className="form-field">
+              <span>Code change contains</span>
+              <input 
+                value={draft.pickaxe} 
+                placeholder="Search added/removed text…" 
+                onChange={(event) => setDraft({ ...draft, pickaxe: event.target.value })} 
+              />
+            </label>
+            <label className="form-field">
+              <span>From date</span>
+              <input 
+                type="date" 
+                value={draft.since} 
+                onChange={(event) => setDraft({ ...draft, since: event.target.value })} 
+              />
+            </label>
+            <label className="form-field">
+              <span>Until date</span>
+              <input 
+                type="date" 
+                value={draft.until} 
+                onChange={(event) => setDraft({ ...draft, until: event.target.value })} 
+              />
+            </label>
           </div>
-          <div className="row" style={{ gap: 8, marginTop: 8 }}>
-            <button className="primary" onClick={applyFilters}>Apply filters</button>
-            <button onClick={clearFilters}>Clear</button>
-            <span className="muted">Content search uses Git's pickaxe search over changed lines.</span>
+          <div className="history-filter-actions">
+            <label className="check-field">
+              <input 
+                type="checkbox" 
+                checked={draft.signatures} 
+                onChange={(event) => setDraft({ ...draft, signatures: event.target.checked })} 
+              />
+              <span>Verify commit signatures (slower)</span>
+            </label>
+            <div className="filter-buttons">
+              <button className="primary" onClick={applyFilters}>Apply Filters</button>
+              <button onClick={clearFilters}>Clear</button>
+            </div>
           </div>
-        </details>
+          <p className="history-filter-note">Content search uses Git's pickaxe search over changed lines.</p>
+        </div>
+      )}
+
+      <div className="history-toolbar">
+        <div className="history-toolbar-info">
+          <span className="history-commit-count">{log.data?.length ?? 0}</span>
+          <span className="muted">commits loaded</span>
+          {hasActiveFilters && <span className="badge">Filtered</span>}
+        </div>
+        <div className="history-toolbar-actions">
+          <button disabled={(log.data?.length ?? 0) < 2} onClick={() => showDialog("rebase")}>
+            Interactive Rebase…
+          </button>
+          {queued.length > 0 && (
+            <>
+              <span className="badge">{queued.length} selected</span>
+              <button className="primary" onClick={cherryPickSelection}>Cherry-pick Queue</button>
+              <button onClick={() => setQueued([])}>Clear Selection</button>
+            </>
+          )}
+          {(log.data?.length ?? 0) >= limit && limit < 500 && (
+            <button onClick={() => setLimit((value) => Math.min(500, value + PAGE))}>Load More</button>
+          )}
+        </div>
       </div>
-      <div className="history-commit-actions">
-        <span className="muted">{log.data?.length ?? 0} commits loaded · queue limit 64</span>
-        <span style={{ flex: 1 }} />
-        <button disabled={(log.data?.length ?? 0) < 2} onClick={() => showDialog("rebase")}>Interactive rebase…</button>
-        {queued.length > 0 && <>
-          <span className="badge">{queued.length} selected</span>
-          <button className="primary" onClick={cherryPickSelection}>Cherry-pick queue</button>
-          <button onClick={() => setQueued([])}>Clear selection</button>
-        </>}
-        {(log.data?.length ?? 0) >= limit && limit < 500 && (
-          <button onClick={() => setLimit((value) => Math.min(500, value + PAGE))}>Load more</button>
-        )}
-      </div>
-      {(log.data?.length ?? 0) === 0
-        ? <EmptyState>No commits match the current filters.</EmptyState>
-        : <div className="two-pane panel">
-          <div className="pane" aria-label="Commit list">
-            <VirtualList items={log.data ?? []} itemHeight={34} height={560} label="Commit history"
+
+      {(log.data?.length ?? 0) === 0 ? (
+        <EmptyState>No commits match the current filters.</EmptyState>
+      ) : (
+        <div className="history-workspace">
+          <div className="history-commit-list" aria-label="Commit list">
+            <VirtualList 
+              items={log.data ?? []} 
+              itemHeight={ROW_HEIGHT} 
+              height={560} 
+              label="Commit history"
               renderItem={(item, index) => {
                 const row = graph.rows[index];
                 const checked = queued.includes(item.sha);
+                const isSelected = commit === item.sha;
                 return (
-                  <div className="history-commit-row" style={{ background: commit === item.sha ? "var(--hunk-bg)" : "transparent" }}>
-                    <input type="checkbox" aria-label={`Queue ${item.short_sha} ${item.subject}`}
+                  <div 
+                    className={`history-commit-row ${isSelected ? 'selected' : ''} ${checked ? 'queued' : ''}`}
+                  >
+                    <input 
+                      type="checkbox" 
+                      aria-label={`Queue ${item.short_sha} ${item.subject}`}
                       checked={checked}
                       disabled={!checked && queued.length >= 64}
                       onChange={(event) => setQueued((previous) => event.target.checked
                         ? previous.length < 64 ? [...previous, item.sha] : previous
-                        : previous.filter((sha) => sha !== item.sha))} />
+                        : previous.filter((sha) => sha !== item.sha))} 
+                    />
                     {row && <LaneCell lane={row.lane} passing={row.passing} parentLanes={row.parentLanes} width={graph.width} />}
-                    <button className="link grow" style={{ textAlign: "left" }} aria-pressed={commit === item.sha}
-                      onClick={() => { selectCommit(item.sha); setFileForPatch(null); }}>
+                    <button 
+                      className="history-commit-subject"
+                      aria-pressed={isSelected}
+                      onClick={() => { selectCommit(item.sha); setFileForPatch(null); }}
+                    >
                       {item.subject}
                     </button>
-                    {item.refs.slice(0, 2).map((ref) => <span key={ref} className="badge">{ref}</span>)}
-                    {item.signature && item.signature !== "N" && <span className={item.signature === "G" ? "badge ok" : "badge warn"} title={`Signature status: ${item.signature}`}>{item.signature}</span>}
-                    <span className="mono muted">{item.short_sha}</span>
+                    <div className="history-commit-meta">
+                      {item.refs.slice(0, 2).map((ref) => (
+                        <span key={ref} className="badge">{ref}</span>
+                      ))}
+                      {item.signature && item.signature !== "N" && (
+                        <span 
+                          className={`badge ${item.signature === "G" ? "ok" : "warn"}`} 
+                          title={`Signature status: ${item.signature}`}
+                        >
+                          {item.signature}
+                        </span>
+                      )}
+                      <span className="mono muted">{item.short_sha}</span>
+                    </div>
                   </div>
                 );
-              }} />
+              }} 
+            />
           </div>
-          <div className="pane" aria-label="Commit detail">
-            {!commit && <EmptyState>Select a commit to inspect its details.</EmptyState>}
-            {detail.isLoading && <EmptyState>Loading commit details…</EmptyState>}
-            {detail.data && <>
-              <h3 style={{ margin: "0 0 4px" }}>{detail.data.summary.subject}</h3>
-              <p className="muted" style={{ margin: "0 0 8px" }}>
-                {detail.data.summary.author_name} · {detail.data.summary.author_email} · {relativeTime(detail.data.summary.author_unix)}
-              </p>
-              <p className="mono muted">{detail.data.summary.sha}</p>
-              {detail.data.body && <pre style={{ whiteSpace: "pre-wrap", margin: "0 0 12px" }}>{detail.data.body}</pre>}
-              <div className="row" style={{ gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
-                <button onClick={() => void navigator.clipboard?.writeText(detail.data!.summary.sha)}>Copy hash</button>
-                <button onClick={() => void run(() => cherryPickCommit(repo, detail.data!.summary.sha))}>Cherry-pick</button>
-                <button onClick={() => confirm({
-                  title: "Revert this commit?",
-                  description: "Git creates a new commit that reverses this change. Existing history is preserved.",
-                  confirmLabel: "Revert",
-                  onConfirm: async () => { await run(() => revertCommit(repo, detail.data!.summary.sha)); },
-                })}>Revert</button>
+
+          <div className="history-commit-detail" aria-label="Commit detail">
+            {!commit && (
+              <div className="history-empty-detail">
+                <div className="history-empty-icon">📜</div>
+                <h3>Select a commit</h3>
+                <p className="muted">Choose a commit from the list to inspect its details</p>
               </div>
-              <h3 className="section-title">Changed files ({detail.data.files.length})</h3>
-              <ul className="list">
-                {detail.data.files.map((file) => (
-                  <li key={file.path} className={fileForPatch === file.path ? "selected" : undefined}>
-                    <button className="link grow" style={{ textAlign: "left" }} onClick={() => setFileForPatch(file.path)}>{file.path}</button>
-                    <span className="badge">{file.status}</span>
-                    <button className="link" onClick={() => setHistoryPath(file.path)}>File history</button>
-                  </li>
-                ))}
-              </ul>
-              {patch.data && <div style={{ marginTop: 12 }}><DiffViewer files={patch.data} autoExpand={true} /></div>}
-            </>}
+            )}
+            {detail.isLoading && <EmptyState>Loading commit details…</EmptyState>}
+            {detail.data && (
+              <div className="history-detail-content">
+                <div className="history-detail-header">
+                  <div className="history-detail-title">
+                    <h3>{detail.data.summary.subject}</h3>
+                    <div className="history-detail-meta">
+                      <span className="muted">{detail.data.summary.author_name}</span>
+                      <span className="muted">·</span>
+                      <span className="muted">{detail.data.summary.author_email}</span>
+                      <span className="muted">·</span>
+                      <span className="muted">{relativeTime(detail.data.summary.author_unix)}</span>
+                    </div>
+                  </div>
+                  <div className="history-detail-actions">
+                    <button onClick={() => void navigator.clipboard?.writeText(detail.data!.summary.sha)}>
+                      Copy Hash
+                    </button>
+                    <button onClick={() => void run(() => cherryPickCommit(repo, detail.data!.summary.sha))}>
+                      Cherry-pick
+                    </button>
+                    <button onClick={() => confirm({
+                      title: "Revert this commit?",
+                      description: "Git creates a new commit that reverses this change. Existing history is preserved.",
+                      confirmLabel: "Revert",
+                      onConfirm: async () => { await run(() => revertCommit(repo, detail.data!.summary.sha)); },
+                    })}>
+                      Revert
+                    </button>
+                  </div>
+                </div>
+
+                <div className="history-detail-card">
+                  <div className="history-detail-card-header">
+                    <h4>Commit</h4>
+                    <span className="mono muted">{detail.data.summary.sha}</span>
+                  </div>
+                  {detail.data.body && (
+                    <pre className="history-detail-body">{detail.data.body}</pre>
+                  )}
+                </div>
+
+                <div className="history-detail-card">
+                  <div className="history-detail-card-header">
+                    <h4>Changed Files</h4>
+                    <span className="badge">{detail.data.files.length}</span>
+                  </div>
+                  <ul className="history-file-list">
+                    {detail.data.files.map((file) => (
+                      <li 
+                        key={file.path} 
+                        className={`history-file-item ${fileForPatch === file.path ? 'active' : ''}`}
+                      >
+                        <button 
+                          className="history-file-path"
+                          onClick={() => setFileForPatch(file.path)}
+                        >
+                          {file.path}
+                        </button>
+                        <span className="badge">{file.status}</span>
+                        <button 
+                          className="history-file-action"
+                          onClick={() => setHistoryPath(file.path)}
+                        >
+                          File History
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {patch.data && (
+                  <div className="history-detail-card history-detail-diff">
+                    <div className="history-detail-card-header">
+                      <h4>Diff</h4>
+                      <button onClick={() => setFileForPatch(null)}>Close</button>
+                    </div>
+                    <DiffViewer files={patch.data} autoExpand={true} />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-        </div>}
+        </div>
+      )}
     </div>
   );
 }

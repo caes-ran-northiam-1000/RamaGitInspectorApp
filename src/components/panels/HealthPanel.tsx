@@ -31,56 +31,125 @@ export function HealthPanel() {
   const warnings = findings.filter((item) => item.severity === "warning").length;
 
   if (!repo) return null;
+  
   return (
-    <section className="management-section health-workspace">
-      <div className="management-section-heading">
-        <div><h3>Repository health and security</h3><p className="muted">A bounded local inspection of Git state, repository shape and high-confidence credential exposure signals.</p></div>
-        <button onClick={() => void health.refetch()} disabled={health.isFetching}> {health.isFetching ? "Scanning…" : "Run scan again"}</button>
+    <div className="health-panel-content">
+      <div className="health-panel-header">
+        <div>
+          <h3>Repository Health & Security</h3>
+          <p className="muted">Local inspection of Git state, repository shape, and credential exposure signals</p>
+        </div>
+        <button onClick={() => void health.refetch()} disabled={health.isFetching}>
+          {health.isFetching ? "Scanning…" : "Scan Again"}
+        </button>
       </div>
+
       {health.isLoading && <EmptyState>Inspecting this repository…</EmptyState>}
       {health.error && <EmptyState>The health scan could not complete. Check repository access and retry.</EmptyState>}
-      {health.data && <>
-        <div className="health-summary-grid">
-          <div><span className="muted">Current branch</span><strong className="mono">{health.data.branch ?? "Detached / unborn"}</strong></div>
-          <div><span className="muted">Commits</span><strong>{health.data.commit_count.toLocaleString()}</strong></div>
-          <div><span className="muted">Local / remote branches</span><strong>{health.data.local_branches} / {health.data.remote_branches}</strong></div>
-          <div><span className="muted">Tracked files</span><strong>{health.data.tracked_files.toLocaleString()}</strong></div>
-          <div><span className="muted">Remotes / tags</span><strong>{health.data.remote_count} / {health.data.tag_count}</strong></div>
-          <div><span className="muted">Object store</span><strong>{formatBytes(health.data.object_store_bytes)}</strong></div>
-        </div>
-        <div className="health-summary-grid">
-          <div><span className="muted">Staged</span><strong>{health.data.staged_files}</strong></div>
-          <div><span className="muted">Unstaged</span><strong>{health.data.unstaged_files}</strong></div>
-          <div><span className="muted">Untracked</span><strong>{health.data.untracked_files}</strong></div>
-          <div><span className="muted">Conflicts</span><strong>{health.data.conflicted_files}</strong></div>
-          <div><span className="muted">Repository</span><strong>{health.data.shallow ? "Shallow clone" : "Full history"}</strong></div>
-          <div><span className="muted">Findings</span><strong>{findings.length}</strong></div>
-        </div>
-        <div className="health-result-heading">
-          <div><h4>Security findings</h4><p className="muted">The scan never returns credential values. It reports file paths, categories and remediation guidance only.</p></div>
-          <div className="row">
-            {critical > 0 && <span className="badge danger">{critical} critical</span>}
-            {warnings > 0 && <span className="badge warn">{warnings} warnings</span>}
-            {critical === 0 && warnings === 0 && <span className="badge ok">No high-confidence issues</span>}
+      
+      {health.data && (
+        <>
+          <div className="health-summary-grid">
+            <div className="health-summary-card">
+              <span className="health-summary-label">Current branch</span>
+              <strong className="mono">{health.data.branch ?? "Detached / unborn"}</strong>
+            </div>
+            <div className="health-summary-card">
+              <span className="health-summary-label">Commits</span>
+              <strong>{health.data.commit_count.toLocaleString()}</strong>
+            </div>
+            <div className="health-summary-card">
+              <span className="health-summary-label">Branches</span>
+              <strong>{health.data.local_branches} / {health.data.remote_branches}</strong>
+            </div>
+            <div className="health-summary-card">
+              <span className="health-summary-label">Tracked files</span>
+              <strong>{health.data.tracked_files.toLocaleString()}</strong>
+            </div>
+            <div className="health-summary-card">
+              <span className="health-summary-label">Object store</span>
+              <strong>{formatBytes(health.data.object_store_bytes)}</strong>
+            </div>
+            <div className="health-summary-card">
+              <span className="health-summary-label">Remotes / Tags</span>
+              <strong>{health.data.remote_count} / {health.data.tag_count}</strong>
+            </div>
           </div>
-        </div>
-        {health.data.scan_incomplete && <div className="management-callout">The scan reached a safety limit or skipped files it could not inspect. A clean result is not a guarantee; review the remaining files separately.</div>}
-        {findings.length === 0 && <EmptyState>No findings from the checks performed.</EmptyState>}
-        <div className="health-findings">
-          {findings.map((item, index) => (
-            <article className={`health-finding severity-${item.severity}`} key={`${item.code}-${item.path ?? ""}-${index}`}>
-              <div className="health-finding-head">
-                <strong>{item.title}</strong>
-                <span className={item.severity === "critical" ? "badge danger" : item.severity === "warning" ? "badge warn" : "badge"}>{severityLabel[item.severity]}</span>
+
+          <div className="health-summary-grid">
+            <div className="health-summary-card">
+              <span className="health-summary-label">Staged</span>
+              <strong>{health.data.staged_files}</strong>
+            </div>
+            <div className="health-summary-card">
+              <span className="health-summary-label">Unstaged</span>
+              <strong>{health.data.unstaged_files}</strong>
+            </div>
+            <div className="health-summary-card">
+              <span className="health-summary-label">Untracked</span>
+              <strong>{health.data.untracked_files}</strong>
+            </div>
+            <div className="health-summary-card">
+              <span className="health-summary-label">Conflicts</span>
+              <strong>{health.data.conflicted_files}</strong>
+            </div>
+            <div className="health-summary-card">
+              <span className="health-summary-label">Repository</span>
+              <strong>{health.data.shallow ? "Shallow clone" : "Full history"}</strong>
+            </div>
+            <div className="health-summary-card">
+              <span className="health-summary-label">Findings</span>
+              <strong>{findings.length}</strong>
+            </div>
+          </div>
+
+          <div className="health-findings-header">
+            <div>
+              <h4>Security findings</h4>
+              <p className="muted">The scan never returns credential values. It reports file paths, categories and remediation guidance only.</p>
+            </div>
+            <div className="health-findings-badges">
+              {critical > 0 && <span className="badge danger">{critical} critical</span>}
+              {warnings > 0 && <span className="badge warn">{warnings} warnings</span>}
+              {critical === 0 && warnings === 0 && <span className="badge ok">No issues</span>}
+            </div>
+          </div>
+
+          {health.data.scan_incomplete && (
+            <div className="health-warning-card">
+              <span className="health-warning-icon">⚠️</span>
+              <div>
+                <strong>Scan incomplete</strong>
+                <p className="muted">The scan reached a safety limit or skipped files it could not inspect. A clean result is not a guarantee; review the remaining files separately.</p>
               </div>
-              {item.path && <code className="health-finding-path">{item.path}</code>}
-              <p>{item.detail}</p>
-              <p className="health-recommendation"><strong>Recommended action:</strong> {item.recommendation}</p>
-            </article>
-          ))}
-        </div>
-        <p className="muted health-disclaimer">This is a local heuristic review, not a full secret-scanning service, malware scan, dependency audit or proof that repository history is safe. Rotate exposed credentials even after removing them from the current tree.</p>
-      </>}
-    </section>
+            </div>
+          )}
+
+          {findings.length === 0 && <EmptyState>No findings from the checks performed.</EmptyState>}
+          
+          <div className="health-findings-list">
+            {findings.map((item, index) => (
+              <div className={`health-finding-card severity-${item.severity}`} key={`${item.code}-${item.path ?? ""}-${index}`}>
+                <div className="health-finding-header">
+                  <strong>{item.title}</strong>
+                  <span className={`badge badge-${item.severity === "critical" ? "danger" : item.severity === "warning" ? "warn" : ""}`}>
+                    {severityLabel[item.severity]}
+                  </span>
+                </div>
+                {item.path && <code className="health-finding-path">{item.path}</code>}
+                <p className="health-finding-detail">{item.detail}</p>
+                <p className="health-finding-recommendation">
+                  <strong>Recommended action:</strong> {item.recommendation}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <p className="health-disclaimer">
+            This is a local heuristic review, not a full secret-scanning service, malware scan, dependency audit or proof that repository history is safe. Rotate exposed credentials even after removing them from the current tree.
+          </p>
+        </>
+      )}
+    </div>
   );
 }
