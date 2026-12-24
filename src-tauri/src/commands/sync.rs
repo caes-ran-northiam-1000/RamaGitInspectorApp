@@ -24,12 +24,6 @@ pub(super) async fn askpass_env_for_remote(
         if !env.is_empty() {
             return Ok(env);
         }
-        if let Some(push_url) = remote.push_url {
-            let env = github_auth::git_askpass_env_for_url(&push_url)?;
-            if !env.is_empty() {
-                return Ok(env);
-            }
-        }
     }
     Ok(Vec::new())
 }
@@ -50,7 +44,7 @@ pub(super) async fn askpass_env_for_push_remote(
     github_auth::git_askpass_env_for_url(url)
 }
 
-async fn askpass_env_for_upstream(
+pub(super) async fn askpass_env_for_upstream(
     state: &AppContext,
     repo: &std::path::Path,
 ) -> CmdResult<Vec<(String, String)>> {
