@@ -30,8 +30,8 @@ export function ConnectRepoDialog() {
       if (url.trim()) {
         // Try to parse GitHub URL patterns
         const patterns = [
-          /https?:\/\/github\.com\/([^\/]+)\/([^\/\.]+)/i,
-          /git@github\.com:([^\/]+)\/([^\/\.]+)/i,
+          /https?:\/\/github\.com\/([^/]+)\/([^/.]+)/i,
+          /git@github\.com:([^/]+)\/([^/.]+)/i,
         ];
 
         for (const pattern of patterns) {
