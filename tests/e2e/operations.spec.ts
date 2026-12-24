@@ -41,7 +41,7 @@ test("interactive rebase planner opens from History and supports commit ordering
   });
   await openDemoRepo(app);
   await app.getByRole("button", { name: "History" }).click();
-  await app.getByRole("button", { name: "Interactive rebase…" }).click();
+  await app.locator(".history-toolbar-actions").getByRole("button", { name: "Interactive Rebase…" }).click();
 
   const dialog = app.getByRole("dialog");
   await expect(dialog.getByLabel("Base commit")).toBeVisible();

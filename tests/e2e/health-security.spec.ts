@@ -2,8 +2,8 @@ import { test, expect, openDemoRepo } from "./fixtures";
 
 test("repository health workspace renders the local inspection report", async ({ app }) => {
   await openDemoRepo(app);
-  await app.getByRole("button", { name: "Inspect" }).click();
-  await app.getByRole("button", { name: "Health & security" }).click();
+  await app.getByRole("navigation", { name: "Workspace mode" }).getByRole("button", { name: "Inspect" }).click();
+  await app.locator(".inspect-panel-nav").getByRole("button", { name: "Health & Security" }).click();
 
   await expect(app.getByRole("heading", { name: "Repository health and security" })).toBeVisible();
   await expect(app.getByText("Current branch")).toBeVisible();

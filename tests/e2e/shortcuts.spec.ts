@@ -10,10 +10,13 @@ test("the shortcut sheet opens from the keyboard and lists commands", async ({ a
 });
 
 test("theme and density can be changed and persist", async ({ app }) => {
-  await app.getByLabel("Theme").selectOption("dark");
+  await app.getByRole("button", { name: "Settings" }).click();
+  const settings = app.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("radio", { name: "Dark" }).check();
   await expect(app.locator("html")).toHaveAttribute("data-theme", "dark");
-  await app.getByLabel("Density").selectOption("compact");
+  await settings.getByRole("radio", { name: "Compact" }).check();
   await expect(app.locator("html")).toHaveAttribute("data-density", "compact");
   await app.reload();
   await expect(app.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(app.locator("html")).toHaveAttribute("data-density", "compact");
 });
