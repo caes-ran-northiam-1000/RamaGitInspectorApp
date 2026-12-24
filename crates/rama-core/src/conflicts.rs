@@ -205,11 +205,17 @@ pub async fn take_side(runner: &GitRunner, repo: &Path, path: &str, side: &str) 
         runner.run(repo, &["add", "--", path]).await?;
         return Ok(());
     }
-    let flag = match side {
-        "ours" => "--ours",
-        "theirs" => "--theirs",
+    let (flag, stage_number) = match side {
+        "ours" => ("--ours", 2),
+        "theirs" => ("--theirs", 3),
         _ => return Err(CoreError::invalid("Choose base, ours or theirs.")),
     };
+    if stage(runner, repo, stage_number, path).await?.is_none() {
+        // The chosen side deleted this path. Stage that deletion instead of
+        // asking checkout to restore a blob that does not exist in that stage.
+        runner.run(repo, &["rm", "--force", "--", path]).await?;
+        return Ok(());
+    }
     runner.run(repo, &["checkout", flag, "--", path]).await?;
     runner.run(repo, &["add", "--", path]).await?;
     Ok(())
