@@ -5,8 +5,11 @@ Rama Git Inspector is a macOS-first, local-first Git client. Keep repository ope
 ## Architecture rules
 
 - Keep Git command construction in the Rust engine and invoke Git using argument arrays via `GitRunner`; never construct shell command strings from user input.
-- GitHub remote operations must use the local Git executable and its configured authentication (SSH agent or Git credential helper).
-- GitHub API/collaboration features must use the locally installed GitHub CLI (`gh`); do not add a Rama-owned GitHub OAuth App, client ID or token store.
+- All remote Git transport (clone, fetch, pull, push, tags, submodules and LFS) runs through the local Git executable.
+- For GitHub HTTPS remotes, the Rust backend may provide a host-checked, per-process askpass helper that reads the token from macOS Keychain only when Git requests a credential. Never put tokens in remote URLs, Git config, process arguments, frontend state or logs.
+- SSH remotes continue to use the user's SSH agent and keys. Non-GitHub remotes continue to use the user's configured credential helper or SSH configuration.
+- GitHub cloud collaboration uses OAuth Device Flow from the Rust backend. Store access and refresh tokens only in macOS Keychain; never expose them to React or browser storage. The frontend receives profiles and API data, not tokens.
+- The app uses an OAuth App public Client ID for Device Flow; it does not use a GitHub App installation model, require a client secret, or replace the local Git transport with a hosted proxy.
 - Tauri handlers authorize repository paths, acquire appropriate locks for mutations, emit repository-changed events and contain no Git business logic.
 - Frontend data access goes through typed services under `src/services/git-api`.
 - Never log credentials, tokens, authorization headers or credential-bearing remote URLs.
@@ -30,6 +33,8 @@ npm run e2e
 npm run build
 npm run check:bundle
 npm run benchmark:git
+npm audit --audit-level=low
+cargo audit
 ```
 
 Build the Tauri app on Apple Silicon macOS:
@@ -38,7 +43,7 @@ Build the Tauri app on Apple Silicon macOS:
 npm run tauri build -- --bundles app
 ```
 
-For GitHub collaboration, install and authenticate GitHub CLI from Terminal with `gh auth login` and `gh auth setup-git`.
+For GitHub cloud collaboration, enable Device Flow on the OAuth App configured for the application and use the GitHub tab's Connect flow. A client secret is not used or needed by the public desktop Device Flow. For local Git transport, ensure Git can use the machine's configured SSH agent or credential helper; GitHub HTTPS transport can use the app's Keychain-backed askpass integration after the OAuth connection is established.
 
 ## Tests
 
@@ -46,6 +51,7 @@ For GitHub collaboration, install and authenticate GitHub CLI from Terminal with
 - Frontend tests use Vitest and Testing Library; accessibility tests use axe-core.
 - Playwright tests use the scripted Tauri backend in `tests/e2e/mockBackend.ts`. Do not make E2E tests contact real Git remotes or GitHub.
 - Add regression coverage for safety boundaries, error paths and empty/uninitialized repositories.
+- Device Flow, macOS Keychain persistence and real HTTPS askpass must receive a manual smoke test on macOS using a dedicated test account and repository; mocked tests do not replace that verification.
 
 ## Pull requests
 
