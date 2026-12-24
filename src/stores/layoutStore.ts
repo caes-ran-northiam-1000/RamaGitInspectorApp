@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { useSelectionStore } from "./selectionStore";
 
-export type Mode = "working" | "history" | "compare" | "manage" | "inspect" | "review" | "github";
+export type Mode = "overview" | "working" | "history" | "compare" | "manage" | "inspect" | "github" | "recovery" | "activity" | "review";
 const KEY = "rama.workspace-layout.v1";
 
 function readLayout() {
@@ -13,7 +13,8 @@ function readLayout() {
     };
     const modeByRepo: Record<string, Mode> = {};
     for (const [path, mode] of Object.entries(value.modeByRepo ?? {})) {
-      if (mode === "working" || mode === "history" || mode === "compare" || mode === "manage" || mode === "inspect" || mode === "review" || mode === "github") modeByRepo[path] = mode;
+      if (mode === "review") modeByRepo[path] = "working";
+      else if (mode === "overview" || mode === "working" || mode === "history" || mode === "compare" || mode === "manage" || mode === "inspect" || mode === "github" || mode === "recovery" || mode === "activity") modeByRepo[path] = mode;
     }
     const minSidebar = Math.round(window.innerWidth * 0.3);
     const maxSidebar = Math.round(window.innerWidth * 0.6);
@@ -57,10 +58,10 @@ interface LayoutState {
 }
 
 export const useLayoutStore = create<LayoutState>((set) => ({
-  mode: "working",
+  mode: "overview",
   modeByRepo: initialLayout.modeByRepo,
   inspectorOpen: false,
-  sidebarOpen: false,
+  sidebarOpen: true,
   syncPanelOpen: false,
   sidebarWidth: Math.round(window.innerWidth * 0.4),
   inspectorWidth: Math.round(window.innerWidth * 0.4),

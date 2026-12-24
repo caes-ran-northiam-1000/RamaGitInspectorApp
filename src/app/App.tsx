@@ -1,16 +1,17 @@
 import { useEffect, useMemo, lazy, Suspense, useState, useCallback } from "react";
 import { ContextBar } from "../components/layout/ContextBar";
-import { Sidebar } from "../components/layout/Sidebar";
-import { ModeSwitcher } from "../components/layout/ModeSwitcher";
 import { InspectorDrawer } from "../components/layout/InspectorDrawer";
 import { RepositoryTabs } from "../components/layout/RepositoryTabs";
 import { StatusBar } from "../components/layout/StatusBar";
 import { WorkingPanel } from "../components/panels/WorkingPanel";
+import { OverviewPanel } from "../components/panels/OverviewPanel";
+import { OperationsPanel } from "../components/panels/OperationsPanel";
+import { WorkspaceNavigation } from "../components/layout/WorkspaceNavigation";
+import { OperationBanner } from "../components/panels/OperationBanner";
 import { HistoryPanel } from "../components/panels/HistoryPanel";
 import { ComparePanel } from "../components/panels/ComparePanel";
 import { ManagementPanel } from "../components/panels/ManagementPanel";
 import { InspectPanel } from "../components/panels/InspectPanel";
-import { ReviewPanel } from "../components/panels/ReviewPanel";
 import { GitHubPanel } from "../components/panels/GitHubPanel";
 import { Welcome } from "../components/panels/Welcome";
 import { SyncPanel } from "../components/panels/SyncPanel";
@@ -35,6 +36,7 @@ import { fetchRemote, pullBranch, pushBranch } from "../services/git-api/sync";
 import { watchRepository, unwatchRepository } from "../services/git-api/advanced";
 import { applyStash, checkoutBranch } from "../services/git-api/refs";
 import "../styles/workspace.css";
+import "../styles/master.css";
 
 const CloneDialog = lazy(() => import("../components/dialogs/CloneDialog").then((module) => ({ default: module.CloneDialog })));
 const ConfirmDialog = lazy(() => import("../components/dialogs/ConfirmDialog").then((module) => ({ default: module.ConfirmDialog })));
@@ -80,7 +82,7 @@ export default function App() {
   useEffect(() => {
     if (!repo) return;
     setIsInitializing(true);
-    setMode(useLayoutStore.getState().modeByRepo[repo] ?? "working");
+    setMode(useLayoutStore.getState().modeByRepo[repo] ?? "overview");
     watchRepository(repo)
       .catch((err) => {
         console.error("Failed to watch repository:", err);
@@ -106,15 +108,15 @@ export default function App() {
     compareMode: () => setMode("compare"),
     manageMode: () => setMode("manage"),
     inspectMode: () => setMode("inspect"),
-    reviewMode: () => setMode("review"),
+    reviewMode: () => setMode("working"),
     githubMode: () => setMode("github"),
     createRepo: () => show("create-repo"),
     interactiveRebase: () => show("rebase"),
     toggleInspector,
     toggleSidebar,
     migrate: () => show("migration"),
-    recovery: () => show("recovery"),
-    journal: () => show("journal"),
+    recovery: () => setMode("recovery"),
+    journal: () => setMode("activity"),
     settings: () => show("settings"),
     shortcuts: () => show("shortcuts"),
   }),
@@ -180,52 +182,45 @@ export default function App() {
   useShortcut("mod+b", () => toggleSidebar());
 
   const syncPanelOpen = useLayoutStore((s) => s.syncPanelOpen);
-  const setSyncPanelOpen = useLayoutStore((s) => s.setSyncPanelOpen);
-  const overlayClass = (sidebarOpen || inspectorOpen || syncPanelOpen) ? "open" : "";
-
-  const handleOverlayClick = () => {
-    if (sidebarOpen) toggleSidebar();
-    if (inspectorOpen) toggleInspector();
-    if (syncPanelOpen) setSyncPanelOpen(false);
-  };
 
   return (
     <ErrorBoundary>
-      <div className="app workspace-app">
+      <div className="app workspace-app master-app">
         <a href="#main" className="skip-link">Skip to content</a>
         <GitCheckBanner />
         <ContextBar />
         <RepositoryTabs />
-        <div className="body">
-          <div className={`overlay ${overlayClass}`} onClick={handleOverlayClick} />
-          <Sidebar />
-          <InspectorDrawer />
-          <SyncPanel />
-          <main id="main" className="main" aria-label="Repository">
+        <div className={"master-body" + (sidebarOpen ? "" : " nav-collapsed") + (inspectorOpen ? " inspector-open" : "") + (syncPanelOpen ? " sync-open" : "")}>
+          <WorkspaceNavigation mode={mode} hasRepository={Boolean(repo)} />
+          <main id="main" className="main master-main" aria-label="Repository workspace">
             {repo ? (
               <>
-                {isLoading && <div className="panel" style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%" }}><p className="muted">Loading repository…</p></div>}
+                {isLoading && <div className="panel master-loading" role="status"><p className="muted">Loading repository…</p></div>}
                 {!isLoading && (
                   <>
-                    <ModeSwitcher />
-                    {mode === "working" && <WorkingPanel />}
+                    <OperationBanner />
+                    {mode === "overview" && <OverviewPanel />}
+                    {(mode === "working" || mode === "review") && <WorkingPanel />}
                     {mode === "history" && <HistoryPanel />}
                     {mode === "compare" && <ComparePanel />}
                     {mode === "manage" && <ManagementPanel />}
                     {mode === "inspect" && <InspectPanel />}
-                    {mode === "review" && <ReviewPanel />}
                     {mode === "github" && <GitHubPanel />}
+                    {mode === "recovery" && <OperationsPanel view="recovery" />}
+                    {mode === "activity" && <OperationsPanel view="activity" />}
                   </>
                 )}
               </>
             ) : (
-              <>
-                <ModeSwitcher />
-                {mode === "github" ? <GitHubPanel /> : <Welcome />}
-              </>
+              mode === "github" ? <GitHubPanel /> : mode === "activity" ? <OperationsPanel view="activity" /> : <Welcome />
             )}
           </main>
+          <InspectorDrawer />
+          <SyncPanel />
         </div>
+        <ErrorList />
+        <ToastContainer />
+        <StatusBar />
         <ErrorList />
         <ToastContainer />
         <StatusBar />
