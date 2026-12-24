@@ -417,7 +417,13 @@ function SyncSection({
         <button onClick={onPull} disabled={!state.has_remote}>
           Pull
         </button>
-        <button onClick={onPush} disabled={!state.has_remote || !hasWritePermission}>
+        <button
+          onClick={onPush}
+          disabled={!state.has_remote}
+          title={hasWritePermission
+            ? "Push using the local Git credential helper or SSH agent"
+            : "Git will independently verify remote write access using the configured credential helper or SSH key"}
+        >
           Push
         </button>
         <button className="primary" onClick={onSync} disabled={!state.has_remote}>

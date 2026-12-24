@@ -17,6 +17,7 @@ export function useRepoWatcher() {
       try {
         const fn = await onRepoChanged(({ repo }) => {
           void queryClient.invalidateQueries({ queryKey: ["repo", repo] });
+          void queryClient.invalidateQueries({ queryKey: ["github", "workspace", repo] });
         });
         if (disposed) {
           fn();
@@ -30,7 +31,11 @@ export function useRepoWatcher() {
 
     setupListener();
 
-    const onFocus = () => void queryClient.invalidateQueries({ queryKey: ["repo"] });
+    const onFocus = () => {
+      void queryClient.invalidateQueries({ queryKey: ["repo"] });
+      void queryClient.invalidateQueries({ queryKey: ["github", "workspace"] });
+      void queryClient.invalidateQueries({ queryKey: ["github", "account"] });
+    };
     window.addEventListener("focus", onFocus);
     return () => {
       disposed = true;

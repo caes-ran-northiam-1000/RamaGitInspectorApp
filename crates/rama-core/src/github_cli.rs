@@ -183,41 +183,16 @@ pub async fn get_auth_status() -> CoreResult<AuthStatus> {
     }
 }
 
-/// Lists all authenticated GitHub accounts.
+/// Lists the active account reported by GitHub CLI. Account switching remains
+/// managed by `gh auth switch` in Terminal.
 pub async fn list_accounts() -> CoreResult<Vec<GhAccount>> {
-    let result = std::process::Command::new("gh")
-        .args(["auth", "status", "--show-accounts"])
-        .output();
-
-    match result {
-        Ok(output) => {
-            if output.status.success() {
-                let stdout = String::from_utf8_lossy(&output.stdout);
-                let mut accounts = Vec::new();
-
-                // Parse account list
-                for line in stdout.lines() {
-                    if line.contains("@") {
-                        let parts: Vec<&str> = line.split_whitespace().collect();
-                        if parts.len() >= 2 {
-                            let username = parts[0].to_string();
-                            let hostname = parts[1].trim_end_matches(')').to_string();
-                            let is_active = line.contains("*");
-                            accounts.push(GhAccount {
-                                username,
-                                hostname,
-                                is_active,
-                            });
-                        }
-                    }
-                }
-
-                Ok(accounts)
-            } else {
-                Ok(Vec::new())
-            }
-        }
-        Err(_) => Ok(Vec::new()),
+    match get_auth_status().await? {
+        AuthStatus::Authenticated { username, hostname } => Ok(vec![GhAccount {
+            username,
+            hostname,
+            is_active: true,
+        }]),
+        _ => Ok(Vec::new()),
     }
 }
 
