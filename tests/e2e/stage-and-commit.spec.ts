@@ -22,3 +22,17 @@ test("the hunk diff highlights the changed word", async ({ app }) => {
   const diff = app.getByRole("region", { name: "Diff for src/app.ts" });
   await expect(diff.locator("mark.word-changed").first()).toBeVisible();
 });
+
+test("stashes the selected hunk from the Working diff", async ({ app }) => {
+  await openDemoRepo(app);
+  await app.getByRole("button", { name: "src/app.ts" }).click();
+
+  const diff = app.getByRole("region", { name: "Diff for src/app.ts" });
+  await expect(diff.getByRole("checkbox", { name: "Select hunk 1" })).toBeVisible();
+  await diff.getByRole("checkbox", { name: "Select hunk 1" }).check();
+  await diff.getByRole("button", { name: /Stash selected hunks \(1\)/ }).click();
+
+  await expect.poll(() => mockCalls(app, "stash_hunks")).toEqual([
+    { repo: "/mock/demo", path: "src/app.ts", hunkIndices: [0], message: null },
+  ]);
+});
