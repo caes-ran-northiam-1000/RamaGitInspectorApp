@@ -18,11 +18,12 @@ export function useOperation() {
       const { start, appendLine, finish } = useOperationStore.getState();
       const opId = newOpId();
       start(opId, label);
-      const unlisten = await onProgress((event) => {
-        if (event.op_id === opId) appendLine(opId, event.line);
-      });
+      let unlisten = () => undefined;
       let succeeded = false;
       try {
+        unlisten = await onProgress((event) => {
+          if (event.op_id === opId) appendLine(opId, event.line);
+        });
         await run(async () => {
           await task(opId);
           succeeded = true;

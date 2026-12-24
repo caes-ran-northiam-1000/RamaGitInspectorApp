@@ -704,45 +704,55 @@ function StashManager({ repo }: { repo: string }) {
   const run = useCommand();
   const confirm = useDestructiveAction();
   const [selectedStash, setSelectedStash] = useState<number | null>(null);
-
+  const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
+  const [stashMessage, setStashMessage] = useState("");
+  const [includeUntracked, setIncludeUntracked] = useState(true);
   const files = useQuery({
     queryKey: repoKey(repo, "stash-files", selectedStash?.toString() ?? ""),
     queryFn: () => advanced.stashFiles(repo, selectedStash!),
     enabled: selectedStash !== null,
   });
+  const togglePath = (path: string) => setSelectedPaths((current) => current.includes(path) ? current.filter((item) => item !== path) : [...current, path]);
 
   return (
     <div className="management-section-content">
       <div className="management-section-header">
-        <div>
-          <h3>Stashes</h3>
-          <p className="muted">Temporarily save work in progress</p>
-        </div>
+        <div><h3>Stashes</h3><p className="muted">Save work in progress, inspect its files and selectively restore changes.</p></div>
       </div>
-
+      <div className="management-card">
+        <h4>Save current working tree</h4>
+        <form className="management-compact-form" onSubmit={async (event) => {
+          event.preventDefault();
+          await run(() => refs.saveStash(repo, stashMessage.trim() || null, includeUntracked));
+          setStashMessage("");
+          await stashes.refetch();
+        }}>
+          <label className="form-field"><span>Stash message (optional)</span><input value={stashMessage} onChange={(event) => setStashMessage(event.target.value)} placeholder="WIP: describe this work" /></label>
+          <label className="check-field"><input type="checkbox" checked={includeUntracked} onChange={(event) => setIncludeUntracked(event.target.checked)} /><span>Include untracked files</span></label>
+          <button className="primary" disabled={!stashes.isFetched}>Save stash</button>
+        </form>
+      </div>
       <div className="management-card-list">
         {stashes.isLoading && <p className="muted">Loading stashes...</p>}
         {stashes.data?.length === 0 && <EmptyState>No stashes.</EmptyState>}
         {stashes.data?.map((stash) => (
-          <div className={`management-card-item ${selectedStash === stash.index ? 'expanded' : ''}`} key={stash.index}>
-            <div className="management-card-item-main" onClick={() => setSelectedStash(selectedStash === stash.index ? null : stash.index)}>
-              <div className="management-card-item-header">
-                <strong>stash@{stash.index}</strong>
-              </div>
+          <div className={"management-card-item " + (selectedStash === stash.index ? "expanded" : "")} key={stash.index}>
+            <div className="management-card-item-main" onClick={() => { setSelectedStash(selectedStash === stash.index ? null : stash.index); setSelectedPaths([]); }}>
+              <div className="management-card-item-header"><strong>stash@{stash.index}</strong></div>
               <span className="management-card-item-subtitle">{stash.subject || stash.name}</span>
             </div>
             <div className="management-card-item-actions">
               <button onClick={() => confirm({
-                title: `Apply stash@{stash.index}?`,
-                description: "This restores the stashed changes and the original staged/unstaged split. The stash is kept by default.",
-                confirmLabel: "Apply",
+                title: "Apply stash@" + stash.index + "?",
+                description: "This restores the stashed changes and original staged/unstaged split. The stash is kept.",
+                confirmLabel: "Apply stash",
                 onConfirm: async () => { await run(() => refs.applyStash(repo, stash.index, false)); },
-              })}>Apply</button>
+              })}>Apply all</button>
               <button onClick={() => confirm({
-                title: `Drop stash@{stash.index}?`,
-                description: "This permanently removes the stash. Use apply first if you need the changes.",
-                confirmLabel: "Drop",
-                onConfirm: async () => { await run(() => refs.dropStash(repo, stash.index)); },
+                title: "Drop stash@" + stash.index + "?",
+                description: "This permanently removes the stash. Use Apply first if you need its changes.",
+                confirmLabel: "Drop stash",
+                onConfirm: async () => { await run(() => refs.dropStash(repo, stash.index)); await stashes.refetch(); if (selectedStash === stash.index) setSelectedStash(null); },
               })}>Drop</button>
             </div>
             {selectedStash === stash.index && (
@@ -750,8 +760,22 @@ function StashManager({ repo }: { repo: string }) {
                 {files.isLoading && <p className="muted">Reading files...</p>}
                 {files.data?.length === 0 && <p className="muted">This stash changes no files.</p>}
                 {files.data?.map((path) => (
-                  <div key={path} className="detail-row"><span className="mono">{path}</span></div>
+                  <label key={path} className="stash-select-path">
+                    <input type="checkbox" checked={selectedPaths.includes(path)} onChange={() => togglePath(path)} />
+                    <span className="mono">{path}</span>
+                  </label>
                 ))}
+                {files.data && files.data.length > 0 && (
+                  <div className="form-row">
+                    <span className="muted">{selectedPaths.length} selected</span>
+                    <button disabled={selectedPaths.length === 0} onClick={() => confirm({
+                      title: "Restore selected stash paths?",
+                      description: "Only the selected paths will be applied to the current working tree. Review the result before committing.",
+                      confirmLabel: "Restore selected paths",
+                      onConfirm: async () => { await run(() => advanced.stashApplyPaths(repo, stash.index, selectedPaths)); setSelectedPaths([]); },
+                    })}>Restore selected paths</button>
+                  </div>
+                )}
               </div>
             )}
           </div>

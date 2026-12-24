@@ -4,6 +4,8 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { useSelectionStore } from "../../stores/selectionStore";
 import { usePreferencesStore } from "../../stores/preferencesStore";
 import { useCommand } from "../../hooks/useCommand";
+import { useOperationStore } from "../../stores/operationStore";
+import { cancelRunning } from "../../hooks/useOperation";
 import { useDestructiveAction } from "../../hooks/useDestructiveAction";
 import { repoKey } from "../../hooks/useRepository";
 import { listBackups, restoreBackup, deleteBackup } from "../../services/git-api/refs";
@@ -83,7 +85,7 @@ function RecoveryWorkspace() {
           {(patches.data ?? []).map((patch) => (
             <article className="recovery-record" key={patch.path}>
               <div className="recovery-record-copy"><strong>{patch.file_name}</strong><code>{patch.path}</code><span>{humanBytes(patch.size_bytes)}</span></div>
-              <div className="recovery-record-actions"><button disabled={!repo} onClick={async () => { await run(() => applyRecoveryPatch(repo!, patch.path)); setMessage("The recovery patch was applied to the current repository. Review the working tree before committing."); }}>Apply to current repository</button></div>
+              <div className="recovery-record-actions"><button disabled={!repo} onClick={async () => { await run(() => applyRecoveryPatch(repo!, patch.path)); setMessage("Recovery patch command completed. Review the Changes workspace before committing."); }}>Apply to current repository</button></div>
             </article>
           ))}
         </div>
@@ -99,6 +101,8 @@ function RecoveryWorkspace() {
 
 function ActivityWorkspace() {
   const run = useCommand();
+  const operations = useOperationStore((state) => state.operations);
+  const live = Object.values(operations).filter((item) => item.status === "running");
   const [search, setSearch] = useState("");
   const [failedOnly, setFailedOnly] = useState(false);
   const entries = useQuery({ queryKey: ["journal"], queryFn: () => journalRecent(200), refetchInterval: 5000 });
@@ -118,6 +122,17 @@ function ActivityWorkspace() {
         <div><span className="eyebrow">LOCAL DIAGNOSTICS</span><h1>Activity Journal</h1><p>A local, redacted record of Git commands and operation results. Entries stay on this machine.</p></div>
         <button type="button" onClick={() => void exportJournal()}>Export JSONL</button>
       </header>
+      {live.length > 0 && (
+        <section className="operations-card live-operations-card">
+          <div className="operations-card-heading"><div><h2>Live operations</h2><p>Streaming output from the local Git engine.</p></div><span className="state-pill state-modified">{live.length} running</span></div>
+          {live.map((item) => (
+            <article className="live-operation-row" key={item.id}>
+              <div><strong>{item.label}</strong><span>{item.lines.at(-1) ?? "Waiting for Git output…"}</span></div>
+              <button className="danger" onClick={() => void cancelRunning(item.id).catch(() => undefined)}>Cancel</button>
+            </article>
+          ))}
+        </section>
+      )}
       <section className="operations-card">
         <div className="activity-filters">
           <input aria-label="Filter journal" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search repository, command, operation…" />

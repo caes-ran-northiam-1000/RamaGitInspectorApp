@@ -29,7 +29,7 @@ export function StatusBar() {
           <span className="operation-live-dot" aria-hidden="true" />
           <span className="operation-live-label">{running.label}</span>
           <span className="operation-live-output">{running.lines.at(-1) ?? "Working…"}</span>
-          <button type="button" className="status-cancel" onClick={() => void cancelRunning(running.id)}>Cancel</button>
+          <button type="button" className="status-cancel" onClick={() => void cancelRunning(running.id).catch(() => undefined)}>Cancel</button>
         </> : <span className="status-idle">{completed ? "Operations ready" : "Ready"}</span>}
         <button type="button" className="status-journal-link" onClick={() => setMode("activity")}>Activity ↗</button>
       </div>
