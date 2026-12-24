@@ -8,7 +8,7 @@ mod events;
 mod state;
 
 use commands::{
-    advanced, branches, commits, environment, files, github, health, history, journal, recovery,
+    advanced, branches, commits, environment, files, github, github_cli, health, history, journal, recovery,
     remotes, repository, stashes, status, sync, tags, worktrees,
 };
 use state::AppContext;
@@ -17,6 +17,7 @@ use tauri::Manager;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_shell::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
@@ -100,6 +101,23 @@ pub fn run() {
             github::github_create_repository,
             github::github_migration_plan,
             github::github_migrate,
+            github_cli::gh_cli_check,
+            github_cli::gh_auth_status,
+            github_cli::gh_list_accounts,
+            github_cli::gh_parse_remote_url,
+            github_cli::gh_workspace_state,
+            github_cli::gh_repo_info,
+            github_cli::gh_set_git_config,
+            github_cli::git_check_repo,
+            github_cli::git_init,
+            github_cli::git_create_gitignore,
+            github_cli::git_create_readme,
+            github_cli::git_add_remote,
+            github_cli::git_stage_all,
+            github_cli::git_commit,
+            github_cli::git_push,
+            github_cli::git_get_current_branch,
+            github_cli::git_set_upstream,
             advanced::conflicts_list,
             advanced::conflict_sides,
             advanced::conflict_mark_resolved,

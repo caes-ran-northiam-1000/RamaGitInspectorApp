@@ -11,14 +11,10 @@ import type {
   MigrationPlan,
   Owner,
   RemoteStrategy,
+  RepoResponse,
   SignInStatus,
   VerifyReport,
 } from "../../types/github";
-
-export interface OwnerList {
-  user: GitHubUser;
-  owners: Owner[];
-}
 
 export interface MigrationTargetArgs {
   owner: string;
@@ -30,8 +26,10 @@ export const signInStart = () => call<DeviceCode>("github_sign_in_start");
 export const signInPoll = (deviceCode: string) => call<SignInStatus>("github_sign_in_poll", { deviceCode });
 export const githubAccount = () => call<GitHubUser | null>("github_account");
 export const signOut = () => call<void>("github_sign_out");
-export const githubOwners = () => call<OwnerList>("github_owners");
+export const githubOwners = () => call<{ user: GitHubUser; owners: Owner[] }>("github_owners");
 export const createRepository = (owner: string, ownerIsOrg: boolean, name: string, isPrivate: boolean, description: string | null) =>
+  call<RepoResponse>("github_create_repository", { owner, ownerIsOrg, name, private: isPrivate, description });
+export const githubCreateRepository = (owner: string, ownerIsOrg: boolean, name: string, isPrivate: boolean, description: string | null) =>
   call<CreatedRepo>("github_create_repository", { owner, ownerIsOrg, name, private: isPrivate, description });
 export const migrationPlan = (repo: string, target: MigrationTargetArgs, strategy: RemoteStrategy, refs: string[]) =>
   call<MigrationPlan>("github_migration_plan", { repo, target, strategy, refs });
@@ -53,4 +51,17 @@ export const githubCreatePullRequest = (
 ) => call<CreatedPullRequest>("github_create_pull_request", {
   repository, title, head, base, body, draft,
 });
+
+// Repository creation helper functions
+export const checkGitRepo = (repo: string) => call<boolean>("git_check_repo", { repo });
+export const initGitRepo = (repo: string) => call<void>("git_init", { repo });
+export const createGitIgnore = (repo: string, template: string) => call<void>("git_create_gitignore", { repo, template });
+export const createReadme = (repo: string, name: string, description: string) => call<void>("git_create_readme", { repo, name, description });
+export const addRemote = (repo: string, name: string, url: string) => call<void>("git_add_remote", { repo, name, url });
+export const stageAll = (repo: string) => call<void>("git_stage_all", { repo });
+export const commit = (repo: string, message: string) => call<void>("git_commit", { repo, message });
+export const push = (repo: string, remote: string, branch: string) => call<void>("git_push", { repo, remote, branch });
+export const getCurrentBranch = (repo: string) => call<string>("git_get_current_branch", { repo });
+export const setUpstream = (repo: string, remote: string, branch: string) => call<void>("git_set_upstream", { repo, remote, branch });
+export const parseRemoteUrl = (url: string) => call<{ owner: string; repo: string } | null>("gh_parse_remote_url", { url });
 

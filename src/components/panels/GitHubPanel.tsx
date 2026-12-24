@@ -30,6 +30,9 @@ export function GitHubPanel() {
     retry: false,
     staleTime: 30_000,
   });
+
+  // If there's an error or no data, show "not configured" state
+  const isNotConfigured = account.isLoading === false && (!account.data || account.error);
   const repositories = useQuery({
     queryKey: ["github", "repositories"],
     queryFn: gh.githubRepositories,
@@ -45,17 +48,17 @@ export function GitHubPanel() {
   useEffect(() => {
     if (!repository) return;
     setPrBase(repository.default_branch ?? "");
-  }, [repository?.full_name, repository?.default_branch]);
+  }, [repository]);
 
   const issues = useQuery({
     queryKey: ["github", "issues", repository?.full_name ?? "", filter],
-    queryFn: () => gh.githubIssues(repository!.full_name, filter),
+    queryFn: () => repository ? gh.githubIssues(repository.full_name, filter) : Promise.reject(new Error("No repository selected")),
     enabled: Boolean(repository && view === "issues"),
     staleTime: 20_000,
   });
   const pulls = useQuery({
     queryKey: ["github", "pull-requests", repository?.full_name ?? "", filter],
-    queryFn: gh.githubPullRequests(repository!.full_name, filter),
+    queryFn: () => repository ? gh.githubPullRequests(repository.full_name, filter) : Promise.reject(new Error("No repository selected")),
     enabled: Boolean(repository && view === "pulls"),
     staleTime: 20_000,
   });
@@ -132,8 +135,8 @@ export function GitHubPanel() {
     }
   };
 
-  if (account.isLoading) return <EmptyState>Checking GitHub sign-in…</EmptyState>;
-  if (!account.data) {
+  if (account.isLoading) return <EmptyState>Checking GitHub sign-in...</EmptyState>;
+  if (isNotConfigured) {
     return (
       <div className="github-connect-content">
         <div className="github-connect-header">
@@ -143,8 +146,8 @@ export function GitHubPanel() {
           </div>
         </div>
         <div className="github-connect-card">
-          <div className="github-connect-icon">🐙</div>
-          <h4>Connect your GitHub account</h4>
+          <div className="github-connect-icon">GitHub</div>
+          <h4>GitHub not configured</h4>
           <p className="muted">GitHub is optional. Sign in using the secure device flow; the token stays in the operating-system keychain.</p>
           {message && <p className="muted" role="status">{message}</p>}
           {device ? (
@@ -152,7 +155,7 @@ export function GitHubPanel() {
               <p>Open this address in your browser and enter the code:</p>
               <code className="github-device-url">{device.verification_uri}</code>
               <div className="github-device-code">{device.user_code}</div>
-              <p className="muted">Waiting for approval from GitHub…</p>
+              <p className="muted">Waiting for approval from GitHub...</p>
               <button onClick={() => setDevice(null)}>Cancel</button>
             </div>
           ) : (
@@ -178,7 +181,7 @@ export function GitHubPanel() {
       
       {message && <div className="github-message" role="status">{message}</div>}
 
-      {repositories.isLoading && <p className="muted">Loading repositories…</p>}
+      {repositories.isLoading && <p className="muted">Loading repositories...</p>}
       {repositories.error && <EmptyState>Could not list repositories. Confirm that the GitHub App has repository metadata read permission and that your account has granted access.</EmptyState>}
       
       {repositories.data && (
@@ -234,7 +237,7 @@ export function GitHubPanel() {
                 </form>
               </div>
 
-              {issues.isLoading && <p className="muted">Loading issues…</p>}
+              {issues.isLoading && <p className="muted">Loading issues...</p>}
               {issues.error && <EmptyState>Could not load issues. Check the app's Issues read permission.</EmptyState>}
               {issues.data?.length === 0 && <EmptyState>No issues match this filter.</EmptyState>}
               
@@ -276,7 +279,7 @@ export function GitHubPanel() {
                     </label>
                     <label className="form-field">
                       <span>Base branch</span>
-                      <input value={prBase} onChange={(event) => setPrBase(event.target.value)} placeholder={repository.default_branch ?? "Enter the target branch"} />
+                      <input value={prBase} onChange={(event) => setPrBase(event.target.value)} placeholder={repository?.default_branch ?? "Enter the target branch"} />
                     </label>
                   </div>
                   <label className="form-field">
@@ -292,7 +295,7 @@ export function GitHubPanel() {
                 </form>
               </div>
 
-              {pulls.isLoading && <p className="muted">Loading pull requests…</p>}
+              {pulls.isLoading && <p className="muted">Loading pull requests...</p>}
               {pulls.error && <EmptyState>Could not load pull requests. Check the app's Pull Requests read permission.</EmptyState>}
               {pulls.data?.length === 0 && <EmptyState>No pull requests match this filter.</EmptyState>}
               

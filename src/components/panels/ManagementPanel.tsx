@@ -7,19 +7,20 @@ import { useDestructiveAction } from "../../hooks/useDestructiveAction";
 import { useOperation } from "../../hooks/useOperation";
 import * as refs from "../../services/git-api/refs";
 import * as advanced from "../../services/git-api/advanced";
+import { compareRefs } from "../../services/git-api/history";
 import { fetchRemote, pullBranch, pushBranch } from "../../services/git-api/sync";
 import { EmptyState } from "../common/EmptyState";
 
 type Section = "branches" | "remotes-tags" | "stashes" | "worktrees" | "submodules" | "lfs" | "conflicts";
 
-const SECTIONS: { id: Section; label: string; icon: string }[] = [
-  { id: "branches", label: "Branches", icon: "🌿" },
-  { id: "remotes-tags", label: "Remotes & Tags", icon: "🌐" },
-  { id: "stashes", label: "Stashes", icon: "📦" },
-  { id: "worktrees", label: "Worktrees", icon: "🌳" },
-  { id: "submodules", label: "Submodules", icon: "📚" },
-  { id: "lfs", label: "Git LFS", icon: "💾" },
-  { id: "conflicts", label: "Conflicts", icon: "⚔️" },
+const SECTIONS: { id: Section; label: string }[] = [
+  { id: "branches", label: "Branches" },
+  { id: "remotes-tags", label: "Remotes & Tags" },
+  { id: "stashes", label: "Stashes" },
+  { id: "worktrees", label: "Worktrees" },
+  { id: "submodules", label: "Submodules" },
+  { id: "lfs", label: "Git LFS" },
+  { id: "conflicts", label: "Conflicts" },
 ];
 
 export function ManagementPanel() {
@@ -35,20 +36,19 @@ export function ManagementPanel() {
           <p className="muted">Manage references, remotes, and repository integrations</p>
         </div>
       </div>
-      
+
       <nav className="management-panel-nav">
         {SECTIONS.map((item) => (
-          <button 
-            key={item.id} 
+          <button
+            key={item.id}
             className={`management-nav-item ${section === item.id ? 'active' : ''}`}
             onClick={() => setSection(item.id)}
           >
-            <span className="management-nav-icon">{item.icon}</span>
             <span>{item.label}</span>
           </button>
         ))}
       </nav>
-      
+
       <div className="management-panel-content">
         {section === "branches" && <BranchManager repo={repo} />}
         {section === "remotes-tags" && <RemoteTagManager repo={repo} />}
@@ -85,6 +85,32 @@ function BranchManager({ repo }: { repo: string }) {
   const upstreamOptions = (remoteBranches ?? []).map((branch) => branch.full_name.replace("refs/remotes/", ""));
   const currentBranch = branches.data?.find((b) => b.is_current);
   const isDirty = (status.data?.unstaged?.length ?? 0) > 0 || (status.data?.staged?.length ?? 0) > 0;
+
+  const localComparisons = useQuery({
+    queryKey: repoKey(repo, "local-comparisons", expandedBranch ?? ""),
+    queryFn: async () => {
+      if (!expandedBranch) return null;
+      const currentBranchData = local.find((b) => b.name === expandedBranch);
+      if (!currentBranchData) return null;
+
+      const comparisons: { [key: string]: { ahead: number; behind: number } } = {};
+      for (const otherBranch of local) {
+        if (otherBranch.name === expandedBranch) continue;
+        try {
+          const result = await compareRefs(repo, expandedBranch, otherBranch.name);
+          comparisons[otherBranch.name] = {
+            ahead: result.left_only,
+            behind: result.right_only,
+          };
+        } catch {
+          comparisons[otherBranch.name] = { ahead: 0, behind: 0 };
+        }
+      }
+      return comparisons;
+    },
+    enabled: Boolean(expandedBranch),
+    staleTime: 30_000,
+  });
 
   const PROTECTED_BRANCHES = ["main", "master", "develop"];
 
@@ -155,9 +181,9 @@ function BranchManager({ repo }: { repo: string }) {
   };
 
   const getSyncStatus = (branch: typeof local[0]) => {
-    if (branch.ahead > 0 && branch.behind > 0) return { status: "diverged", label: `↑${branch.ahead} ↓${branch.behind}`, color: "danger" };
-    if (branch.ahead > 0) return { status: "ahead", label: `↑${branch.ahead}`, color: "warning" };
-    if (branch.behind > 0) return { status: "behind", label: `↓${branch.behind}`, color: "warning" };
+    if (branch.ahead > 0 && branch.behind > 0) return { status: "diverged", label: `Ahead ${branch.ahead}, Behind ${branch.behind}`, color: "danger" };
+    if (branch.ahead > 0) return { status: "ahead", label: `Ahead ${branch.ahead}`, color: "warning" };
+    if (branch.behind > 0) return { status: "behind", label: `Behind ${branch.behind}`, color: "warning" };
     if (branch.upstream) return { status: "synced", label: "Synced", color: "success" };
     return { status: "local", label: "Local only", color: "muted" };
   };
@@ -219,7 +245,7 @@ function BranchManager({ repo }: { repo: string }) {
 
       <div className="management-card-list">
         <h4>Local branches</h4>
-        {branches.isLoading && <p className="muted">Loading branches…</p>}
+        {branches.isLoading && <p className="muted">Loading branches...</p>}
         {local.length === 0 && <EmptyState>No local branches found.</EmptyState>}
         {local.map((branch) => {
           const syncStatus = getSyncStatus(branch);
@@ -273,7 +299,40 @@ function BranchManager({ repo }: { repo: string }) {
                 <div className="management-card-item-detail">
                   <div className="detail-row"><span className="muted">Upstream:</span><span>{branch.upstream || "None"}</span></div>
                   <div className="detail-row"><span className="muted">Last commit:</span><span className="mono">{branch.oid.slice(0, 8)}</span></div>
-                  {branch.gone && <div className="detail-row warn"><span className="muted">⚠ Upstream gone</span></div>}
+                  {branch.upstream && (
+                    <div className="detail-row">
+                      <span className="muted">Remote sync:</span>
+                      <span>
+                        {branch.ahead > 0 && `Ahead ${branch.ahead}`}
+                        {branch.ahead > 0 && branch.behind > 0 && ", "}
+                        {branch.behind > 0 && `Behind ${branch.behind}`}
+                        {branch.ahead === 0 && branch.behind === 0 && "Up to date"}
+                      </span>
+                    </div>
+                  )}
+                  {localComparisons.data && (
+                    <div className="detail-row">
+                      <span className="muted">Local branches:</span>
+                      <div className="local-branch-comparisons">
+                        {local
+                          .filter((b) => b.name !== branch.name)
+                          .map((otherBranch) => {
+                            const comp = localComparisons.data?.[otherBranch.name];
+                            if (!comp) return null;
+                            const ahead = comp.ahead > 0 ? `Ahead ${comp.ahead}` : "";
+                            const behind = comp.behind > 0 ? `Behind ${comp.behind}` : "";
+                            const syncStatus = comp.ahead === 0 && comp.behind === 0 ? "Even" : [ahead, behind].filter(Boolean).join(", ");
+                            return (
+                              <div key={otherBranch.name} className="local-branch-comparison">
+                                <span className="mono">{otherBranch.name}:</span>
+                                <span className="muted">{syncStatus}</span>
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+                  {branch.gone && <div className="detail-row warn"><span className="muted">Upstream gone</span></div>}
                 </div>
               )}
             </div>
@@ -445,14 +504,13 @@ function StashManager({ repo }: { repo: string }) {
       </div>
 
       <div className="management-card-list">
-        {stashes.isLoading && <p className="muted">Loading stashes…</p>}
+        {stashes.isLoading && <p className="muted">Loading stashes...</p>}
         {stashes.data?.length === 0 && <EmptyState>No stashes.</EmptyState>}
         {stashes.data?.map((stash) => (
           <div className={`management-card-item ${selectedStash === stash.index ? 'expanded' : ''}`} key={stash.index}>
             <div className="management-card-item-main" onClick={() => setSelectedStash(selectedStash === stash.index ? null : stash.index)}>
               <div className="management-card-item-header">
                 <strong>stash@{stash.index}</strong>
-                <span className="muted">{new Date(stash.timestamp * 1000).toLocaleDateString()}</span>
               </div>
               <span className="management-card-item-subtitle">{stash.subject || stash.name}</span>
             </div>
@@ -461,7 +519,7 @@ function StashManager({ repo }: { repo: string }) {
                 title: `Apply stash@{stash.index}?`,
                 description: "This applies the stashed changes to your working tree. The stash is kept by default.",
                 confirmLabel: "Apply",
-                onConfirm: async () => { await run(() => advanced.applyStash(repo, stash.index, false)); },
+                onConfirm: async () => { await run(() => refs.applyStash(repo, stash.index, false)); },
               })}>Apply</button>
               <button onClick={() => confirm({
                 title: `Drop stash@{stash.index}?`,
@@ -472,7 +530,7 @@ function StashManager({ repo }: { repo: string }) {
             </div>
             {selectedStash === stash.index && (
               <div className="management-card-item-detail">
-                {files.isLoading && <p className="muted">Reading files…</p>}
+                {files.isLoading && <p className="muted">Reading files...</p>}
                 {files.data?.length === 0 && <p className="muted">This stash changes no files.</p>}
                 {files.data?.map((path) => (
                   <div key={path} className="detail-row"><span className="mono">{path}</span></div>
@@ -506,7 +564,7 @@ function WorktreeManager({ repo }: { repo: string }) {
         <h4>Add worktree</h4>
         <form className="management-compact-form" onSubmit={(event) => {
           event.preventDefault();
-          if (newPath.trim()) void run(() => refs.addWorktree(repo, newPath.trim(), newBranch.trim() || null));
+          if (newPath.trim()) void run(() => refs.addWorktree(repo, newPath.trim(), newBranch.trim() || null, null));
         }}>
           <div className="form-row">
             <label className="form-field">
@@ -523,7 +581,7 @@ function WorktreeManager({ repo }: { repo: string }) {
       </div>
 
       <div className="management-card-list">
-        {worktrees.isLoading && <p className="muted">Loading worktrees…</p>}
+        {worktrees.isLoading && <p className="muted">Loading worktrees...</p>}
         {worktrees.data?.length === 0 && <EmptyState>No worktrees.</EmptyState>}
         {worktrees.data?.map((wt) => (
           <div className="management-card-item" key={wt.path}>
@@ -569,7 +627,7 @@ function SubmoduleManager({ repo }: { repo: string }) {
         <button onClick={() => void query.refetch()}>Refresh status</button>
       </div>
 
-      {query.isLoading && <p className="muted">Inspecting Git submodules…</p>}
+      {query.isLoading && <p className="muted">Inspecting Git submodules...</p>}
       {entries.length === 0 && <EmptyState>No submodules are registered in this repository.</EmptyState>}
       
       <div className="management-card-list">
@@ -578,11 +636,11 @@ function SubmoduleManager({ repo }: { repo: string }) {
             <div className="management-card-item-main">
               <div className="management-card-item-header">
                 <strong>{entry.path}</strong>
-                <span className={`badge ${entry.status === "ok" ? "ok" : "warn"}`}>
-                  {entry.status === "ok" ? "Up to date" : entry.status}
+                <span className={`badge ${entry.state === "clean" ? "ok" : "warn"}`}>
+                  {entry.state === "clean" ? "Up to date" : entry.state}
                 </span>
               </div>
-              <span className="mono muted management-card-item-subtitle">{entry.oid?.slice(0, 8)}</span>
+              <span className="mono muted management-card-item-subtitle">{entry.sha.slice(0, 8)}</span>
             </div>
             <div className="management-card-item-actions">
               <button onClick={() => void operation("Update submodule", (opId) => advanced.submoduleUpdate(repo, entry.path))}>Update</button>
@@ -697,7 +755,7 @@ function ConflictWorkbench({ repo }: { repo: string }) {
             </label>
           </div>
           
-          {sides.isLoading && <p className="muted">Reading index stages…</p>}
+          {sides.isLoading && <p className="muted">Reading index stages...</p>}
           {sides.data && (
             <div className="management-conflict-sides">
               {sides.data.is_binary ? (

@@ -49,6 +49,7 @@ export function SyncPanel() {
   };
 
   const handlePull = async () => {
+    const targetRemote = selectedRemote || remoteName;
     await operation("Pull", (opId) => pullBranch(repo, pullStrategy, opId));
   };
 
@@ -56,7 +57,7 @@ export function SyncPanel() {
     const targetRemote = selectedRemote || remoteName;
     const targetBranch = selectedBranch || branch?.head;
     await operation(`Push to ${targetRemote}`, (opId) =>
-      pushBranch(repo, targetRemote, targetBranch, !hasUpstream || setUpstream, forcePush ? "force" : null, opId)
+      pushBranch(repo, targetRemote, targetBranch, !hasUpstream || setUpstream, opId)
     );
   };
 
@@ -371,8 +372,7 @@ function PushContent({
           <input
             type="checkbox"
             checked={setUpstream}
-            onChange={(e) => setSetUpstream(e.target.checked)}
-            disabled={hasUpstream}
+            disabled={true}
           />
           <span>Set upstream branch</span>
           <span className="sync-checkbox-hint">Required for first push</span>

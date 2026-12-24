@@ -16,6 +16,7 @@ pub mod diff;
 pub mod error;
 pub mod files;
 pub mod github;
+pub mod github_cli;
 pub mod health;
 pub mod history;
 pub mod journal;

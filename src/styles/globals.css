@@ -11,6 +11,8 @@ body,
 #root {
   height: 100%;
   margin: 0;
+  overscroll-behavior: none;
+  overflow: hidden;
 }
 
 body {
@@ -18,6 +20,8 @@ body {
   color: var(--text);
   font: 14px/1.45 var(--font-ui);
   -webkit-font-smoothing: antialiased;
+  /* Prevent pinch zoom on touch devices */
+  touch-action: none;
 }
 
 button,
@@ -73,9 +77,17 @@ textarea {
 }
 
 .app {
-  height: 100%;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto auto 1fr auto;
+  height: 100vh;
+  width: 100vw;
+}
+
+.app.workspace-app {
+  grid-template-rows: auto auto 1fr auto;
 }
 
 .context-bar {
@@ -88,6 +100,9 @@ textarea {
   background: var(--bg-elevated);
   flex-wrap: wrap;
   -webkit-app-region: drag;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
 }
 
 .context-bar button,
@@ -97,6 +112,164 @@ textarea {
 
 .context-bar .repo-name {
   font-weight: 600;
+}
+
+/* Repository Dropdown */
+.repo-dropdown {
+  position: relative;
+}
+
+.repo-dropdown-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.repo-dropdown-trigger:hover {
+  border-color: var(--accent);
+  background: var(--hunk-bg);
+}
+
+.repo-dropdown-label {
+  min-width: 80px;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repo-dropdown-chevron {
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+  color: var(--text-muted);
+}
+
+.repo-dropdown-chevron.open {
+  transform: rotate(180deg);
+}
+
+.repo-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 280px;
+  max-width: 400px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  z-index: 100;
+  padding: 8px;
+  animation: fadeIn 0.15s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.repo-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.repo-dropdown-item:hover {
+  background: var(--hunk-bg);
+}
+
+.repo-dropdown-item svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.repo-dropdown-item-repo {
+  justify-content: space-between;
+}
+
+.repo-dropdown-item-repo.active {
+  background: rgba(var(--accent-rgb), 0.1);
+  color: var(--accent);
+}
+
+.repo-dropdown-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repo-dropdown-item-close {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 4px;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.15s ease;
+}
+
+.repo-dropdown-item-close:hover {
+  background: var(--danger);
+  color: white;
+}
+
+.repo-dropdown-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 8px 0;
+}
+
+.repo-dropdown-empty {
+  padding: 20px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* Hide repository tabs since we now use dropdown */
+.repository-tabs {
+  display: none;
+  flex-shrink: 0;
+}
+
+/* Repository dropdown tabs (if used) */
+.repository-dropdown-tabs {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 9;
 }
 
 .muted {
@@ -113,6 +286,8 @@ textarea {
   grid-template-columns: 260px 1fr 300px;
   min-height: 0;
   overflow: hidden;
+  flex: 1;
+  position: relative;
 }
 
 .body.no-sidebar {
@@ -172,6 +347,9 @@ textarea {
   gap: 4px;
   padding: 8px var(--gutter);
   border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 5;
 }
 
 .mode-switcher button[aria-pressed="true"] {
@@ -337,6 +515,9 @@ textarea {
   font-size: 12.5px;
   min-height: 36px;
   flex-wrap: wrap;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
 }
 
 .sidebar-status .status-bar {

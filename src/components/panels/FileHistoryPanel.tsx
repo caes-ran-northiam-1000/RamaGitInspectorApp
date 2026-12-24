@@ -75,20 +75,16 @@ export function FileHistoryPanel({ repo, path }: { repo: string; path: string })
             )}
           </div>
 
-          {commits.isLoading && <EmptyState>Loading file history…</EmptyState>}
+          {commits.isLoading && <EmptyState>Loading file history...</EmptyState>}
           {commits.error && <EmptyState>Could not read file history. The file may be untracked or renamed outside Git's detection.</EmptyState>}
           {commits.data?.length === 0 && <EmptyState>No committed history for this file.</EmptyState>}
-          
+
           {commits.data && commits.data.length > 0 && (
-            <VirtualList 
-              items={commits.data} 
-              itemHeight={48} 
-              height={480} 
-              label="File history commits"
-              renderItem={(commit) => (
-                <button 
-                  className={`file-history-commit ${active?.sha === commit.sha ? 'active' : ''}`}
-                  aria-pressed={active?.sha === commit.sha}
+            <div className="file-history-commits-list">
+              {commits.data.map((commit) => (
+                <button
+                  key={commit.sha}
+                  className={`file-history-commit-large ${active?.sha === commit.sha ? 'active' : ''}`}
                   onClick={() => selectCommit(commit.sha)}
                 >
                   <div className="file-history-commit-main">
@@ -101,8 +97,8 @@ export function FileHistoryPanel({ repo, path }: { repo: string; path: string })
                     </div>
                   </div>
                 </button>
-              )} 
-            />
+              ))}
+            </div>
           )}
         </div>
 

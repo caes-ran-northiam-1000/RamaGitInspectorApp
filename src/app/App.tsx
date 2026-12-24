@@ -11,6 +11,7 @@ import { ComparePanel } from "../components/panels/ComparePanel";
 import { ManagementPanel } from "../components/panels/ManagementPanel";
 import { InspectPanel } from "../components/panels/InspectPanel";
 import { ReviewPanel } from "../components/panels/ReviewPanel";
+import { GitHubManagementPanel } from "../components/panels/GitHubManagementPanel";
 import { Welcome } from "../components/panels/Welcome";
 import { SyncPanel } from "../components/panels/SyncPanel";
 import { ErrorList } from "../components/common/ErrorList";
@@ -46,6 +47,8 @@ const ForcePushDialog = lazy(() => import("../components/dialogs/ForcePushDialog
 const ShortcutsDialog = lazy(() => import("../components/dialogs/ShortcutsDialog").then((module) => ({ default: module.ShortcutsDialog })));
 const SettingsDialog = lazy(() => import("../components/dialogs/SettingsDialog").then((module) => ({ default: module.SettingsDialog })));
 const MigrationWizard = lazy(() => import("../features/github/migration/MigrationWizard").then((module) => ({ default: module.MigrationWizard })));
+const CreateRepoDialog = lazy(() => import("../components/dialogs/CreateRepoDialog").then((module) => ({ default: module.CreateRepoDialog })));
+const ConnectRepoDialog = lazy(() => import("../components/dialogs/ConnectRepoDialog").then((module) => ({ default: module.ConnectRepoDialog })));
 
 export default function App() {
   useRepoWatcher();
@@ -104,6 +107,8 @@ export default function App() {
     manageMode: () => setMode("manage"),
     inspectMode: () => setMode("inspect"),
     reviewMode: () => setMode("review"),
+    githubMode: () => setMode("github"),
+    createRepo: () => show("create-repo"),
     interactiveRebase: () => show("rebase"),
     toggleInspector,
     toggleSidebar,
@@ -170,6 +175,7 @@ export default function App() {
   useShortcut("mod+4", () => setMode("manage"));
   useShortcut("mod+5", () => setMode("inspect"));
   useShortcut("mod+6", () => setMode("review"));
+  useShortcut("mod+7", () => setMode("github"));
   useShortcut("mod+i", () => toggleInspector());
   useShortcut("mod+b", () => toggleSidebar());
 
@@ -208,6 +214,7 @@ export default function App() {
                     {mode === "manage" && <ManagementPanel />}
                     {mode === "inspect" && <InspectPanel />}
                     {mode === "review" && <ReviewPanel />}
+                    {mode === "github" && <GitHubManagementPanel />}
                   </>
                 )}
               </>
@@ -233,6 +240,8 @@ export default function App() {
           {dialog === "clone" && <CloneDialog />}
           {dialog === "init" && <InitRepoDialog />}
           {dialog === "migration" && <MigrationWizard />}
+          {dialog === "create-repo" && <CreateRepoDialog />}
+          {dialog === "connect-repo" && <ConnectRepoDialog />}
           {dialog === "journal" && <JournalDialog />}
           {dialog === "recovery" && <RecoveryDialog />}
           {dialog === "conflicts" && <ConflictAssistant />}

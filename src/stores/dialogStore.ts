@@ -12,7 +12,9 @@ export type DialogKind =
   | "rebase"
   | "force-push"
   | "shortcuts"
-  | "settings";
+  | "settings"
+  | "create-repo"
+  | "connect-repo";
 
 export interface ConfirmRequest {
   title: string;

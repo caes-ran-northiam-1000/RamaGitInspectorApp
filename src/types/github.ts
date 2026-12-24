@@ -62,6 +62,15 @@ export interface CreatedRepo {
   private: boolean;
 }
 
+export interface RepoResponse {
+  full_name: string;
+  html_url: string;
+  clone_url: string;
+  ssh_url: string;
+  default_branch: string | null;
+  private: boolean;
+}
+
 
 export interface GitHubRepositorySummary {
   full_name: string;

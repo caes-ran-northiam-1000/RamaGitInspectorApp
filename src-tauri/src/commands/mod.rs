@@ -8,6 +8,7 @@ pub mod commits;
 pub mod environment;
 pub mod files;
 pub mod github;
+pub mod github_cli;
 pub mod health;
 pub mod history;
 pub mod journal;

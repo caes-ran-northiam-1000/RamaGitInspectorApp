@@ -114,9 +114,9 @@ export function useEnhancedCommands(handlers: any) {
   const baseCommands = useMemo(() => buildCommands(handlers), [handlers]);
 
   const runCommand = (command: PaletteCommand | SuggestedAction) => {
-    const id = "id" in command ? command.id : command.id;
+    const id = (command as any).id;
     command.run();
-    addToRecent(id);
+    if (id) addToRecent(id);
   };
 
   const filteredCommands = useMemo(() => {
