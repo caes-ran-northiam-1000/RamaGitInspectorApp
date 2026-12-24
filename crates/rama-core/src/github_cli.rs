@@ -7,7 +7,53 @@ use crate::error::{CoreError, CoreResult, ErrorKind};
 use crate::redact::redact;
 use crate::runner::{GitRunner, RunOptions};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
-use std::path::Path;
+use std::env;
+use std::path::{Path, PathBuf};
+
+/// Finds the user's installed GitHub CLI even when the desktop app was
+/// launched from Finder with a reduced PATH. A custom path can be supplied
+/// without changing the system PATH by setting RAMA_GH_PATH.
+fn gh_executable() -> Option<PathBuf> {
+    if let Some(configured) = env::var_os("RAMA_GH_PATH").map(PathBuf::from) {
+        if configured.is_file() {
+            return Some(configured);
+        }
+    }
+    if let Ok(found) = which::which("gh") {
+        return Some(found);
+    }
+
+    let mut candidates = Vec::new();
+    #[cfg(target_os = "macos")]
+    candidates.extend([
+        PathBuf::from("/opt/homebrew/bin/gh"),
+        PathBuf::from("/usr/local/bin/gh"),
+        PathBuf::from("/usr/bin/gh"),
+    ]);
+    #[cfg(target_os = "linux")]
+    candidates.extend([
+        PathBuf::from("/usr/local/bin/gh"),
+        PathBuf::from("/usr/bin/gh"),
+        PathBuf::from("/snap/bin/gh"),
+    ]);
+    #[cfg(target_os = "windows")]
+    candidates.extend([
+        PathBuf::from(r"C:\Program Files\GitHub CLI\gh.exe"),
+        PathBuf::from(r"C:\Program Files (x86)\GitHub CLI\gh.exe"),
+    ]);
+    if let Some(home) = env::var_os("HOME").map(PathBuf::from) {
+        candidates.extend([
+            home.join(".local/bin/gh"),
+            home.join(".local/share/mise/shims/gh"),
+            home.join(".asdf/shims/gh"),
+        ]);
+    }
+    candidates.into_iter().find(|candidate| candidate.is_file())
+}
+
+fn gh_command() -> PathBuf {
+    gh_executable().unwrap_or_else(|| PathBuf::from("gh"))
+}
 
 /// Result of checking GitHub CLI installation and version.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -92,33 +138,33 @@ pub struct GitHubWorkspaceState {
 
 /// Checks if GitHub CLI is installed and returns version information.
 pub async fn check_gh_cli() -> CoreResult<GhCliInfo> {
-    let result = std::process::Command::new("gh").arg("--version").output();
+    let Some(executable) = gh_executable() else {
+        return Ok(GhCliInfo {
+            installed: false,
+            version: None,
+            executable_path: None,
+            accessible: false,
+        });
+    };
+    let result = std::process::Command::new(&executable).arg("--version").output();
 
     match result {
-        Ok(output) => {
-            if output.status.success() {
-                let version_str = String::from_utf8_lossy(&output.stdout).trim().to_string();
-                // Extract version number from "gh version 2.x.x"
-                let version = version_str.split_whitespace().nth(2).map(|s| s.to_string());
-                Ok(GhCliInfo {
-                    installed: true,
-                    version,
-                    executable_path: which::which("gh")
-                        .ok()
-                        .and_then(|p| p.to_str().map(String::from)),
-                    accessible: true,
-                })
-            } else {
-                Ok(GhCliInfo {
-                    installed: true,
-                    version: None,
-                    executable_path: which::which("gh")
-                        .ok()
-                        .and_then(|p| p.to_str().map(String::from)),
-                    accessible: false,
-                })
-            }
+        Ok(output) if output.status.success() => {
+            let version_str = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            let version = version_str.split_whitespace().nth(2).map(|value| value.to_string());
+            Ok(GhCliInfo {
+                installed: true,
+                version,
+                executable_path: executable.to_str().map(String::from),
+                accessible: true,
+            })
         }
+        Ok(_) => Ok(GhCliInfo {
+            installed: true,
+            version: None,
+            executable_path: executable.to_str().map(String::from),
+            accessible: false,
+        }),
         Err(_) => Ok(GhCliInfo {
             installed: false,
             version: None,
@@ -131,7 +177,7 @@ pub async fn check_gh_cli() -> CoreResult<GhCliInfo> {
 /// Gets the current GitHub authentication status. The CLI writes status details
 /// to stderr on some versions, so inspect both output streams.
 pub async fn get_auth_status() -> CoreResult<AuthStatus> {
-    let result = tokio::process::Command::new("gh")
+    let result = tokio::process::Command::new(gh_command())
         .args(["auth", "status"])
         .output()
         .await;
@@ -486,7 +532,7 @@ pub async fn get_workspace_state(
 
 async fn gh_output(args: &[String], cwd: Option<&Path>) -> CoreResult<String> {
     let mut command = tokio::process::Command::new("gh");
-    command.args(args);
+    command.args(args).env("GH_PROMPT_DISABLED", "1").env("GIT_TERMINAL_PROMPT", "0");
     if let Some(path) = cwd {
         command.current_dir(path);
     }

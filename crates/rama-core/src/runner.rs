@@ -12,6 +12,7 @@ use crate::error::{from_git_failure, CoreError, CoreResult, ErrorKind};
 use crate::journal::{now_unix, Journal, JournalEntry};
 use crate::redact::{redact, redact_args};
 use std::collections::HashMap;
+use std::env;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -46,9 +47,50 @@ pub struct GitRunner {
     cancellers: Mutex<HashMap<String, oneshot::Sender<()>>>,
 }
 
+fn resolve_git_binary() -> PathBuf {
+    if let Some(configured) = env::var_os("RAMA_GIT_PATH").map(PathBuf::from) {
+        if configured.is_file() {
+            return configured;
+        }
+    }
+    if let Ok(found) = which::which("git") {
+        return found;
+    }
+
+    #[cfg(target_os = "macos")]
+    let candidates = [
+        "/opt/homebrew/bin/git",
+        "/usr/local/bin/git",
+        "/usr/bin/git",
+        "/bin/git",
+    ];
+    #[cfg(target_os = "linux")]
+    let candidates = [
+        "/usr/local/bin/git",
+        "/usr/bin/git",
+        "/bin/git",
+        "/snap/bin/git",
+    ];
+    #[cfg(target_os = "windows")]
+    let candidates = [
+        r"C:\Program Files\Git\cmd\git.exe",
+        r"C:\Program Files\Git\bin\git.exe",
+    ];
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+    let candidates: [&str; 0] = [];
+
+    candidates
+        .iter()
+        .map(PathBuf::from)
+        .find(|candidate| candidate.is_file())
+        .unwrap_or_else(|| PathBuf::from("git"))
+}
+
 impl GitRunner {
+    /// Uses an explicit override, PATH, then well-known platform install locations.
+    /// This matters for macOS apps launched from Finder, whose PATH may not include Homebrew.
     pub fn new(journal: Arc<Journal>) -> Self {
-        Self::with_binary("git", journal)
+        Self::with_binary(resolve_git_binary(), journal)
     }
 
     pub fn with_binary(bin: impl Into<PathBuf>, journal: Arc<Journal>) -> Self {
