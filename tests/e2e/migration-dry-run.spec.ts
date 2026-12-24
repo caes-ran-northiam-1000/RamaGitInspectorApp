@@ -1,8 +1,8 @@
-import { test, expect, mockCalls } from "./fixtures";
+import { test, expect, openDemoRepo, mockCalls } from "./fixtures";
 
 test("migration wizard reaches the plan without pushing anything", async ({ app }) => {
-  await app.getByRole("button", { name: "Open repository…" }).click();
-  await expect(app.getByText("src/app.ts")).toBeVisible();
+  await openDemoRepo(app);
+  await expect(app.getByRole("button", { name: "src/app.ts" })).toBeVisible();
 
   // The migration action is in the slide-in Inspector. Open it first; the
   // drawer's content is off-canvas until the user explicitly opens it.

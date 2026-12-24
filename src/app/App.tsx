@@ -222,9 +222,6 @@ export default function App() {
         <ErrorList />
         <ToastContainer />
         <StatusBar />
-        <ErrorList />
-        <ToastContainer />
-        <StatusBar />
         <Suspense fallback={<div className="modal-backdrop"><div className="modal" role="status">Loading workspace…</div></div>}>
           {dialog === "palette" && (
             <CommandPalette

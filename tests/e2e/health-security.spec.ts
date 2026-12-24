@@ -2,7 +2,7 @@ import { test, expect, openDemoRepo } from "./fixtures";
 
 test("repository health workspace renders the local inspection report", async ({ app }) => {
   await openDemoRepo(app);
-  await app.getByRole("navigation", { name: "Workspace mode" }).getByRole("button", { name: "Inspect" }).click();
+  await app.getByRole("navigation", { name: "Repository" }).getByRole("button", { name: "Insights", exact: true }).click();
   await app.locator(".inspect-panel-nav").getByRole("button", { name: "Health & Security" }).click();
 
   await expect(app.getByRole("heading", { name: "Repository Health & Security" })).toBeVisible();

@@ -2,7 +2,7 @@ import { test, expect, openDemoRepo, mockCalls, setMockState } from "./fixtures"
 
 test("repository quality audit presents local policy findings", async ({ app }) => {
   await openDemoRepo(app);
-  await app.getByRole("navigation", { name: "Workspace mode" }).getByRole("button", { name: "Inspect" }).click();
+  await app.getByRole("navigation", { name: "Repository" }).getByRole("button", { name: "Insights", exact: true }).click();
   await app.locator(".inspect-panel-nav").getByRole("button", { name: "Quality Audit" }).click();
 
   await expect(app.getByRole("heading", { name: "Repository Quality Audit" })).toBeVisible();
@@ -42,7 +42,7 @@ test("regression bisect starts and records a candidate result", async ({ app }) 
 
 test("worktree task orchestrator creates, updates and removes a task workspace", async ({ app }) => {
   await openDemoRepo(app);
-  await app.getByRole("navigation", { name: "Workspace mode" }).getByRole("button", { name: "Manage" }).click();
+  await app.getByRole("navigation", { name: "Repository" }).getByRole("button", { name: "Git Management", exact: true }).click();
   await app.locator(".management-panel-nav").getByRole("button", { name: "Tasks" }).click();
 
   await app.getByLabel("Task title").fill("Implement review dashboard");
