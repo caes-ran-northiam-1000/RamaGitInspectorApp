@@ -5,6 +5,7 @@ import { diffWords, type Segment } from "../../utils/wordDiff";
 interface DiffViewerProps {
   files: FileDiff[];
   hunkAction?: { label: string; unstage: boolean; onApply: (path: string, hunks: number[]) => void | Promise<void> };
+  hunkSecondaryAction?: { label: string; onApply: (path: string, hunks: number[]) => void | Promise<void> };
   lineAction?: { label: string; unstage: boolean; onApply: (path: string, hunk: number, lines: number[]) => void | Promise<void> };
   expandedFiles?: Set<string>;
   expandedHunks?: Set<string>;
@@ -86,6 +87,7 @@ function Words({ segments, fallback }: { segments: Segment[] | undefined; fallba
 export function DiffViewer({ 
   files, 
   hunkAction, 
+  hunkSecondaryAction,
   lineAction, 
   expandedFiles,
   expandedHunks,
@@ -200,6 +202,20 @@ export function DiffViewer({
                     }}
                   >
                     {hunkAction.label} {picks.length > 0 ? `(${picks.length})` : ""}
+                  </button>
+                )}
+                {hunkSecondaryAction && file.hunks.length > 0 && (
+                  <button
+                    className="diff-file-action"
+                    disabled={picks.length === 0}
+                    title="Only selected unstaged hunks are stashed; the existing index is preserved."
+                    onClick={async (e) => {
+                      e.stopPropagation();
+                      await hunkSecondaryAction.onApply(file.path, picks);
+                      setSelected((previous) => ({ ...previous, [file.path]: [] }));
+                    }}
+                  >
+                    {hunkSecondaryAction.label} {picks.length > 0 ? `(${picks.length})` : ""}
                   </button>
                 )}
               </div>

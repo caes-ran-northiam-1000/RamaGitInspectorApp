@@ -58,7 +58,7 @@ On the latest completed CI run, frontend typecheck/lint/unit and accessibility t
 
 ## Remaining product work
 - **Tauri auto-update with signed manifests.** This needs an update endpoint and a signing key pair controlled by the maintainer. Once those are supplied, add tauri-plugin-updater, set the public key and endpoint in tauri.conf.json, and sign each release.
-- **Hunk-level stash.** The stash workbench supports whole stashes and selective path restoration, but it does not yet stash only selected diff hunks. This should be implemented with preservation of pre-existing staged/index state and recovery-safe behavior.
+- **Hunk-level stash:** the Working diff view can stash selected unstaged hunks using a temporary index and a standard stash commit with the original index as its second parent. Existing staged changes and unselected hunks remain in place; the stored stash can be restored with `git stash apply --index`.
 - **Localisation beyond English.** The English catalogue and fallback scaffold exist; no additional language ships. Language selection and reviewed translations are still needed.
 - **GitHub review workflows.** The collaboration workspace lists and creates issues and pull requests. Review comments, requested reviewers, approvals/request-changes, merge and close controls remain outside the app.
 - **Visual regression.** Automated accessibility/contrast checks exist, but there is no screenshot baseline suite covering both themes and both densities.

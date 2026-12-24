@@ -122,6 +122,9 @@ export function WorkingPanel() {
             hunkAction={file.staged
               ? { label: "Unstage selected hunks", unstage: true, onApply: (path, hunks) => run(() => stageHunks(repo, path, hunks, true)).then(() => undefined) }
               : { label: "Stage selected hunks", unstage: false, onApply: (path, hunks) => run(() => stageHunks(repo, path, hunks, false)).then(() => undefined) }}
+            hunkSecondaryAction={!file.staged
+              ? { label: "Stash selected hunks", onApply: async (path, hunks) => { await run(() => advanced.stashHunks(repo, path, hunks)); } }
+              : undefined}
             lineAction={{
               label: file.staged ? "Unstage selected lines" : "Stage selected lines",
               unstage: file.staged,
