@@ -131,10 +131,7 @@ pub async fn inspect(runner: &GitRunner, repo: &Path) -> CoreResult<RepositoryQu
         .iter()
         .filter(|name| exists(repo, name))
         .count();
-    let locks = lock_names
-        .iter()
-        .filter(|name| exists(repo, name))
-        .count();
+    let locks = lock_names.iter().filter(|name| exists(repo, name)).count();
 
     if !["README.md", "README", "README.rst"]
         .iter()
@@ -283,7 +280,7 @@ pub async fn inspect(runner: &GitRunner, repo: &Path) -> CoreResult<RepositoryQu
                 .filter(|item| item.severity == "info")
                 .count()
                 * 2)
-            .min(100) as u8,
+        .min(100) as u8,
     );
     Ok(RepositoryQuality {
         score,

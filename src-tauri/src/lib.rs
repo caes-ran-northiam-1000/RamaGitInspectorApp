@@ -12,7 +12,8 @@ mod state;
 
 use commands::{
     advanced, bisect, branches, commits, environment, files, github, github_cli, github_oauth,
-    health, history, journal, recovery, remotes, repository, stashes, status, sync, tags, worktrees,
+    health, history, journal, recovery, remotes, repository, stashes, status, sync, tags,
+    worktrees,
 };
 use state::AppContext;
 use tauri::Manager;

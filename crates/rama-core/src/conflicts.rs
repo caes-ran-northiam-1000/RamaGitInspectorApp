@@ -121,16 +121,17 @@ fn safe_write_conflict_file(repo: &Path, path: &str, contents: &str) -> CoreResu
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-    let parent = std::fs::canonicalize(root.join(parent))
-        .map_err(|error| {
-            CoreError::new(
-                ErrorKind::Io,
-                format!("Could not resolve the parent folder for {path}."),
-            )
-            .with_details(error.to_string())
-        })?;
+    let parent = std::fs::canonicalize(root.join(parent)).map_err(|error| {
+        CoreError::new(
+            ErrorKind::Io,
+            format!("Could not resolve the parent folder for {path}."),
+        )
+        .with_details(error.to_string())
+    })?;
     if !parent.starts_with(&root) {
-        return Err(CoreError::invalid("The conflict path escapes the repository."));
+        return Err(CoreError::invalid(
+            "The conflict path escapes the repository.",
+        ));
     }
     let name = requested
         .file_name()
@@ -139,7 +140,9 @@ fn safe_write_conflict_file(repo: &Path, path: &str, contents: &str) -> CoreResu
     match std::fs::symlink_metadata(&target) {
         Ok(metadata) => {
             if metadata.file_type().is_symlink() || !metadata.is_file() {
-                return Err(CoreError::invalid("The conflict path must be a regular file."));
+                return Err(CoreError::invalid(
+                    "The conflict path must be a regular file.",
+                ));
             }
             let resolved = std::fs::canonicalize(&target).map_err(CoreError::from)?;
             if !resolved.starts_with(&root) {
@@ -191,7 +194,9 @@ pub async fn take_side(runner: &GitRunner, repo: &Path, path: &str, side: &str) 
             return Ok(());
         };
         if contents.contains('\0') {
-            return Err(CoreError::invalid("Binary base versions cannot be selected as text."));
+            return Err(CoreError::invalid(
+                "Binary base versions cannot be selected as text.",
+            ));
         }
         safe_write_conflict_file(repo, path, &contents)?;
         runner.run(repo, &["add", "--", path]).await?;

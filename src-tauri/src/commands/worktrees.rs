@@ -110,4 +110,3 @@ pub async fn worktree_task_remove(
     events::repo_changed(&app, &repo);
     Ok(())
 }
-

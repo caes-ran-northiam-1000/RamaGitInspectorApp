@@ -73,11 +73,8 @@ mod tests {
         let locks = RepoLocks::new();
         let path = Path::new("/tmp/repo-a");
         let first = locks.acquire(path).await;
-        let pending = tokio::time::timeout(
-            std::time::Duration::from_millis(50),
-            locks.acquire(path),
-        )
-        .await;
+        let pending =
+            tokio::time::timeout(std::time::Duration::from_millis(50), locks.acquire(path)).await;
         assert!(
             pending.is_err(),
             "second acquire should wait while the first is held"
@@ -113,7 +110,14 @@ mod tests {
             .status()
             .unwrap();
         assert!(Command::new("git")
-            .args(["worktree", "add", "-q", "-b", "parallel", linked.to_str().unwrap()])
+            .args([
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "parallel",
+                linked.to_str().unwrap(),
+            ])
             .current_dir(&root)
             .status()
             .unwrap()

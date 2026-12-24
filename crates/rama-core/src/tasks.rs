@@ -55,11 +55,8 @@ fn write_tasks(path: &Path, rows: &[WorktreeTask]) -> CoreResult<()> {
         .ok_or_else(|| CoreError::invalid("The task storage path is invalid."))?;
     fs::create_dir_all(parent).map_err(CoreError::from)?;
     let bytes = serde_json::to_vec_pretty(rows).map_err(|error| {
-        CoreError::new(
-            ErrorKind::Io,
-            "Could not serialize the worktree task list.",
-        )
-        .with_details(error.to_string())
+        CoreError::new(ErrorKind::Io, "Could not serialize the worktree task list.")
+            .with_details(error.to_string())
     })?;
     let temp = path.with_extension("json.tmp");
     fs::write(&temp, bytes).map_err(CoreError::from)?;
@@ -102,7 +99,9 @@ pub async fn create(
 ) -> CoreResult<WorktreeTask> {
     let title = title.trim();
     if title.is_empty() || title.len() > 160 || title.chars().any(char::is_control) {
-        return Err(CoreError::invalid("Enter a task title up to 160 characters."));
+        return Err(CoreError::invalid(
+            "Enter a task title up to 160 characters.",
+        ));
     }
     validate_name(runner, branch).await?;
     if worktree_path.trim().is_empty()
@@ -195,15 +194,9 @@ pub async fn set_status(
     let common = common_dir(runner, repo).await?;
     let path = store_path(&common);
     let mut rows = read_tasks(&path)?;
-    let row = rows
-        .iter_mut()
-        .find(|row| row.id == id)
-        .ok_or_else(|| {
-            CoreError::new(
-                ErrorKind::NotFound,
-                "That worktree task no longer exists.",
-            )
-        })?;
+    let row = rows.iter_mut().find(|row| row.id == id).ok_or_else(|| {
+        CoreError::new(ErrorKind::NotFound, "That worktree task no longer exists.")
+    })?;
     row.status = status.to_string();
     row.updated_at = now();
     let result = row.clone();
@@ -215,15 +208,9 @@ pub async fn remove(runner: &GitRunner, repo: &Path, id: &str) -> CoreResult<()>
     let common = common_dir(runner, repo).await?;
     let path = store_path(&common);
     let mut rows = read_tasks(&path)?;
-    let index = rows
-        .iter()
-        .position(|row| row.id == id)
-        .ok_or_else(|| {
-            CoreError::new(
-                ErrorKind::NotFound,
-                "That worktree task no longer exists.",
-            )
-        })?;
+    let index = rows.iter().position(|row| row.id == id).ok_or_else(|| {
+        CoreError::new(ErrorKind::NotFound, "That worktree task no longer exists.")
+    })?;
     let task = rows[index].clone();
     worktrees::remove(runner, repo, &task.worktree_path).await?;
     rows.remove(index);

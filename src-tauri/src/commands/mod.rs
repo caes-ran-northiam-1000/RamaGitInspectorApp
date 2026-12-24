@@ -3,8 +3,8 @@
 //! no business logic of their own.
 
 pub mod advanced;
-pub mod branches;
 pub mod bisect;
+pub mod branches;
 pub mod commits;
 pub mod environment;
 pub mod files;

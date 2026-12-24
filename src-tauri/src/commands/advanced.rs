@@ -447,5 +447,3 @@ pub async fn lfs_push_all(
     events::repo_changed(&app, &repo);
     result
 }
-
-

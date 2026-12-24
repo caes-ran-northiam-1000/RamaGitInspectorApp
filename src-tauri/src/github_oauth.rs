@@ -1231,9 +1231,7 @@ pub async fn submit_pull_request_review(
         return Err(CoreError::invalid("Review details are invalid."));
     }
     if event == "REQUEST_CHANGES" && body.trim().is_empty() {
-        return Err(CoreError::invalid(
-            "Explain which changes are required.",
-        ));
+        return Err(CoreError::invalid("Explain which changes are required."));
     }
     for comment in comments {
         if comment.path.trim().is_empty()
@@ -1514,9 +1512,9 @@ pub async fn dispatch_workflow(
     validate_owner_repo(owner, repo)?;
     if workflow_id.is_empty()
         || workflow_id.len() > 128
-        || !workflow_id.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-')
-        })
+        || !workflow_id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
         || branch.trim().is_empty()
         || branch.len() > 255
         || branch.starts_with('-')
@@ -1524,9 +1522,7 @@ pub async fn dispatch_workflow(
         || !inputs.is_object()
         || inputs.as_object().is_some_and(|map| map.len() > 20)
     {
-        return Err(CoreError::invalid(
-            "Workflow dispatch details are invalid.",
-        ));
+        return Err(CoreError::invalid("Workflow dispatch details are invalid."));
     }
 
     #[derive(Serialize)]
@@ -1557,4 +1553,3 @@ pub async fn dispatch_workflow(
         })?;
     actions_empty_response(response, "GitHub rejected the workflow dispatch.").await
 }
-

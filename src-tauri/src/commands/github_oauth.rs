@@ -236,11 +236,7 @@ pub async fn github_rerun_workflow(
 }
 
 #[tauri::command]
-pub async fn github_cancel_workflow(
-    owner: String,
-    repo: String,
-    run_id: u64,
-) -> CmdResult<()> {
+pub async fn github_cancel_workflow(owner: String, repo: String, run_id: u64) -> CmdResult<()> {
     service::cancel_workflow(&owner, &repo, run_id).await
 }
 
@@ -254,4 +250,3 @@ pub async fn github_dispatch_workflow(
 ) -> CmdResult<()> {
     service::dispatch_workflow(&owner, &repo, &workflow_id, &branch, inputs).await
 }
-

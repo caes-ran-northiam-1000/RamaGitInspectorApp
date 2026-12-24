@@ -101,7 +101,9 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
     }
   };
 
-  if (isLoading) return <section className="github-resource-view"><h4>Pull Request Review Studio</h4><p className="muted">Loading pull requests…</p></section>;\n  if (isError) return <section className="github-resource-view"><h4>Pull Request Review Studio</h4><p className="github-inline-error" role="alert">Pull requests could not be loaded. <button onClick={onRetry}>Retry</button></p></section>;\n  if (!pullRequests.length) {
+  if (isLoading) return <section className="github-resource-view"><h4>Pull Request Review Studio</h4><p className="muted">Loading pull requests…</p></section>;
+  if (isError) return <section className="github-resource-view"><h4>Pull Request Review Studio</h4><p className="github-inline-error" role="alert">Pull requests could not be loaded. <button onClick={onRetry}>Retry</button></p></section>;
+  if (!pullRequests.length) {
     return <section className="github-resource-view"><h4>Pull Request Review Studio</h4><p className="muted">No pull requests are currently available for review. Open or create a pull request first.</p></section>;
   }
 

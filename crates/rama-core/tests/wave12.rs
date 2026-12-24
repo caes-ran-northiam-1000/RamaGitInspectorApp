@@ -5,16 +5,26 @@ use common::{git, repo_with_commit, write};
 #[tokio::test]
 async fn native_bisect_can_start_and_reset() {
     let fixture = repo_with_commit();
-    let good = git(&fixture.repo, &["rev-parse", "HEAD"]).trim().to_string();
+    let good = git(&fixture.repo, &["rev-parse", "HEAD"])
+        .trim()
+        .to_string();
 
     write(&fixture.repo, "middle.txt", "known good middle revision\n");
     git(&fixture.repo, &["add", "middle.txt"]);
-    git(&fixture.repo, &["commit", "-q", "-m", "Known good middle revision"]);
+    git(
+        &fixture.repo,
+        &["commit", "-q", "-m", "Known good middle revision"],
+    );
     write(&fixture.repo, "regression.txt", "bad revision\n");
     git(&fixture.repo, &["add", "regression.txt"]);
-    git(&fixture.repo, &["commit", "-q", "-m", "Introduce regression"]);
+    git(
+        &fixture.repo,
+        &["commit", "-q", "-m", "Introduce regression"],
+    );
 
-    let bad = git(&fixture.repo, &["rev-parse", "HEAD"]).trim().to_string();
+    let bad = git(&fixture.repo, &["rev-parse", "HEAD"])
+        .trim()
+        .to_string();
 
     rama_core::bisect::start(&fixture.runner, &fixture.repo, &bad, &good)
         .await
@@ -32,10 +42,7 @@ async fn native_bisect_can_start_and_reset() {
         .await
         .unwrap();
     assert!(!state.active);
-    assert_eq!(
-        git(&fixture.repo, &["rev-parse", "HEAD"]).trim(),
-        bad
-    );
+    assert_eq!(git(&fixture.repo, &["rev-parse", "HEAD"]).trim(), bad);
 }
 
 #[tokio::test]
@@ -58,21 +65,15 @@ async fn worktree_task_registry_is_shared_and_lifecycle_is_consistent() {
     .unwrap();
     assert_eq!(task.status, "active");
 
-    let listed_from_linked_worktree =
-        rama_core::tasks::list(&fixture.runner, &destination)
-            .await
-            .unwrap();
+    let listed_from_linked_worktree = rama_core::tasks::list(&fixture.runner, &destination)
+        .await
+        .unwrap();
     assert_eq!(listed_from_linked_worktree.len(), 1);
     assert_eq!(listed_from_linked_worktree[0].id, task.id);
 
-    let updated = rama_core::tasks::set_status(
-        &fixture.runner,
-        &destination,
-        &task.id,
-        "review",
-    )
-    .await
-    .unwrap();
+    let updated = rama_core::tasks::set_status(&fixture.runner, &destination, &task.id, "review")
+        .await
+        .unwrap();
     assert_eq!(updated.status, "review");
 
     rama_core::tasks::remove(&fixture.runner, &fixture.repo, &task.id)
