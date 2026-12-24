@@ -7,12 +7,8 @@ import { HealthPanel } from "../../components/panels/HealthPanel";
 import { useSelectionStore } from "../../stores/selectionStore";
 
 vi.mock("../../services/git-api/github", () => ({
-  githubAccount: () => Promise.resolve(null),
-  githubRepositories: () => Promise.resolve([]),
-  githubIssues: () => Promise.resolve([]),
-  githubPullRequests: () => Promise.resolve([]),
-  githubCreateIssue: () => Promise.resolve(null),
-  githubCreatePullRequest: () => Promise.resolve(null),
+  githubCheckAuth: () => Promise.resolve(null),
+  githubListRepos: () => Promise.resolve([]),
 }));
 
 vi.mock("../../services/git-api/health", () => ({
@@ -50,10 +46,9 @@ afterEach(() => {
 });
 
 describe("Wave D accessibility", () => {
-  it("local GitHub CLI authentication landing page has no axe violations", async () => {
+  it("GitHub OAuth onboarding page has no axe violations", async () => {
     const { container } = render(wrap(<GitHubPanel />));
-    expect(await screen.findByRole("heading", { name: "GitHub Collaboration" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Authenticate locally in Terminal" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Connect GitHub Account" })).toBeTruthy();
     expect(await violations(container)).toEqual([]);
   });
 

@@ -129,6 +129,9 @@ export function GitHubPanel() {
         setDevice(null);
         await queryClient.invalidateQueries({ queryKey: ["github", "oauth"] });
         setNotice(`Connected as @${user.login}.`);
+      } else {
+        setDevice(null);
+        setNotice("GitHub authorization was not completed. Start a new connection to try again.");
       }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "GitHub authorization could not be completed.");
