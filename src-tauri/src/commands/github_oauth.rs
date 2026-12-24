@@ -28,8 +28,8 @@ pub async fn github_check_auth() -> CmdResult<Option<rama_core::github::models::
 }
 
 #[tauri::command]
-pub fn github_logout() -> CmdResult<()> {
-    service::logout()
+pub async fn github_logout() -> CmdResult<()> {
+    service::logout().await
 }
 
 #[tauri::command]
