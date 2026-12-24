@@ -58,13 +58,17 @@ pub async fn save(
 
 pub async fn apply(runner: &GitRunner, repo: &Path, index: usize) -> CoreResult<()> {
     let spec = format!("stash@{{{index}}}");
-    runner.run(repo, &["stash", "apply", "--index", spec.as_str()]).await?;
+    runner
+        .run(repo, &["stash", "apply", "--index", spec.as_str()])
+        .await?;
     Ok(())
 }
 
 pub async fn pop(runner: &GitRunner, repo: &Path, index: usize) -> CoreResult<()> {
     let spec = format!("stash@{{{index}}}");
-    runner.run(repo, &["stash", "pop", "--index", spec.as_str()]).await?;
+    runner
+        .run(repo, &["stash", "pop", "--index", spec.as_str()])
+        .await?;
     Ok(())
 }
 
