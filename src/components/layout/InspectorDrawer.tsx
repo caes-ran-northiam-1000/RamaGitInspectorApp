@@ -4,7 +4,7 @@ import { useLayoutStore } from "../../stores/layoutStore";
 import { usePanelResize } from "../../hooks/usePanelResize";
 import { repoKey } from "../../hooks/useRepository";
 import { effectiveConfig, openRepository } from "../../services/git-api/repository";
-import { githubAccount } from "../../services/git-api/github";
+import { githubCheckAuth } from "../../services/git-api/github";
 import { lfsStatus, submodulesList } from "../../services/git-api/advanced";
 import { useDialogStore } from "../../stores/dialogStore";
 import { EmptyState } from "../common/EmptyState";
@@ -17,7 +17,7 @@ export function InspectorDrawer() {
   const { handleMouseDown } = usePanelResize("inspector");
   const info = useQuery({ queryKey: repoKey(repo ?? "", "info"), queryFn: () => openRepository(repo!), enabled: Boolean(repo), staleTime: 30_000 });
   const config = useQuery({ queryKey: repoKey(repo ?? "", "config"), queryFn: () => effectiveConfig(repo!), enabled: Boolean(repo) });
-  const account = useQuery({ queryKey: ["github", "account"], queryFn: githubAccount, retry: false, staleTime: 60_000 });
+  const account = useQuery({ queryKey: ["github", "oauth", "account"], queryFn: githubCheckAuth, retry: false, staleTime: 60_000 });
   const submodules = useQuery({ queryKey: repoKey(repo ?? "", "submodules"), queryFn: () => submodulesList(repo!), enabled: Boolean(repo) });
   const lfs = useQuery({ queryKey: repoKey(repo ?? "", "lfs"), queryFn: () => lfsStatus(repo!), enabled: Boolean(repo) });
 

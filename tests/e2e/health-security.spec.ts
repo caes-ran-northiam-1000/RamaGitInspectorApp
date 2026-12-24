@@ -5,7 +5,7 @@ test("repository health workspace renders the local inspection report", async ({
   await app.getByRole("navigation", { name: "Workspace mode" }).getByRole("button", { name: "Inspect" }).click();
   await app.locator(".inspect-panel-nav").getByRole("button", { name: "Health & Security" }).click();
 
-  await expect(app.getByRole("heading", { name: "Repository health and security" })).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Repository Health & Security" })).toBeVisible();
   await expect(app.getByText("Current branch")).toBeVisible();
   await expect(app.getByText("No findings from the checks performed.")).toBeVisible();
   const calls = await app.evaluate(() => (

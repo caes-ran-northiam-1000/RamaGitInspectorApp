@@ -26,5 +26,5 @@ test("migration wizard reaches the plan without pushing anything", async ({ app 
 
   // Dry run: the plan is shown, and the push command is never sent.
   expect(await mockCalls(app, "github_migrate")).toEqual([]);
-  expect((await mockCalls(app, "github_create_repository")).length).toBe(1);
+  expect((await mockCalls(app, "github_create_repo")).length).toBe(1);
 });

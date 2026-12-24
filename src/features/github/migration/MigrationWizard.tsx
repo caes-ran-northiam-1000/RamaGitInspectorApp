@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDialogStore } from "../../../stores/dialogStore";
 import { useSelectionStore } from "../../../stores/selectionStore";
+import { useLayoutStore } from "../../../stores/layoutStore";
 import { useCommand } from "../../../hooks/useCommand";
 import { useOperation } from "../../../hooks/useOperation";
 import * as gh from "../../../services/git-api/github";
@@ -29,6 +30,7 @@ const STEPS: { id: Step; label: string }[] = [
 export function MigrationWizard() {
   const close = useDialogStore((s) => s.close);
   const repo = useSelectionStore((s) => s.repoPath);
+  const setMode = useLayoutStore((s) => s.setMode);
   const run = useCommand();
   const operation = useOperation();
   const queryClient = useQueryClient();
@@ -47,8 +49,7 @@ export function MigrationWizard() {
   const [plan, setPlan] = useState<MigrationPlan | null>(null);
   const [result, setResult] = useState<{ remote: string; pushed: number; verify: VerifyReport } | null>(null);
 
-  const account = useQuery({ queryKey: ["github", "account"], queryFn: gh.githubAccount, retry: false });
-  const owners = useQuery({ queryKey: ["github", "owners"], queryFn: gh.githubOwners, enabled: Boolean(account.data), retry: false });
+  const account = useQuery({ queryKey: ["github", "oauth", "account"], queryFn: gh.githubCheckAuth, retry: false });
   const branches = useQuery({ queryKey: ["repo", repo ?? "", "branches"], queryFn: () => listBranches(repo!), enabled: Boolean(repo) });
   const tags = useQuery({ queryKey: ["repo", repo ?? "", "tags"], queryFn: () => listTags(repo!), enabled: Boolean(repo) });
 
@@ -92,22 +93,26 @@ export function MigrationWizard() {
         <div className="form">
           {step === "account" && (
             <>
-              {account.data ? (
+              {account.isLoading ? (
+                <EmptyState>Checking the saved GitHub Keychain session…</EmptyState>
+              ) : account.isError ? (
                 <>
-                  <p>Signed in as <strong>{account.data.login}</strong>.</p>
+                  <p role="alert">The GitHub session could not be checked.</p>
+                  <button onClick={() => void account.refetch()}>Retry</button>
+                </>
+              ) : account.data ? (
+                <>
+                  <p>Signed in as <strong>{account.data.login}</strong> using the OAuth session stored in macOS Keychain.</p>
                   <div className="actions" style={{ justifyContent: "flex-start" }}>
                     <button className="primary" onClick={() => setStep("owner")}>Continue</button>
-                    <button onClick={() => void run(() => gh.openGitHubTerminal(repo))}>Open Terminal</button>
                   </div>
                 </>
               ) : (
                 <>
-                  <p>GitHub access is managed by the GitHub CLI installed on this Mac. Rama does not register an OAuth application or store a GitHub token.</p>
-                  <p className="mono">gh auth login</p>
-                  <p className="muted">Authenticate in Terminal, then refresh this status to continue. Git remote operations use the local Git credential helper or SSH agent.</p>
+                  <p>Connect your GitHub account before migrating. The access token is managed by the Rust backend and stored in macOS Keychain.</p>
+                  <p className="muted">Open the GitHub workspace, complete Device Flow, then reopen this migration wizard.</p>
                   <div className="actions" style={{ justifyContent: "flex-start" }}>
-                    <button className="primary" onClick={() => void run(() => gh.openGitHubTerminal(repo))}>Open Terminal</button>
-                    <button onClick={() => void account.refetch()}>Refresh authentication</button>
+                    <button className="primary" onClick={() => { close(); setMode("github"); }}>Open GitHub workspace</button>
                   </div>
                 </>
               )}
@@ -116,16 +121,21 @@ export function MigrationWizard() {
 
           {step === "owner" && (
             <>
-              <p>Create the repository under:</p>
-              {owners.isLoading && <EmptyState>Loading owners…</EmptyState>}
-              <div style={{ display: "grid", gap: 6 }}>
-                {owners.data?.owners.map((o) => (
-                  <label key={o.login} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                    <input type="radio" name="owner" checked={owner?.login === o.login} onChange={() => setOwner({ login: o.login, isOrg: o.kind === "organization" })} />
-                    {o.login} <span className="muted">{o.kind === "organization" ? "organization" : "personal account"}</span>
+              <p>Create the repository under your authenticated personal account:</p>
+              {account.data && (
+                <div style={{ display: "grid", gap: 6 }}>
+                  <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <input
+                      type="radio"
+                      name="owner"
+                      checked={owner?.login === account.data.login}
+                      onChange={() => setOwner({ login: account.data!.login, isOrg: false })}
+                    />
+                    {account.data.login} <span className="muted">personal account</span>
                   </label>
-                ))}
-              </div>
+                </div>
+              )}
+              <p className="muted">Organization repository creation is not included in this migration flow; your GitHub account's organization permissions remain unchanged.</p>
               <div className="actions" style={{ justifyContent: "flex-start" }}>
                 <button className="primary" disabled={!owner} onClick={() => setStep("repository")}>Continue</button>
               </div>
@@ -152,10 +162,10 @@ export function MigrationWizard() {
                   className="primary"
                   disabled={!owner || Boolean(validateName(repoName)) || Boolean(created)}
                   onClick={async () => {
-                    const repoCreated = await run(() => gh.createRepository(owner!.login, owner!.isOrg, repoName.trim(), isPrivate, description.trim() || null));
+                    const repoCreated = await run(() => gh.githubCreateRepo(repoName.trim(), description.trim(), isPrivate));
                     if (repoCreated) {
                       setCreated(repoCreated.full_name);
-                      void queryClient.invalidateQueries({ queryKey: ["github"] });
+                      void queryClient.invalidateQueries({ queryKey: ["github", "oauth"] });
                     }
                   }}
                 >

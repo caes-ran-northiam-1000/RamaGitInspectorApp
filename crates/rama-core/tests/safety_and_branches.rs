@@ -131,13 +131,13 @@ async fn tag_push_and_remote_delete_are_available() {
     rama_core::tags::create(&fx.runner, &fx.repo, "release-1", None, Some("Release 1"))
         .await
         .unwrap();
-    rama_core::tags::push(&fx.runner, &fx.repo, "origin", "release-1")
+    rama_core::tags::push(&fx.runner, &fx.repo, "origin", "release-1", vec![])
         .await
         .unwrap();
     assert!(git(&bare, &["show-ref", "--verify", "refs/tags/release-1"])
         .contains("refs/tags/release-1"));
 
-    rama_core::tags::delete_remote(&fx.runner, &fx.repo, "origin", "release-1")
+    rama_core::tags::delete_remote(&fx.runner, &fx.repo, "origin", "release-1", vec![])
         .await
         .unwrap();
     let exists = std::process::Command::new("git")
