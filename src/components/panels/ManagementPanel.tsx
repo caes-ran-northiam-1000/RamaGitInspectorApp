@@ -231,7 +231,8 @@ function BranchManager({ repo }: { repo: string }) {
                 await run(() => refs.saveStash(repo, "Auto-stash before merge", true));
                 await run(() => refs.checkoutBranch(repo, targetBranchName, false));
                 await run(() => refs.mergeBranch(repo, source, undefined));
-                await queryClient.invalidateQueries({ queryKey: repoKey(repo, "branches") });
+                await queryClient.invalidateQueries({ queryKey: [repo, "branches"] });
+                await queryClient.invalidateQueries({ queryKey: repoKey(repo, "local-comparisons", expandedBranch ?? "") });
                 setMergeSource(null);
                 setMergeTarget("");
               },
@@ -242,7 +243,8 @@ function BranchManager({ repo }: { repo: string }) {
         }
         
         await run(() => refs.mergeBranch(repo, source, undefined));
-        await queryClient.invalidateQueries({ queryKey: repoKey(repo, "branches") });
+        await queryClient.invalidateQueries({ queryKey: [repo, "branches"] });
+        await queryClient.invalidateQueries({ queryKey: repoKey(repo, "local-comparisons", expandedBranch ?? "") });
         setMergeSource(null);
         setMergeTarget("");
       },
@@ -282,7 +284,8 @@ function BranchManager({ repo }: { repo: string }) {
                   ? sourceBranch.full_name.replace("refs/remotes/", "")
                   : sourceBranch.name;
                 await run(() => refs.mergeBranch(repo, branchToMerge, undefined));
-                await queryClient.invalidateQueries({ queryKey: repoKey(repo, "branches") });
+                await queryClient.invalidateQueries({ queryKey: [repo, "branches"] });
+                await queryClient.invalidateQueries({ queryKey: repoKey(repo, "local-comparisons", expandedBranch ?? "") });
                 setBringOpen(false);
                 setBringTarget(null);
                 setBringSource(null);
@@ -297,7 +300,8 @@ function BranchManager({ repo }: { repo: string }) {
           ? sourceBranch.full_name.replace("refs/remotes/", "")
           : sourceBranch.name;
         await run(() => refs.mergeBranch(repo, branchToMerge, undefined));
-        await queryClient.invalidateQueries({ queryKey: repoKey(repo, "branches") });
+        await queryClient.invalidateQueries({ queryKey: [repo, "branches"] });
+        await queryClient.invalidateQueries({ queryKey: repoKey(repo, "local-comparisons", expandedBranch ?? "") });
         setBringOpen(false);
         setBringTarget(null);
         setBringSource(null);
