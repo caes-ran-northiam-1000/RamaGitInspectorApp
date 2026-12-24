@@ -18,7 +18,7 @@
 - Added a bounded repository health and credential-exposure scan covering tracked, untracked and staged Git index content; reports only finding metadata, never matched secret values.
 - Added a dedicated Inspect workspace (`⌘5`) for repository health/security and GitHub collaboration, including repository browsing, issue/PR listing and issue/PR creation through the Keychain-backed device-flow account.
 - Expanded recovery with typed-confirmation retention pruning, saved-patch sizes and synchronized refresh; expanded the operation journal with search and failure filtering.
-- Added GitHub App permission/setup documentation.
+- Added GitHub OAuth Device Flow setup and permission documentation; Git remote transport remains local through the Git executable.
 - Added Apple Silicon `macos-26` CI, workspace Rust/TypeScript tests, Playwright, app-bundle build, bundle-size budget and reproducible Git CLI performance baseline.
 - Added scheduled npm/Cargo dependency advisory auditing and tag-based draft release packaging with SHA-256 checksums; Developer ID signing and notarization are optional, explicitly configured steps.
 

@@ -40,7 +40,7 @@ npm run tauri dev
 
 ## Git and GitHub authentication
 
-The primary GitHub workspace connects through GitHub OAuth Device Flow. The OAuth Client ID is a public application identifier; the desktop app does not embed a client secret. Enable **Device Flow** in the OAuth App settings before connecting an account.
+The primary GitHub workspace connects through GitHub OAuth Device Flow. The OAuth Client ID is a public application identifier; the desktop app does not embed a client secret. Enable **Device Flow** in the OAuth App settings before connecting an account. See [GitHub OAuth setup](docs/GITHUB_OAUTH_SETUP.md) for configuration and troubleshooting.
 
 Rama requests these scopes:
 - `repo` for repository access the signed-in account already has.
@@ -103,16 +103,16 @@ GitHub still controls account, organization, SSO, repository and branch-protecti
 
 - `npm run check:bundle` enforces JavaScript, CSS and total asset budgets after `npm run build`.
 - `npm run benchmark:git` measures Git status, history, diff and tracked-file indexing on a synthetic 1,200-file repository; the JSON result is written under `performance-results/`.
-- GitHub Actions runs frontend checks, portable Rust engine tests, Chromium journeys and the full Apple Silicon workspace build as separate jobs.
+- GitHub Actions runs frontend checks, portable Rust engine formatting/Clippy/tests on Linux and Windows, Chromium journeys and the full Apple Silicon workspace build as separate gated jobs.
 - CI and local verification install from the committed lockfiles with `npm ci`; CI does not mutate source or dependency locks. npm's full dependency audit and Cargo's advisory audit run as independent workflow jobs.
 - Tag builds create a draft GitHub Release with the arm64 archive and SHA-256 checksum. Archives are marked unsigned unless Developer ID signing and notarization secrets are configured.
 
 ## Layout
 
-- `crates/rama-core`: Git and GitHub engine, no GUI dependencies
-- `src-tauri`: Tauri commands, events and app state
-- `src`: React frontend
-- `docs`: design plan, ADRs, status
+- `crates/rama-core`: portable Git engine, parsing, validation and repository operations; no GUI dependencies
+- `src-tauri`: Tauri commands/events, app state, Keychain-backed OAuth and platform services
+- `src`: React frontend and typed Git service clients
+- `docs`: historical design draft, current architecture guides, ADRs and verification status
 
 ## License
 
