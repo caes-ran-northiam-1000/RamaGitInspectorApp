@@ -11,7 +11,6 @@ use rama_core::github::collaboration::{
 use rama_core::github::models::{GitHubUser, Owner, RepoResponse};
 use rama_core::github_cli;
 use rama_core::migration::{self, MigrationPlan, RemoteStrategy, VerifyReport};
-use rama_core::{CoreError, ErrorKind};
 use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
@@ -116,7 +115,7 @@ pub async fn github_migration_plan(
     })?;
     // ls-remote is performed by Git. Any required authentication comes from the
     // user's configured Git credential helper or SSH agent, not an app token.
-    migration::plan(&state.runner, &path, &url, &strategy, &refs, None).await
+    migration::plan(&state.runner, &path, &url, &strategy, &refs).await
 }
 
 #[derive(Debug, Deserialize)]
@@ -166,7 +165,6 @@ pub async fn github_migrate(
         &url,
         &request.strategy,
         &request.refs,
-        None,
     )
     .await?;
     let sink = |line: &str| events::progress(&app, &request.op_id, line);
@@ -175,12 +173,11 @@ pub async fn github_migrate(
         &path,
         &remote,
         &plan,
-        None,
         Some(request.op_id.clone()),
         Some(&sink),
     )
     .await?;
-    let verify = migration::verify(&state.runner, &path, &plan, None).await?;
+    let verify = migration::verify(&state.runner, &path, &plan).await?;
     events::repo_changed(&app, &repo);
     Ok(MigrationResult {
         remote,

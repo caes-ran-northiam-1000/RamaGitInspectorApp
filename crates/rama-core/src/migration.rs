@@ -12,7 +12,6 @@
 
 use crate::branches::reject_option_like;
 use crate::error::{CoreError, CoreResult, ErrorKind};
-use crate::github::auth::git_auth_env;
 use crate::remotes::validate_remote_name;
 use crate::runner::{GitRunner, ProgressFn, RunOptions};
 use serde::{Deserialize, Serialize};
@@ -96,21 +95,10 @@ pub async fn list_remote_refs(
     runner: &GitRunner,
     repo: &Path,
     url: &str,
-    token: Option<&str>,
 ) -> CoreResult<Vec<(String, String)>> {
     reject_option_like(url, "remote URL")?;
     crate::sync::validate_remote_url(url)?;
-    let env = token.map(git_auth_env).unwrap_or_default();
-    let out = runner
-        .run_with(
-            repo,
-            &["ls-remote", "--refs", "--", url],
-            RunOptions {
-                env,
-                ..Default::default()
-            },
-        )
-        .await?;
+    let out = runner.run(repo, &["ls-remote", "--refs", "--", url]).await?;
     Ok(out
         .stdout
         .lines()
@@ -146,7 +134,6 @@ pub async fn plan(
     url: &str,
     strategy: &RemoteStrategy,
     selected_refs: &[String],
-    token: Option<&str>,
 ) -> CoreResult<MigrationPlan> {
     reject_option_like(url, "remote URL")?;
     let url = url.to_string();
@@ -165,7 +152,7 @@ pub async fn plan(
         .await?;
     let previous_origin_url = (previous.exit_code == 0).then(|| previous.stdout.trim().to_string());
 
-    let remote = list_remote_refs(runner, repo, &url, token).await?;
+    let remote = list_remote_refs(runner, repo, &url).await?;
     let locals = local_refs(runner, repo).await?;
 
     let mut blockers = Vec::new();
@@ -323,7 +310,6 @@ pub async fn push_refs(
     repo: &Path,
     remote: &str,
     plan: &MigrationPlan,
-    token: Option<&str>,
     op_id: Option<String>,
     progress: Option<ProgressFn<'_>>,
 ) -> CoreResult<usize> {
@@ -344,7 +330,6 @@ pub async fn push_refs(
     if specs.is_empty() {
         return Ok(0);
     }
-    let env = token.map(git_auth_env).unwrap_or_default();
     let mut args: Vec<&str> = vec!["push", "--progress", remote];
     args.extend(specs.iter().map(String::as_str));
     runner
@@ -354,7 +339,6 @@ pub async fn push_refs(
             RunOptions {
                 op_id,
                 progress,
-                env,
                 ..Default::default()
             },
         )
@@ -374,9 +358,8 @@ pub async fn verify(
     runner: &GitRunner,
     repo: &Path,
     plan: &MigrationPlan,
-    token: Option<&str>,
 ) -> CoreResult<VerifyReport> {
-    let remote: HashMap<String, String> = list_remote_refs(runner, repo, &plan.target_url, token)
+    let remote: HashMap<String, String> = list_remote_refs(runner, repo, &plan.target_url)
         .await?
         .into_iter()
         .map(|(oid, name)| (name, oid))

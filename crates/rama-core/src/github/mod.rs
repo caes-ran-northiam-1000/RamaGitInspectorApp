@@ -1,14 +1,10 @@
-//! GitHub integration: sign-in (device flow), token storage, REST calls, and
-//! repository creation. GitHub is optional; nothing here is needed for local work.
+//! GitHub collaboration data contracts.
+//!
+//! GitHub API access is delegated to the user's local GitHub CLI session.
+//! Git transport is delegated to local Git and its configured credential helper
+//! or SSH agent. Rama does not register a GitHub App or store an OAuth token.
 
-pub mod auth;
-pub mod client;
 pub mod collaboration;
-pub mod device_flow;
 pub mod models;
-pub mod repos;
-pub mod token;
 
-pub use client::GitHubClient;
-pub use models::{DeviceCode, GitHubUser, Owner, OwnerKind, RepoResponse};
-pub use token::{KeyringTokenStore, MemoryTokenStore, TokenStore};
+pub use models::{GitHubUser, Owner, OwnerKind, RepoResponse};

@@ -1,4 +1,4 @@
-//! Request and response shapes for the parts of the GitHub API the app uses.
+//! Data contracts shared by the local GitHub CLI adapter and the UI.
 
 use serde::{Deserialize, Serialize};
 
@@ -32,50 +32,4 @@ pub struct RepoResponse {
     pub ssh_url: String,
     pub default_branch: Option<String>,
     pub private: bool,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct CreateRepoBody<'a> {
-    pub name: &'a str,
-    pub private: bool,
-    pub description: Option<&'a str>,
-    /// Always false. The migration never adds an unrelated initial commit.
-    pub auto_init: bool,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-pub struct DeviceCode {
-    pub device_code: String,
-    pub user_code: String,
-    pub verification_uri: String,
-    pub expires_in: u64,
-    pub interval: u64,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum DevicePoll {
-    Pending,
-    SlowDown { interval: u64 },
-    Expired,
-    Denied,
-    Token(String),
-}
-
-#[derive(Debug, Deserialize)]
-pub(crate) struct OAuthTokenResponse {
-    pub access_token: Option<String>,
-    pub error: Option<String>,
-    pub interval: Option<u64>,
-}
-
-#[derive(Debug, Deserialize)]
-pub(crate) struct ApiErrorBody {
-    pub message: Option<String>,
-    #[serde(default)]
-    pub errors: Vec<ApiFieldError>,
-}
-
-#[derive(Debug, Deserialize)]
-pub(crate) struct ApiFieldError {
-    pub message: Option<String>,
 }
