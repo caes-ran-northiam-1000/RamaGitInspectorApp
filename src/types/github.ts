@@ -98,3 +98,87 @@ export interface CreatedPullRequest {
   state: string;
   draft: boolean;
 }
+
+
+// OAuth Device Flow response. device_code is temporary and never contains the access token.
+export interface GitHubDeviceFlow {
+  device_code: string;
+  user_code: string;
+  verification_uri: string;
+  expires_in: number;
+  interval: number;
+}
+
+export interface OAuthGitHubRepository {
+  name: string;
+  full_name: string;
+  owner: string;
+  private: boolean;
+  description: string | null;
+  default_branch: string | null;
+  clone_url: string;
+  html_url: string;
+  updated_at: string;
+  open_issues_count: number;
+}
+
+export interface OAuthGitHubActor {
+  login: string;
+  avatar_url: string | null;
+}
+
+export interface OAuthGitHubPullRequest {
+  number: number;
+  title: string;
+  state: string;
+  html_url: string;
+  body: string | null;
+  user: OAuthGitHubActor;
+  head: { ref: string; sha: string };
+  base: { ref: string; sha: string };
+  draft: boolean;
+  merged: boolean;
+  created_at: string;
+}
+
+export interface OAuthGitHubBranch {
+  name: string;
+  sha: string;
+  protected: boolean;
+}
+
+export interface OAuthGitHubLabel {
+  name: string;
+  color: string;
+}
+
+export interface OAuthGitHubIssue {
+  number: number;
+  title: string;
+  state: string;
+  html_url: string;
+  body: string | null;
+  user: OAuthGitHubActor;
+  labels: OAuthGitHubLabel[];
+  created_at: string;
+}
+
+export interface OAuthGitHubWorkflowRun {
+  id: number;
+  name: string | null;
+  display_title: string;
+  head_branch: string;
+  event: string;
+  status: string;
+  conclusion: string | null;
+  html_url: string;
+  created_at: string;
+  updated_at: string;
+  run_number: number;
+}
+
+export interface OAuthGitHubMergeResult {
+  sha: string;
+  merged: boolean;
+  message: string;
+}

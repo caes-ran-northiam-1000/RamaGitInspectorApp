@@ -8,6 +8,13 @@ import type {
   GitHubRepositorySummary,
   GitHubUser,
   MigrationPlan,
+  GitHubDeviceFlow,
+  OAuthGitHubRepository,
+  OAuthGitHubPullRequest,
+  OAuthGitHubBranch,
+  OAuthGitHubIssue,
+  OAuthGitHubWorkflowRun,
+  OAuthGitHubMergeResult,
   Owner,
   RemoteStrategy,
   RepoResponse,
@@ -62,3 +69,31 @@ export const parseRemoteUrl = (url: string) => call<{ owner: string; repo: strin
 
 
 export const openGitHubTerminal = (repo: string) => call<void>("gh_open_terminal", { repo });
+
+
+// Keychain-backed GitHub OAuth Device Flow and Cloud REST operations.
+export const githubCheckAuth = () => call<GitHubUser | null>("github_check_auth");
+export const githubStartDeviceFlow = () => call<GitHubDeviceFlow>("github_start_device_flow");
+export const githubPollToken = (deviceCode: string, interval: number, expiresIn: number) =>
+  call<GitHubUser>("github_poll_token", { deviceCode, interval, expiresIn });
+export const githubLogout = () => call<void>("github_logout");
+export const githubListRepos = () => call<OAuthGitHubRepository[]>("github_list_repos");
+export const githubCreateRepo = (name: string, description: string, isPrivate: boolean) =>
+  call<OAuthGitHubRepository>("github_create_repo", { name, description, isPrivate });
+export const githubListPrs = (owner: string, repo: string, state: "open" | "closed" | "all") =>
+  call<OAuthGitHubPullRequest[]>("github_list_prs", { owner, repo, state });
+export const githubCreatePr = (
+  owner: string, repo: string, title: string, body: string, head: string, base: string, draft: boolean,
+) => call<OAuthGitHubPullRequest>("github_create_pr", { owner, repo, title, body, head, base, draft });
+export const githubMergePr = (
+  owner: string, repo: string, prNumber: number, mergeMethod: "merge" | "squash" | "rebase", commitTitle: string | null,
+) => call<OAuthGitHubMergeResult>("github_merge_pr", { owner, repo, prNumber, mergeMethod, commitTitle });
+export const githubListBranches = (owner: string, repo: string) =>
+  call<OAuthGitHubBranch[]>("github_list_branches", { owner, repo });
+export const githubListIssues = (owner: string, repo: string) =>
+  call<OAuthGitHubIssue[]>("github_list_issues", { owner, repo });
+export const githubListWorkflowRuns = (owner: string, repo: string) =>
+  call<OAuthGitHubWorkflowRun[]>("github_list_workflow_runs", { owner, repo });
+export const githubCloneRepo = (
+  cloneUrl: string, localTargetDir: string, name: string, depth: number | null, opId: string,
+) => call<string>("github_clone_repo", { cloneUrl, localTargetDir, name, depth, opId });

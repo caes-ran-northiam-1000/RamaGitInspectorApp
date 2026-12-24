@@ -1,262 +1,556 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as gh from "../../services/git-api/github";
+import { open } from "@tauri-apps/plugin-shell";
 import { useCommand } from "../../hooks/useCommand";
-import { useSelectionStore } from "../../stores/selectionStore";
+import { useOperation } from "../../hooks/useOperation";
+import { pickFolder, activateRepository } from "../../services/repoActions";
+import { nameFromUrl } from "../dialogs/CloneDialog";
 import { EmptyState } from "../common/EmptyState";
+import * as gh from "../../services/git-api/github";
+import type {
+  GitHubDeviceFlow,
+  OAuthGitHubRepository,
+} from "../../types/github";
 
-type View = "issues" | "pulls";
-type Filter = "open" | "closed" | "all";
+type RepositoryFilter = "all" | "public" | "private";
+type RepositoryView = "pulls" | "branches" | "issues" | "actions";
+type PullState = "open" | "closed" | "all";
+type MergeMethod = "merge" | "squash" | "rebase";
 
 export function GitHubPanel() {
   const run = useCommand();
+  const operation = useOperation();
   const queryClient = useQueryClient();
-  const repoPath = useSelectionStore((state) => state.repoPath);
-  const [message, setMessage] = useState<string | null>(null);
-  const [selected, setSelected] = useState("");
-  const [view, setView] = useState<View>("issues");
-  const [filter, setFilter] = useState<Filter>("open");
-  const [issueTitle, setIssueTitle] = useState("");
-  const [issueBody, setIssueBody] = useState("");
+  const [device, setDevice] = useState<GitHubDeviceFlow | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [repoQuery, setRepoQuery] = useState("");
+  const [repoFilter, setRepoFilter] = useState<RepositoryFilter>("all");
+  const [selectedName, setSelectedName] = useState("");
+  const [view, setView] = useState<RepositoryView>("pulls");
+  const [pullState, setPullState] = useState<PullState>("open");
+  const [showCreateRepo, setShowCreateRepo] = useState(false);
+  const [newRepoName, setNewRepoName] = useState("");
+  const [newRepoDescription, setNewRepoDescription] = useState("");
+  const [newRepoPrivate, setNewRepoPrivate] = useState(true);
   const [prTitle, setPrTitle] = useState("");
+  const [prBody, setPrBody] = useState("");
   const [prHead, setPrHead] = useState("");
   const [prBase, setPrBase] = useState("");
-  const [prBody, setPrBody] = useState("");
-  const [draft, setDraft] = useState(false);
+  const [prDraft, setPrDraft] = useState(false);
+  const [mergeMethods, setMergeMethods] = useState<Record<number, MergeMethod>>({});
 
   const account = useQuery({
-    queryKey: ["github", "account"],
-    queryFn: gh.githubAccount,
+    queryKey: ["github", "oauth", "account"],
+    queryFn: gh.githubCheckAuth,
     retry: false,
     staleTime: 15_000,
     refetchOnWindowFocus: true,
   });
 
   const repositories = useQuery({
-    queryKey: ["github", "repositories"],
-    queryFn: gh.githubRepositories,
+    queryKey: ["github", "oauth", "repositories"],
+    queryFn: gh.githubListRepos,
     enabled: Boolean(account.data),
+    retry: false,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
   });
 
-  const repository = useMemo(() => {
-    const selectedRepo = repositories.data?.find((item) => item.full_name === selected);
-    return selectedRepo ?? repositories.data?.[0] ?? null;
-  }, [repositories.data, selected]);
+  const selectedRepository = useMemo(() => {
+    const rows = repositories.data ?? [];
+    return rows.find((repo) => repo.full_name === selectedName) ?? rows[0] ?? null;
+  }, [repositories.data, selectedName]);
 
-  useEffect(() => {
-    if (!repository) return;
-    setPrBase(repository.default_branch ?? "");
-  }, [repository]);
+  const [owner, repoName] = selectedRepository?.full_name.split("/", 2) ?? ["", ""];
 
-  const issues = useQuery({
-    queryKey: ["github", "issues", repository?.full_name ?? "", filter],
-    queryFn: () => repository
-      ? gh.githubIssues(repository.full_name, filter)
-      : Promise.reject(new Error("No repository selected")),
-    enabled: Boolean(repository && view === "issues"),
-    staleTime: 20_000,
+  const filteredRepositories = useMemo(() => {
+    const query = repoQuery.trim().toLowerCase();
+    return (repositories.data ?? []).filter((repo) => {
+      const matchesQuery = !query
+        || repo.full_name.toLowerCase().includes(query)
+        || (repo.description ?? "").toLowerCase().includes(query);
+      const matchesFilter = repoFilter === "all"
+        || (repoFilter === "private" ? repo.private : !repo.private);
+      return matchesQuery && matchesFilter;
+    });
+  }, [repositories.data, repoQuery, repoFilter]);
+
+  const pullRequests = useQuery({
+    queryKey: ["github", "oauth", "pulls", selectedRepository?.full_name ?? "", pullState],
+    queryFn: () => gh.githubListPrs(owner, repoName, pullState),
+    enabled: Boolean(selectedRepository && view === "pulls"),
+    retry: false,
   });
-
-  const pulls = useQuery({
-    queryKey: ["github", "pull-requests", repository?.full_name ?? "", filter],
-    queryFn: () => repository
-      ? gh.githubPullRequests(repository.full_name, filter)
-      : Promise.reject(new Error("No repository selected")),
-    enabled: Boolean(repository && view === "pulls"),
-    staleTime: 20_000,
+  const branches = useQuery({
+    queryKey: ["github", "oauth", "branches", selectedRepository?.full_name ?? ""],
+    queryFn: () => gh.githubListBranches(owner, repoName),
+    enabled: Boolean(selectedRepository && view === "branches"),
+    retry: false,
+  });
+  const issues = useQuery({
+    queryKey: ["github", "oauth", "issues", selectedRepository?.full_name ?? ""],
+    queryFn: () => gh.githubListIssues(owner, repoName),
+    enabled: Boolean(selectedRepository && view === "issues"),
+    retry: false,
+  });
+  const workflowRuns = useQuery({
+    queryKey: ["github", "oauth", "actions", selectedRepository?.full_name ?? ""],
+    queryFn: () => gh.githubListWorkflowRuns(owner, repoName),
+    enabled: Boolean(selectedRepository && view === "actions"),
+    retry: false,
   });
 
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["github"] });
-    setMessage("GitHub CLI status and repository data refreshed.");
+    await queryClient.invalidateQueries({ queryKey: ["github", "oauth"] });
+    setNotice("GitHub data refreshed.");
   };
 
-  const openTerminal = async () => {
-    if (!repoPath) return;
-    await run(() => gh.openGitHubTerminal(repoPath));
-  };
-
-  const createIssue = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!repository || !issueTitle.trim()) return;
-    const created = await run(() => gh.githubCreateIssue(repository.full_name, issueTitle.trim(), issueBody));
-    if (created) {
-      setIssueTitle("");
-      setIssueBody("");
-      void queryClient.invalidateQueries({ queryKey: ["github", "issues", repository.full_name] });
-      setMessage(`Created issue #${created.number}.`);
+  const connect = async () => {
+    setAuthBusy(true);
+    setNotice(null);
+    try {
+      const flow = await run(() => gh.githubStartDeviceFlow());
+      if (!flow) return;
+      setDevice(flow);
+      try {
+        await open(flow.verification_uri);
+      } catch {
+        setNotice("Open github.com/login/device in your browser and enter the displayed code.");
+      }
+      try {
+        await navigator.clipboard.writeText(flow.user_code);
+        setNotice("Verification code copied. Enter it in the GitHub browser page.");
+      } catch {
+        setNotice("Enter the displayed code in the GitHub browser page. You can copy it manually.");
+      }
+      const user = await run(() => gh.githubPollToken(flow.device_code, flow.interval, flow.expires_in));
+      if (user) {
+        setDevice(null);
+        await queryClient.invalidateQueries({ queryKey: ["github", "oauth"] });
+        setNotice(`Connected as @${user.login}.`);
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "GitHub authorization could not be completed.");
+      setDevice(null);
+    } finally {
+      setAuthBusy(false);
     }
   };
 
-  const createPull = async (event: FormEvent) => {
+  const copyCode = async () => {
+    if (!device) return;
+    try {
+      await navigator.clipboard.writeText(device.user_code);
+      setNotice("Verification code copied.");
+    } catch {
+      setNotice("Clipboard access is unavailable. Select and copy the displayed code.");
+    }
+  };
+
+  const disconnect = async () => {
+    setAuthBusy(true);
+    try {
+      await run(() => gh.githubLogout());
+      setDevice(null);
+      setNotice("GitHub account disconnected. The saved token was removed from Keychain.");
+      await queryClient.invalidateQueries({ queryKey: ["github", "oauth"] });
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const openExternal = async (url: string) => {
+    try {
+      await open(url);
+    } catch {
+      setNotice("Could not open the system browser.");
+    }
+  };
+
+  const createRepository = async (event: FormEvent) => {
     event.preventDefault();
-    if (!repository || !prTitle.trim() || !prHead.trim() || !prBase.trim()) return;
-    const created = await run(() => gh.githubCreatePullRequest(
-      repository.full_name,
+    if (!newRepoName.trim()) return;
+    const created = await run(() => gh.githubCreateRepo(
+      newRepoName.trim(),
+      newRepoDescription.trim(),
+      newRepoPrivate,
+    ));
+    if (created) {
+      setSelectedName(created.full_name);
+      setShowCreateRepo(false);
+      setNewRepoName("");
+      setNewRepoDescription("");
+      setNewRepoPrivate(true);
+      setNotice(`Created ${created.full_name}.`);
+      await queryClient.invalidateQueries({ queryKey: ["github", "oauth", "repositories"] });
+    }
+  };
+
+  const cloneRepository = async (repository: OAuthGitHubRepository) => {
+    const parent = await pickFolder("Choose where to clone this repository");
+    if (!parent) return;
+    let destination: string | null = null;
+    const cloned = await operation("Clone GitHub repository", async (opId) => {
+      destination = await gh.githubCloneRepo(
+        repository.clone_url,
+        parent,
+        nameFromUrl(repository.clone_url) || repository.name,
+        null,
+        opId,
+      );
+    });
+    if (cloned && destination) {
+      await activateRepository(destination);
+      setNotice(`Cloned and opened ${repository.full_name}.`);
+    }
+  };
+
+  const createPullRequest = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!selectedRepository || !prTitle.trim() || !prHead.trim() || !prBase.trim()) return;
+    const created = await run(() => gh.githubCreatePr(
+      owner,
+      repoName,
       prTitle.trim(),
+      prBody,
       prHead.trim(),
       prBase.trim(),
-      prBody,
-      draft,
+      prDraft,
     ));
     if (created) {
       setPrTitle("");
-      setPrHead("");
       setPrBody("");
-      setDraft(false);
-      void queryClient.invalidateQueries({ queryKey: ["github", "pull-requests", repository.full_name] });
-      setMessage(`Created pull request #${created.number}.`);
+      setPrHead("");
+      setPrDraft(false);
+      setNotice(`Created pull request #${created.number}.`);
+      await queryClient.invalidateQueries({ queryKey: ["github", "oauth", "pulls", selectedRepository.full_name] });
     }
   };
 
-  if (account.isLoading) return <EmptyState>Checking local GitHub CLI authentication...</EmptyState>;
+  const mergePullRequest = async (number: number) => {
+    const method = mergeMethods[number] ?? "squash";
+    const result = await run(() => gh.githubMergePr(owner, repoName, number, method, null));
+    if (result?.merged) {
+      setNotice(`Pull request #${number} merged using ${method}.`);
+      await queryClient.invalidateQueries({ queryKey: ["github", "oauth", "pulls", selectedRepository?.full_name ?? "", pullState] });
+    }
+  };
+
+  if (account.isLoading) {
+    return <div className="github-panel-state"><span className="spinner" /> Checking GitHub Keychain session…</div>;
+  }
+
+  if (account.isError) {
+    return (
+      <section className="github-auth-card">
+        <h3>GitHub connection unavailable</h3>
+        <p className="muted">{account.error instanceof Error ? account.error.message : "Could not check the saved GitHub session."}</p>
+        <button className="primary" onClick={() => void account.refetch()}>Retry</button>
+      </section>
+    );
+  }
 
   if (!account.data) {
     return (
-      <div className="github-connect-content">
-        <div className="github-connect-header">
+      <section className="github-auth-card">
+        <div className="github-auth-brand">
+          <span className="github-auth-mark" aria-hidden="true">GH</span>
           <div>
-            <h3>GitHub Collaboration</h3>
-            <p className="muted">Use the GitHub CLI already installed and authenticated on this Mac.</p>
+            <h3>Connect GitHub Account</h3>
+            <p className="muted">Authorize Rama Git Inspector using GitHub Device Flow.</p>
           </div>
         </div>
-        <div className="github-connect-card">
-          <div className="github-connect-icon">GitHub CLI</div>
-          <h4>Authenticate locally in Terminal</h4>
-          <p className="muted">
-            Rama does not use a Rama-owned GitHub App, OAuth client ID or separately stored token.
-            GitHub account, repository, issue and pull-request features use your local GitHub CLI session.
-          </p>
-          <pre><code>gh auth login{"\n"}gh auth setup-git{"\n"}gh auth status</code></pre>
-          {message && <p className="muted" role="status">{message}</p>}
-          <div className="panel-actions">
-            <button className="primary" onClick={() => void openTerminal()} disabled={!repoPath}>Open Terminal</button>
-            <button onClick={() => void refresh()}>Refresh status</button>
+        <p>
+          The access token is stored in macOS Keychain by the Rust backend. It is never sent to the webview or saved in browser storage.
+        </p>
+        {device && (
+          <div className="github-device-code">
+            <span className="section-title">Your one-time verification code</span>
+            <div className="github-device-code-row">
+              <code>{device.user_code}</code>
+              <button type="button" onClick={() => void copyCode()}>Copy code</button>
+            </div>
+            <p className="muted">Complete authorization in the GitHub browser page. Rama is polling GitHub securely in the background.</p>
+            <p className="muted">The code expires in about {Math.ceil(device.expires_in / 60)} minutes.</p>
           </div>
-          <p className="github-connect-note">
-            Local Git operations remain available without GitHub CLI. SSH keys and Git credential helpers
-            are used by the local Git executable for remote fetch, pull and push.
-          </p>
+        )}
+        {notice && <p className="github-notice" role="status">{notice}</p>}
+        <div className="github-auth-actions">
+          <button className="primary" onClick={() => void connect()} disabled={authBusy}>
+            {authBusy ? "Waiting for GitHub authorization…" : device ? "Authorization in progress…" : "Connect GitHub Account"}
+          </button>
+          {device && <button type="button" onClick={() => setDevice(null)} disabled={authBusy}>Cancel display</button>}
         </div>
-      </div>
+        <p className="muted small">
+          Requested access: repositories, your account profile and GitHub Actions workflow visibility. GitHub still applies your account and organization permissions.
+        </p>
+      </section>
     );
   }
 
   return (
-    <div className="github-connect-content">
-      <div className="github-connect-header">
-        <div>
-          <h3>GitHub Collaboration</h3>
-          <p className="muted">Authenticated locally as <strong>{account.data.login}</strong>. Credentials remain managed by GitHub CLI.</p>
+    <div className="github-oauth-workspace">
+      <header className="github-oauth-header">
+        <div className="github-oauth-user">
+          {account.data.avatar_url
+            ? <img src={account.data.avatar_url} alt="" className="github-avatar" />
+            : <span className="github-avatar-fallback">{account.data.login.slice(0, 1).toUpperCase()}</span>}
+          <div>
+            <strong>@{account.data.login}</strong>
+            <span className="muted small">Connected via macOS Keychain</span>
+          </div>
         </div>
-        <div className="panel-actions">
-          <button onClick={() => void openTerminal()} disabled={!repoPath}>Open Terminal</button>
+        <div className="github-header-actions">
           <button onClick={() => void refresh()}>Refresh</button>
+          <button className="primary" onClick={() => setShowCreateRepo((value) => !value)}>+ New Repo</button>
+          <button onClick={() => void disconnect()} disabled={authBusy}>Disconnect</button>
         </div>
-      </div>
+      </header>
 
-      {message && <div className="panel-message" role="status">{message}</div>}
+      {notice && <p className="github-notice" role="status">{notice}</p>}
 
-      {repositories.isLoading ? (
-        <EmptyState>Loading repositories from GitHub CLI...</EmptyState>
-      ) : repositories.isError ? (
-        <EmptyState>Could not list repositories. Check gh auth status and your repository permissions in Terminal.</EmptyState>
-      ) : (
-        <>
-          <label className="form-field">
-            <span>Repository</span>
-            <select value={repository?.full_name ?? ""} onChange={(event) => setSelected(event.target.value)}>
-              {(repositories.data ?? []).map((item) => (
-                <option key={item.full_name} value={item.full_name}>{item.full_name}</option>
-              ))}
-            </select>
+      {showCreateRepo && (
+        <form className="github-create-repo" onSubmit={(event) => void createRepository(event)}>
+          <div className="github-panel-section-title">
+            <h4>Create repository</h4>
+            <button type="button" onClick={() => setShowCreateRepo(false)}>Close</button>
+          </div>
+          <div className="github-form-grid">
+            <label className="form-field">
+              <span>Repository name</span>
+              <input aria-label="New repository name" value={newRepoName} onChange={(event) => setNewRepoName(event.target.value)} maxLength={100} required />
+            </label>
+            <label className="form-field">
+              <span>Description</span>
+              <input aria-label="New repository description" value={newRepoDescription} onChange={(event) => setNewRepoDescription(event.target.value)} maxLength={350} />
+            </label>
+          </div>
+          <label className="check-field">
+            <input type="checkbox" checked={newRepoPrivate} onChange={(event) => setNewRepoPrivate(event.target.checked)} />
+            <span>Private repository</span>
           </label>
+          <button className="primary" disabled={!newRepoName.trim()}>Create repository</button>
+        </form>
+      )}
 
-          {!repository ? (
-            <EmptyState>No repositories were returned by GitHub CLI.</EmptyState>
+      <div className="github-oauth-browser">
+        <aside className="github-repo-browser">
+          <div className="github-panel-section-title">
+            <h4>Repositories</h4>
+            <span className="badge">{repositories.data?.length ?? 0}</span>
+          </div>
+          <input
+            aria-label="Search repositories"
+            className="github-search"
+            value={repoQuery}
+            onChange={(event) => setRepoQuery(event.target.value)}
+            placeholder="Search repositories…"
+          />
+          <div className="github-filter-row" role="group" aria-label="Repository visibility filter">
+            {(["all", "public", "private"] as const).map((filter) => (
+              <button key={filter} className={repoFilter === filter ? "active" : ""} onClick={() => setRepoFilter(filter)}>
+                {filter[0].toUpperCase() + filter.slice(1)}
+              </button>
+            ))}
+          </div>
+          {repositories.isLoading ? (
+            <p className="muted">Loading repositories…</p>
+          ) : repositories.isError ? (
+            <div className="github-inline-error" role="alert">
+              <p>Repositories could not be loaded.</p>
+              <button onClick={() => void repositories.refetch()}>Retry</button>
+            </div>
+          ) : filteredRepositories.length === 0 ? (
+            <EmptyState>No repositories match this filter.</EmptyState>
+          ) : (
+            <ul className="github-repo-list">
+              {filteredRepositories.map((repository) => (
+                <li key={repository.full_name}>
+                  <button
+                    className={selectedRepository?.full_name === repository.full_name ? "github-repo-item selected" : "github-repo-item"}
+                    onClick={() => setSelectedName(repository.full_name)}
+                  >
+                    <span className="github-repo-item-title">
+                      <strong>{repository.name}</strong>
+                      <span className={repository.private ? "badge warn" : "badge"}>{repository.private ? "Private" : "Public"}</span>
+                    </span>
+                    <span className="muted small">{repository.owner}</span>
+                    {repository.description && <span className="muted small github-repo-description">{repository.description}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </aside>
+
+        <main className="github-repo-detail">
+          {!selectedRepository ? (
+            <EmptyState>Select a repository to inspect its cloud resources.</EmptyState>
           ) : (
             <>
-              <div className="panel-actions">
-                <button className={view === "issues" ? "primary" : ""} onClick={() => setView("issues")}>Issues</button>
-                <button className={view === "pulls" ? "primary" : ""} onClick={() => setView("pulls")}>Pull requests</button>
-                <select value={filter} onChange={(event) => setFilter(event.target.value as Filter)} aria-label="Filter GitHub items">
-                  <option value="open">Open</option>
-                  <option value="closed">Closed</option>
-                  <option value="all">All</option>
-                </select>
+              <div className="github-repo-detail-header">
+                <div>
+                  <h3>{selectedRepository.full_name}</h3>
+                  <p className="muted">{selectedRepository.description || "No description"} · Updated {new Date(selectedRepository.updated_at).toLocaleDateString()}</p>
+                  <span className="muted small">{selectedRepository.open_issues_count} open issues</span>
+                </div>
+                <div className="github-header-actions">
+                  <button onClick={() => void cloneRepository(selectedRepository)}>Clone & Open</button>
+                  <button onClick={() => void openExternal(selectedRepository.html_url)}>Open on GitHub</button>
+                </div>
               </div>
 
-              {view === "issues" ? (
-                <div className="github-item-list">
-                  {issues.isLoading ? <p className="muted">Loading issues...</p> : null}
-                  {(issues.data ?? []).map((item) => (
-                    <a className="github-item" href={item.html_url} target="_blank" rel="noreferrer" key={item.number}>
-                      <strong>#{item.number} {item.title}</strong>
-                      <span className="muted">{item.state} · {item.user.login}</span>
-                    </a>
+              <nav className="github-resource-tabs" aria-label="Repository resources">
+                {([
+                  ["pulls", "Pull Requests"],
+                  ["branches", "Branches"],
+                  ["issues", "Issues"],
+                  ["actions", "Actions"],
+                ] as const).map(([id, label]) => (
+                  <button key={id} className={view === id ? "active" : ""} onClick={() => setView(id)}>{label}</button>
+                ))}
+              </nav>
+
+              {view === "pulls" && (
+                <section className="github-resource-view">
+                  <div className="github-panel-section-title">
+                    <h4>Pull requests</h4>
+                    <select aria-label="Pull request state" value={pullState} onChange={(event) => setPullState(event.target.value as PullState)}>
+                      <option value="open">Open</option>
+                      <option value="closed">Closed</option>
+                      <option value="all">All</option>
+                    </select>
+                  </div>
+                  {pullRequests.isLoading ? <p className="muted">Loading pull requests…</p> : null}
+                  {pullRequests.isError && <div className="github-inline-error" role="alert">Pull requests could not be loaded. <button onClick={() => void pullRequests.refetch()}>Retry</button></div>}
+                  {(pullRequests.data ?? []).map((pr) => (
+                    <article className="github-resource-card" key={pr.number}>
+                      <div className="github-resource-card-main">
+                        <strong>#{pr.number} {pr.title}</strong>
+                        <span className="muted small">{pr.user.login} · {pr.head.ref} → {pr.base.ref} · {pr.state}{pr.draft ? " · Draft" : ""}</span>
+                      </div>
+                      <div className="github-resource-card-actions">
+                        <button onClick={() => void openExternal(pr.html_url)}>View</button>
+                        {pr.state === "open" && !pr.draft && (
+                          <>
+                            <select
+                              aria-label={`Merge method for pull request ${pr.number}`}
+                              value={mergeMethods[pr.number] ?? "squash"}
+                              onChange={(event) => setMergeMethods((current) => ({ ...current, [pr.number]: event.target.value as MergeMethod }))}
+                            >
+                              <option value="squash">Squash</option>
+                              <option value="merge">Merge</option>
+                              <option value="rebase">Rebase</option>
+                            </select>
+                            <button className="primary" onClick={() => void mergePullRequest(pr.number)}>Merge</button>
+                          </>
+                        )}
+                      </div>
+                    </article>
                   ))}
-                  {!issues.isLoading && (issues.data ?? []).length === 0 && <EmptyState>No issues found.</EmptyState>}
-                </div>
-              ) : (
-                <div className="github-item-list">
-                  {pulls.isLoading ? <p className="muted">Loading pull requests...</p> : null}
-                  {(pulls.data ?? []).map((item) => (
-                    <a className="github-item" href={item.html_url} target="_blank" rel="noreferrer" key={item.number}>
-                      <strong>#{item.number} {item.title}</strong>
-                      <span className="muted">{item.state}{item.draft ? " · draft" : ""} · {item.head.ref} → {item.base.ref}</span>
-                    </a>
-                  ))}
-                  {!pulls.isLoading && (pulls.data ?? []).length === 0 && <EmptyState>No pull requests found.</EmptyState>}
-                </div>
+                  {!pullRequests.isLoading && !pullRequests.isError && (pullRequests.data ?? []).length === 0 && <EmptyState>No pull requests found.</EmptyState>}
+
+                  <form className="github-create-repo" onSubmit={(event) => void createPullRequest(event)}>
+                    <h4>Create pull request</h4>
+                    <div className="github-form-grid">
+                      <label className="form-field">
+                        <span>Title</span>
+                        <input aria-label="Pull request title" value={prTitle} onChange={(event) => setPrTitle(event.target.value)} maxLength={256} required />
+                      </label>
+                      <label className="form-field">
+                        <span>Head branch (must exist on GitHub)</span>
+                        <input aria-label="Pull request head branch" value={prHead} onChange={(event) => setPrHead(event.target.value)} required />
+                      </label>
+                      <label className="form-field">
+                        <span>Base branch</span>
+                        <input aria-label="Pull request base branch" value={prBase || selectedRepository.default_branch || "main"} onChange={(event) => setPrBase(event.target.value)} required />
+                      </label>
+                    </div>
+                    <label className="form-field">
+                      <span>Description</span>
+                      <textarea aria-label="Pull request description" value={prBody} onChange={(event) => setPrBody(event.target.value)} rows={3} />
+                    </label>
+                    <label className="check-field">
+                      <input type="checkbox" checked={prDraft} onChange={(event) => setPrDraft(event.target.checked)} />
+                      <span>Create as draft</span>
+                    </label>
+                    <button className="primary" disabled={!prTitle.trim() || !prHead.trim() || !(prBase || selectedRepository.default_branch)}>Create pull request</button>
+                  </form>
+                </section>
               )}
 
-              <div className="github-form-grid">
-                <form className="github-form-card" onSubmit={(event) => void createIssue(event)}>
-                  <h4>Create issue</h4>
-                  <label className="form-field">
-                    <span>Title</span>
-                    <input aria-label="Issue title" value={issueTitle} onChange={(event) => setIssueTitle(event.target.value)} maxLength={256} required />
-                  </label>
-                  <label className="form-field">
-                    <span>Description</span>
-                    <textarea aria-label="Issue description" value={issueBody} onChange={(event) => setIssueBody(event.target.value)} rows={3} />
-                  </label>
-                  <button className="primary" disabled={!issueTitle.trim()}>Create issue</button>
-                </form>
+              {view === "branches" && (
+                <section className="github-resource-view">
+                  <h4>Remote branches</h4>
+                  {branches.isLoading && <p className="muted">Loading branches…</p>}
+                  {branches.isError && <div className="github-inline-error" role="alert">Branches could not be loaded. <button onClick={() => void branches.refetch()}>Retry</button></div>}
+                  {(branches.data ?? []).map((branch) => (
+                    <article className="github-resource-card" key={branch.name}>
+                      <div className="github-resource-card-main">
+                        <strong>{branch.name}</strong>
+                        <span className="muted small mono">{branch.sha.slice(0, 12)}</span>
+                      </div>
+                      <div className="github-resource-card-actions">
+                        {branch.protected && <span className="badge warn">Protected</span>}
+                        <button onClick={() => void openExternal(`${selectedRepository.html_url}/tree/${encodeURIComponent(branch.name)}`)}>View</button>
+                      </div>
+                    </article>
+                  ))}
+                  {!branches.isLoading && !branches.isError && (branches.data ?? []).length === 0 && <EmptyState>No branches found.</EmptyState>}
+                </section>
+              )}
 
-                <form className="github-form-card" onSubmit={(event) => void createPull(event)}>
-                  <h4>Create pull request</h4>
-                  <label className="form-field">
-                    <span>Title</span>
-                    <input aria-label="Pull request title" value={prTitle} onChange={(event) => setPrTitle(event.target.value)} maxLength={256} required />
-                  </label>
-                  <div className="form-row">
-                    <label className="form-field">
-                      <span>Head branch (must be pushed)</span>
-                      <input aria-label="Head branch" value={prHead} onChange={(event) => setPrHead(event.target.value)} required />
-                    </label>
-                    <label className="form-field">
-                      <span>Base branch</span>
-                      <input aria-label="Base branch" value={prBase} onChange={(event) => setPrBase(event.target.value)} required />
-                    </label>
-                  </div>
-                  <label className="form-field">
-                    <span>Description</span>
-                    <textarea aria-label="Pull request description" value={prBody} onChange={(event) => setPrBody(event.target.value)} rows={3} />
-                  </label>
-                  <label className="check-field">
-                    <input type="checkbox" checked={draft} onChange={(event) => setDraft(event.target.checked)} />
-                    <span>Create as draft</span>
-                  </label>
-                  <button className="primary" disabled={!prTitle.trim() || !prHead.trim() || !prBase.trim()}>Create pull request</button>
-                </form>
-              </div>
+              {view === "issues" && (
+                <section className="github-resource-view">
+                  <h4>Open issues</h4>
+                  {issues.isLoading && <p className="muted">Loading issues…</p>}
+                  {issues.isError && <div className="github-inline-error" role="alert">Issues could not be loaded. <button onClick={() => void issues.refetch()}>Retry</button></div>}
+                  {(issues.data ?? []).map((issue) => (
+                    <article className="github-resource-card" key={issue.number}>
+                      <div className="github-resource-card-main">
+                        <strong>#{issue.number} {issue.title}</strong>
+                        <span className="muted small">{issue.user.login} · {new Date(issue.created_at).toLocaleDateString()}</span>
+                        <div className="github-label-row">
+                          {issue.labels.map((label) => <span className="github-label" key={label.name} style={{ borderColor: `#${label.color}` }}>{label.name}</span>)}
+                        </div>
+                      </div>
+                      <button onClick={() => void openExternal(issue.html_url)}>View</button>
+                    </article>
+                  ))}
+                  {!issues.isLoading && !issues.isError && (issues.data ?? []).length === 0 && <EmptyState>No open issues.</EmptyState>}
+                </section>
+              )}
+
+              {view === "actions" && (
+                <section className="github-resource-view">
+                  <h4>Recent GitHub Actions workflow runs</h4>
+                  {workflowRuns.isLoading && <p className="muted">Loading workflow runs…</p>}
+                  {workflowRuns.isError && <div className="github-inline-error" role="alert">Workflow runs could not be loaded. Check the account's workflow scope and repository permissions. <button onClick={() => void workflowRuns.refetch()}>Retry</button></div>}
+                  {(workflowRuns.data ?? []).map((run) => {
+                    const result = run.conclusion ?? run.status;
+                    const good = result === "success" || result === "completed";
+                    const bad = ["failure", "cancelled", "timed_out", "action_required"].includes(result);
+                    return (
+                      <article className="github-resource-card" key={run.id}>
+                        <div className="github-resource-card-main">
+                          <strong>{run.display_title || run.name || `Workflow run #${run.run_number}`}</strong>
+                          <span className="muted small">{run.head_branch} · {run.event} · {new Date(run.created_at).toLocaleString()}</span>
+                        </div>
+                        <div className="github-resource-card-actions">
+                          <span className={good ? "badge ok" : bad ? "badge warn" : "badge"}>{result}</span>
+                          <button onClick={() => void openExternal(run.html_url)}>Details</button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                  {!workflowRuns.isLoading && !workflowRuns.isError && (workflowRuns.data ?? []).length === 0 && <EmptyState>No workflow runs were returned.</EmptyState>}
+                </section>
+              )}
             </>
           )}
-        </>
-      )}
+        </main>
+      </div>
     </div>
   );
 }
