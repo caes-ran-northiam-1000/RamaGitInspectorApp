@@ -63,7 +63,7 @@ test("GitHub Actions Control Center dispatches, inspects, reruns and cancels wor
   const buildJob = app.locator(".github-action-job").filter({ hasText: "Build application" });
   await expect(buildJob.locator("summary")).toBeVisible();
   await buildJob.locator("summary").click();
-  await expect(buildJob.getByText("Run tests", { exact: true })).toBeVisible();
+  await expect(buildJob.locator(".github-action-step").filter({ hasText: "Run tests" })).toBeVisible();
   await app.locator(".github-action-run").filter({ hasText: "CI workflow" }).click();
   await app.getByRole("button", { name: "Rerun failed" }).click();
   expect(await mockCalls(app, "github_rerun_workflow")).toMatchObject([{
