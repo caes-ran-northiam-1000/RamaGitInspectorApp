@@ -130,13 +130,14 @@ pub fn parse_remote_url(url: &str) -> Option<RemoteUrlInfo> {
         (host.split('@').next_back().unwrap_or(host), path, true)
     } else if let Some(rest) = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://")) {
         let (host, path) = rest.split_once('/')?;
-        (host, path, false)
+        (host.rsplit('@').next().unwrap_or(host), path, false)
     } else {
         return None;
     };
 
-    let path = path.split(['?', '#']).next().unwrap_or(path);
-    let path = path.trim_end_matches('/').strip_suffix(".git").unwrap_or(path);
+    let path = path.split(|character| character == '?' || character == '#').next().unwrap_or(path);
+    let path = path.trim_end_matches('/');
+    let path = path.strip_suffix(".git").unwrap_or(path);
     let (owner, repo_name) = path.split_once('/')?;
     if hostname.is_empty()
         || owner.is_empty()
@@ -1064,5 +1065,44 @@ pub async fn open_terminal(repo_path: &Path) -> CoreResult<()> {
             ErrorKind::NotAllowed,
             "Opening the native Terminal is supported by the macOS desktop build.",
         ))
+    }
+}
+
+
+#[cfg(test)]
+mod remote_url_tests {
+    use super::parse_remote_url;
+
+    #[test]
+    fn parses_scp_ssh_and_https_github_remotes() {
+        let ssh = parse_remote_url("git@github.com:owner/repo.git").unwrap();
+        assert_eq!(ssh.hostname, "github.com");
+        assert_eq!(ssh.owner, "owner");
+        assert_eq!(ssh.repo_name, "repo");
+        assert!(ssh.is_ssh);
+
+        let ssh_url = parse_remote_url("ssh://git@github.com/owner/repo.git").unwrap();
+        assert_eq!(ssh_url.hostname, "github.com");
+        assert_eq!(ssh_url.repo_name, "repo");
+        assert!(ssh_url.is_ssh);
+
+        let https = parse_remote_url("https://github.com/owner/repo.git").unwrap();
+        assert_eq!(https.hostname, "github.com");
+        assert_eq!(https.owner, "owner");
+        assert!(!https.is_ssh);
+    }
+
+    #[test]
+    fn credential_bearing_https_remotes_are_redacted() {
+        let remote = parse_remote_url("https://user:secret-token@github.com/owner/repo.git").unwrap();
+        assert_eq!(remote.hostname, "github.com");
+        assert!(!remote.full_url.contains("secret-token"));
+    }
+
+    #[test]
+    fn rejects_non_github_remote_shapes_without_path_components() {
+        assert!(parse_remote_url("file:///tmp/repo").is_none());
+        assert!(parse_remote_url("git@github.com:owner").is_none());
+        assert!(parse_remote_url("https://github.com/").is_none());
     }
 }
