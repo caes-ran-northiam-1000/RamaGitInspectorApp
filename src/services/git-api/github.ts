@@ -99,7 +99,7 @@ export const githubCloneRepo = (
   cloneUrl: string, localTargetDir: string, name: string, depth: number | null, opId: string,
 ) => call<string>("github_clone_repo", { cloneUrl, localTargetDir, name, depth, opId });
 
-export const githubCreateIssue = (
+export const githubCreateOAuthIssue = (
   owner: string,
   repo: string,
   title: string,

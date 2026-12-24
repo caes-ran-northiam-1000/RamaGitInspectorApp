@@ -218,7 +218,7 @@ export function GitHubPanel() {
   const createIssue = async (event: FormEvent) => {
     event.preventDefault();
     if (!selectedRepository || !issueTitle.trim()) return;
-    const created = await run(() => gh.githubCreateIssue(
+    const created = await run(() => gh.githubCreateOAuthIssue(
       owner,
       repoName,
       issueTitle.trim(),

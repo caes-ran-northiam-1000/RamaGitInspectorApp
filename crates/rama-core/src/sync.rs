@@ -73,9 +73,9 @@ pub async fn fetch(
             repo,
             &args,
             RunOptions {
-                op_id: options.op_id,
-                progress: options.progress,
-                env: options.env,
+                op_id,
+                progress,
+                env,
                 ..Default::default()
             },
         )
