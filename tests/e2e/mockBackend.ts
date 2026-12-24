@@ -19,6 +19,7 @@ export function installMockBackend(): void {
     commits: [{ sha: "abc1234abc1234abc1234abc1234abc1234abc12", short_sha: "abc1234", parents: [], author_name: "Dev", author_email: "d@example.com", author_unix: 1700000000, refs: ["main"], signature: "N", subject: "Initial commit" }],
     calls: [] as { cmd: string; args: unknown }[],
     unhandled: [] as string[],
+    githubAuthUser: { login: "octo", id: 1, name: "Octo User", avatar_url: null } as null | { login: string; id: number; name: string; avatar_url: null },
   };
   const status = () => ({
     branch: { oid: "abc1234", head: "main", upstream: null, ahead: 0, behind: 0 },
@@ -81,7 +82,7 @@ export function installMockBackend(): void {
     discard_file: ({ path }: { path: string }) => { state.unstaged = state.unstaged.filter((x) => x.path !== path); return "backup"; },
     create_commit: () => { state.staged = []; return "def5678"; },
     repository_health: () => ({ branch: "main", commit_count: 1, local_branches: 1, remote_branches: 0, remote_count: 0, tag_count: 0, tracked_files: 1, staged_files: 0, unstaged_files: 1, untracked_files: 0, conflicted_files: 0, shallow: false, object_store_bytes: 1024, scan_incomplete: false, findings: [] }),
-    github_check_auth: () => ({ login: "octo", id: 1, name: "Octo User", avatar_url: null }),
+    github_check_auth: () => state.githubAuthUser,
     github_list_repos: () => [{
       name: "demo", full_name: "octo/demo", owner: "octo", private: false,
       description: "Mock project", default_branch: "main",
@@ -127,12 +128,17 @@ export function installMockBackend(): void {
       html_url: "https://github.com/octo/demo/actions/runs/1",
       created_at: "2026-12-24T09:00:00Z", updated_at: "2026-12-24T09:05:00Z", run_number: 1,
     }],
-    github_logout: () => null,
+    github_logout: () => { state.githubAuthUser = null; return null; },
     github_start_device_flow: () => ({
       device_code: "abcdefghijklmnopqrstuvwxyz1234567890",
       user_code: "ABCD-EFGH", verification_uri: "https://github.com/login/device", expires_in: 900, interval: 5,
     }),
-    github_poll_token: () => ({ login: "octo", id: 1, name: "Octo User", avatar_url: null }),
+    github_poll_token: async () => {
+      // Keep the one-time code visible long enough for the browser journey to assert it.
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      state.githubAuthUser = { login: "octo", id: 1, name: "Octo User", avatar_url: null };
+      return state.githubAuthUser;
+    },
     github_clone_repo: () => "/mock/cloned-demo",
     github_owners: () => ({ user: { login: "octo", id: 1, name: null, avatar_url: null }, owners: [{ login: "octo", kind: "user" }] }),
     github_create_repository: ({ name }: { name: string }) => ({ full_name: `octo/${name}`, html_url: "", clone_url: "", ssh_url: "", default_branch: "main", private: true }),

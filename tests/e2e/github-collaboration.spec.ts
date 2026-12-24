@@ -29,4 +29,11 @@ test("OAuth-backed GitHub workspace lists cloud resources and manages pull reque
 
   await app.getByRole("button", { name: "Actions" }).click();
   await expect(app.getByText("CI workflow")).toBeVisible();
+
+  // Exercise Keychain-backed session removal and the Device Flow reconnect UI.
+  await app.getByRole("button", { name: "Disconnect" }).click();
+  await expect(app.getByRole("heading", { name: "Connect GitHub Account" })).toBeVisible();
+  await app.getByRole("button", { name: "Connect GitHub Account" }).click();
+  await expect(app.getByText("ABCD-EFGH")).toBeVisible();
+  await expect(app.getByText("@octo")).toBeVisible();
 });
