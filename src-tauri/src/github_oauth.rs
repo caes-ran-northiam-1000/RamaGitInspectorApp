@@ -26,8 +26,11 @@ fn http_client() -> CoreResult<Client> {
         .timeout(Duration::from_secs(30))
         .build()
         .map_err(|error| {
-            CoreError::new(ErrorKind::Network, "Could not initialize the GitHub connection.")
-                .with_details(error.to_string())
+            CoreError::new(
+                ErrorKind::Network,
+                "Could not initialize the GitHub connection.",
+            )
+            .with_details(error.to_string())
         })
 }
 
@@ -49,21 +52,33 @@ fn api_error(status: StatusCode, message: &str) -> CoreError {
                 ErrorKind::Permission,
                 "GitHub denied this operation for the authenticated account.",
             ),
-            StatusCode::NOT_FOUND => (ErrorKind::NotFound, "The requested GitHub resource was not found."),
+            StatusCode::NOT_FOUND => (
+                ErrorKind::NotFound,
+                "The requested GitHub resource was not found.",
+            ),
             StatusCode::UNPROCESSABLE_ENTITY => (
                 ErrorKind::InvalidInput,
                 "GitHub could not accept the requested change.",
             ),
-            code if code.is_server_error() => (
-                ErrorKind::Network,
-                "GitHub is temporarily unavailable.",
+            code if code.is_server_error() => {
+                (ErrorKind::Network, "GitHub is temporarily unavailable.")
+            }
+            _ => (
+                ErrorKind::GitHubApi,
+                "GitHub could not complete the request.",
             ),
-            _ => (ErrorKind::GitHubApi, "GitHub could not complete the request."),
         }
     };
     CoreError::new(kind, public_message)
-        .with_details(format!("HTTP {}: {}", status.as_u16(), message.chars().take(600).collect::<String>()))
-        .with_actions(["Refresh GitHub data and retry", "Check the account's repository and organization permissions"])
+        .with_details(format!(
+            "HTTP {}: {}",
+            status.as_u16(),
+            message.chars().take(600).collect::<String>()
+        ))
+        .with_actions([
+            "Refresh GitHub data and retry",
+            "Check the account's repository and organization permissions",
+        ])
 }
 
 async fn response_json<T: DeserializeOwned>(response: Response) -> CoreResult<T> {
@@ -72,13 +87,21 @@ async fn response_json<T: DeserializeOwned>(response: Response) -> CoreResult<T>
         let body = response.text().await.unwrap_or_default();
         let message = serde_json::from_str::<Value>(&body)
             .ok()
-            .and_then(|value| value.get("message").and_then(Value::as_str).map(str::to_string))
+            .and_then(|value| {
+                value
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            })
             .unwrap_or_else(|| "GitHub returned an unsuccessful response.".to_string());
         return Err(api_error(status, &message));
     }
     response.json::<T>().await.map_err(|error| {
-        CoreError::new(ErrorKind::GitHubApi, "GitHub returned data Rama could not read.")
-            .with_details(error.to_string())
+        CoreError::new(
+            ErrorKind::GitHubApi,
+            "GitHub returned data Rama could not read.",
+        )
+        .with_details(error.to_string())
     })
 }
 
@@ -143,20 +166,25 @@ fn validate_owner_repo(owner: &str, repo: &str) -> CoreResult<()> {
             && value.len() <= 100
             && value != "."
             && value != ".."
-            && value.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.')
-            })
+            && value
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
     };
     if !valid_segment(owner) || !valid_segment(repo) {
-        return Err(CoreError::invalid("Choose a valid GitHub owner and repository."));
+        return Err(CoreError::invalid(
+            "Choose a valid GitHub owner and repository.",
+        ));
     }
     Ok(())
 }
 
 fn authenticated_token() -> CoreResult<String> {
     github_auth::access_token()?.ok_or_else(|| {
-        CoreError::new(ErrorKind::Authentication, "Connect a GitHub account to use cloud operations.")
-            .with_actions(["Use Connect GitHub Account in the GitHub tab"])
+        CoreError::new(
+            ErrorKind::Authentication,
+            "Connect a GitHub account to use cloud operations.",
+        )
+        .with_actions(["Use Connect GitHub Account in the GitHub tab"])
     })
 }
 
@@ -197,27 +225,36 @@ pub async fn start_device_flow() -> CoreResult<DeviceFlowResponse> {
     let response = client
         .post(DEVICE_CODE_URL)
         .header(ACCEPT, "application/json")
-        .form(&[
-            ("client_id", CLIENT_ID),
-            ("scope", DEVICE_SCOPE),
-        ])
+        .form(&[("client_id", CLIENT_ID), ("scope", DEVICE_SCOPE)])
         .send()
         .await
         .map_err(|error| {
-            CoreError::new(ErrorKind::Network, "Could not start GitHub device authorization.")
-                .with_details(error.to_string())
+            CoreError::new(
+                ErrorKind::Network,
+                "Could not start GitHub device authorization.",
+            )
+            .with_details(error.to_string())
         })?;
     let status = response.status();
     if !status.is_success() {
-        return Err(api_error(status, "GitHub rejected the device authorization request."));
+        return Err(api_error(
+            status,
+            "GitHub rejected the device authorization request.",
+        ));
     }
     let wire: DeviceFlowWire = response.json().await.map_err(|error| {
-        CoreError::new(ErrorKind::GitHubApi, "GitHub returned an invalid device authorization response.")
-            .with_details(error.to_string())
+        CoreError::new(
+            ErrorKind::GitHubApi,
+            "GitHub returned an invalid device authorization response.",
+        )
+        .with_details(error.to_string())
     })?;
     if wire.device_code.len() < 16
         || wire.device_code.len() > 256
-        || !wire.device_code.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        || !wire
+            .device_code
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric())
         || wire.user_code.len() > 32
         || wire.expires_in == 0
     {
@@ -226,9 +263,9 @@ pub async fn start_device_flow() -> CoreResult<DeviceFlowResponse> {
             "GitHub returned an invalid device authorization code.",
         ));
     }
-    let verification_uri = wire.verification_uri.unwrap_or_else(|| {
-        "https://github.com/login/device".to_string()
-    });
+    let verification_uri = wire
+        .verification_uri
+        .unwrap_or_else(|| "https://github.com/login/device".to_string());
     if verification_uri != "https://github.com/login/device" {
         return Err(CoreError::new(
             ErrorKind::GitHubApi,
@@ -253,7 +290,9 @@ pub async fn poll_device_flow(
         || device_code.len() > 256
         || !device_code.bytes().all(|byte| byte.is_ascii_alphanumeric())
     {
-        return Err(CoreError::invalid("The GitHub device authorization code is invalid."));
+        return Err(CoreError::invalid(
+            "The GitHub device authorization code is invalid.",
+        ));
     }
     let client = http_client()?;
     let interval = requested_interval.clamp(1, 900);
@@ -285,16 +324,25 @@ pub async fn poll_device_flow(
             .send()
             .await
             .map_err(|error| {
-                CoreError::new(ErrorKind::Network, "Could not check GitHub device authorization.")
-                    .with_details(error.to_string())
+                CoreError::new(
+                    ErrorKind::Network,
+                    "Could not check GitHub device authorization.",
+                )
+                .with_details(error.to_string())
             })?;
         let status = response.status();
         if !status.is_success() {
-            return Err(api_error(status, "GitHub could not complete device authorization."));
+            return Err(api_error(
+                status,
+                "GitHub could not complete device authorization.",
+            ));
         }
         let result: TokenWire = response.json().await.map_err(|error| {
-            CoreError::new(ErrorKind::GitHubApi, "GitHub returned an invalid device-token response.")
-                .with_details(error.to_string())
+            CoreError::new(
+                ErrorKind::GitHubApi,
+                "GitHub returned an invalid device-token response.",
+            )
+            .with_details(error.to_string())
         })?;
         if let Some(token) = result.access_token.filter(|value| !value.is_empty()) {
             // Verify the token and account before persisting credentials.
@@ -349,10 +397,13 @@ pub async fn poll_device_flow(
 }
 
 async fn user_with_token(client: &Client, token: &str) -> CoreResult<GitHubUser> {
-    let response = api_get(client, token, "/user").send().await.map_err(|error| {
-        CoreError::new(ErrorKind::Network, "Could not verify the GitHub account.")
-            .with_details(error.to_string())
-    })?;
+    let response = api_get(client, token, "/user")
+        .send()
+        .await
+        .map_err(|error| {
+            CoreError::new(ErrorKind::Network, "Could not verify the GitHub account.")
+                .with_details(error.to_string())
+        })?;
     response_json(response).await
 }
 
@@ -371,15 +422,21 @@ async fn refresh_access_token(client: &Client) -> CoreResult<Option<String>> {
         .send()
         .await
         .map_err(|error| {
-            CoreError::new(ErrorKind::Network, "Could not refresh GitHub authorization.")
-                .with_details(error.to_string())
+            CoreError::new(
+                ErrorKind::Network,
+                "Could not refresh GitHub authorization.",
+            )
+            .with_details(error.to_string())
         })?;
     if !response.status().is_success() {
         return Ok(None);
     }
     let result: TokenWire = response.json().await.map_err(|error| {
-        CoreError::new(ErrorKind::GitHubApi, "GitHub returned an invalid refresh response.")
-            .with_details(error.to_string())
+        CoreError::new(
+            ErrorKind::GitHubApi,
+            "GitHub returned an invalid refresh response.",
+        )
+        .with_details(error.to_string())
     })?;
     let Some(access) = result.access_token.filter(|value| !value.is_empty()) else {
         return Ok(None);
@@ -493,12 +550,14 @@ pub async fn create_repository(
         || name.len() > 100
         || name == "."
         || name == ".."
-        || !name.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.')
-        })
+        || !name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
         || description.is_some_and(|value| value.len() > 350 || value.contains('\0'))
     {
-        return Err(CoreError::invalid("Enter a valid GitHub repository name and description."));
+        return Err(CoreError::invalid(
+            "Enter a valid GitHub repository name and description.",
+        ));
     }
     #[derive(Serialize)]
     struct Request<'a> {
@@ -523,8 +582,11 @@ pub async fn create_repository(
         .send()
         .await
         .map_err(|error| {
-            CoreError::new(ErrorKind::Network, "Could not create the GitHub repository.")
-                .with_details(error.to_string())
+            CoreError::new(
+                ErrorKind::Network,
+                "Could not create the GitHub repository.",
+            )
+            .with_details(error.to_string())
         })?;
     let repo: RepositoryWire = response_json(response).await?;
     Ok(repo.into())
@@ -609,7 +671,9 @@ pub async fn list_pull_requests(
 ) -> CoreResult<Vec<GitHubPullRequest>> {
     validate_owner_repo(owner, repo)?;
     if !matches!(state, "open" | "closed" | "all") {
-        return Err(CoreError::invalid("Choose open, closed or all for pull-request state."));
+        return Err(CoreError::invalid(
+            "Choose open, closed or all for pull-request state.",
+        ));
     }
     let token = authenticated_token()?;
     let client = http_client()?;
@@ -641,7 +705,9 @@ pub async fn create_pull_request(
         || base.chars().any(char::is_control)
         || body.len() > 65_536
     {
-        return Err(CoreError::invalid("Enter a valid title, description and head/base branch pair."));
+        return Err(CoreError::invalid(
+            "Enter a valid title, description and head/base branch pair.",
+        ));
     }
     #[derive(Serialize)]
     struct Request<'a> {
@@ -668,8 +734,11 @@ pub async fn create_pull_request(
         .send()
         .await
         .map_err(|error| {
-            CoreError::new(ErrorKind::Network, "Could not create the GitHub pull request.")
-                .with_details(error.to_string())
+            CoreError::new(
+                ErrorKind::Network,
+                "Could not create the GitHub pull request.",
+            )
+            .with_details(error.to_string())
         })?;
     let pr: PullRequestWire = response_json(response).await?;
     Ok(pr.into())
@@ -691,7 +760,9 @@ pub async fn merge_pull_request(
 ) -> CoreResult<MergeResult> {
     validate_owner_repo(owner, repo)?;
     if number == 0 || !matches!(merge_method, "merge" | "squash" | "rebase") {
-        return Err(CoreError::invalid("Choose a valid pull request and merge method."));
+        return Err(CoreError::invalid(
+            "Choose a valid pull request and merge method.",
+        ));
     }
     #[derive(Serialize)]
     struct Request<'a> {
@@ -707,7 +778,9 @@ pub async fn merge_pull_request(
     let token = authenticated_token()?;
     let client = http_client()?;
     let response = client
-        .put(format!("{API_BASE}/repos/{owner}/{repo}/pulls/{number}/merge"))
+        .put(format!(
+            "{API_BASE}/repos/{owner}/{repo}/pulls/{number}/merge"
+        ))
         .bearer_auth(token)
         .header(ACCEPT, "application/vnd.github+json")
         .header("X-GitHub-Api-Version", API_VERSION)
@@ -718,8 +791,11 @@ pub async fn merge_pull_request(
         .send()
         .await
         .map_err(|error| {
-            CoreError::new(ErrorKind::Network, "Could not merge the GitHub pull request.")
-                .with_details(error.to_string())
+            CoreError::new(
+                ErrorKind::Network,
+                "Could not merge the GitHub pull request.",
+            )
+            .with_details(error.to_string())
         })?;
     let merged: ResponseBody = response_json(response).await?;
     Ok(MergeResult {
@@ -817,10 +893,14 @@ impl From<IssueWire> for GitHubIssue {
             html_url: issue.html_url,
             body: issue.body,
             user: issue.user,
-            labels: issue.labels.into_iter().map(|label| GitHubLabel {
-                name: label.name,
-                color: label.color,
-            }).collect(),
+            labels: issue
+                .labels
+                .into_iter()
+                .map(|label| GitHubLabel {
+                    name: label.name,
+                    color: label.color,
+                })
+                .collect(),
             created_at: issue.created_at,
         }
     }
@@ -879,32 +959,37 @@ struct WorkflowRunWire {
     run_number: u64,
 }
 
-pub async fn list_workflow_runs(
-    owner: &str,
-    repo: &str,
-) -> CoreResult<Vec<GitHubWorkflowRun>> {
+pub async fn list_workflow_runs(owner: &str, repo: &str) -> CoreResult<Vec<GitHubWorkflowRun>> {
     validate_owner_repo(owner, repo)?;
     let token = authenticated_token()?;
     let client = http_client()?;
-    let response = api_get(&client, &token, &format!("/repos/{owner}/{repo}/actions/runs?per_page=50"))
-        .send()
-        .await
-        .map_err(|error| {
-            CoreError::new(ErrorKind::Network, "Could not load GitHub Actions runs.")
-                .with_details(error.to_string())
-        })?;
+    let response = api_get(
+        &client,
+        &token,
+        &format!("/repos/{owner}/{repo}/actions/runs?per_page=50"),
+    )
+    .send()
+    .await
+    .map_err(|error| {
+        CoreError::new(ErrorKind::Network, "Could not load GitHub Actions runs.")
+            .with_details(error.to_string())
+    })?;
     let body: WorkflowRunsWire = response_json(response).await?;
-    Ok(body.workflow_runs.into_iter().map(|run| GitHubWorkflowRun {
-        id: run.id,
-        name: run.name,
-        display_title: run.display_title,
-        head_branch: run.head_branch,
-        event: run.event,
-        status: run.status,
-        conclusion: run.conclusion,
-        html_url: run.html_url,
-        created_at: run.created_at,
-        updated_at: run.updated_at,
-        run_number: run.run_number,
-    }).collect())
+    Ok(body
+        .workflow_runs
+        .into_iter()
+        .map(|run| GitHubWorkflowRun {
+            id: run.id,
+            name: run.name,
+            display_title: run.display_title,
+            head_branch: run.head_branch,
+            event: run.event,
+            status: run.status,
+            conclusion: run.conclusion,
+            html_url: run.html_url,
+            created_at: run.created_at,
+            updated_at: run.updated_at,
+            run_number: run.run_number,
+        })
+        .collect())
 }

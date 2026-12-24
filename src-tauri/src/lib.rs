@@ -4,15 +4,15 @@
 //! lives in the `rama-core` crate; this crate only wires it to Tauri.
 
 mod commands;
+mod events;
 mod github_auth;
 #[path = "github_oauth.rs"]
 mod github_oauth_service;
-mod events;
 mod state;
 
 use commands::{
-    advanced, branches, commits, environment, files, github, github_cli, github_oauth, health, history, journal,
-    recovery, remotes, repository, stashes, status, sync, tags, worktrees,
+    advanced, branches, commits, environment, files, github, github_cli, github_oauth, health,
+    history, journal, recovery, remotes, repository, stashes, status, sync, tags, worktrees,
 };
 use state::AppContext;
 use tauri::Manager;

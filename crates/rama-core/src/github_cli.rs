@@ -128,22 +128,24 @@ pub fn parse_remote_url(url: &str) -> Option<RemoteUrlInfo> {
         let rest = rest.strip_prefix("git@").unwrap_or(rest);
         let (host, path) = rest.split_once('/')?;
         (host.split('@').next_back().unwrap_or(host), path, true)
-    } else if let Some(rest) = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://")) {
+    } else if let Some(rest) = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))
+    {
         let (host, path) = rest.split_once('/')?;
         (host.rsplit('@').next().unwrap_or(host), path, false)
     } else {
         return None;
     };
 
-    let path = path.split(|character| character == '?' || character == '#').next().unwrap_or(path);
+    let path = path
+        .split(|character| character == '?' || character == '#')
+        .next()
+        .unwrap_or(path);
     let path = path.trim_end_matches('/');
     let path = path.strip_suffix(".git").unwrap_or(path);
     let (owner, repo_name) = path.split_once('/')?;
-    if hostname.is_empty()
-        || owner.is_empty()
-        || repo_name.is_empty()
-        || repo_name.contains('/')
-    {
+    if hostname.is_empty() || owner.is_empty() || repo_name.is_empty() || repo_name.contains('/') {
         return None;
     }
     Some(RemoteUrlInfo {
@@ -1068,7 +1070,6 @@ pub async fn open_terminal(repo_path: &Path) -> CoreResult<()> {
     }
 }
 
-
 #[cfg(test)]
 mod remote_url_tests {
     use super::parse_remote_url;
@@ -1094,7 +1095,8 @@ mod remote_url_tests {
 
     #[test]
     fn credential_bearing_https_remotes_are_redacted() {
-        let remote = parse_remote_url("https://user:secret-token@github.com/owner/repo.git").unwrap();
+        let remote =
+            parse_remote_url("https://user:secret-token@github.com/owner/repo.git").unwrap();
         assert_eq!(remote.hostname, "github.com");
         assert!(!remote.full_url.contains("secret-token"));
     }

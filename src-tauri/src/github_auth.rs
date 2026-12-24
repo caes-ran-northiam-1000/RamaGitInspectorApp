@@ -21,7 +21,9 @@ fn keychain_entry(account: &str) -> CoreResult<keyring::Entry> {
 
 pub fn store_tokens(access_token: &str, refresh_token: Option<&str>) -> CoreResult<()> {
     if access_token.trim().is_empty() || access_token.len() > 16_384 {
-        return Err(CoreError::invalid("GitHub returned an invalid access token."));
+        return Err(CoreError::invalid(
+            "GitHub returned an invalid access token.",
+        ));
     }
     #[cfg(target_os = "macos")]
     {
@@ -201,9 +203,13 @@ mod tests {
     #[test]
     fn recognizes_only_github_https_remotes_for_token_auth() {
         assert!(is_github_https_remote("https://github.com/octo/repo.git"));
-        assert!(is_github_https_remote("https://github.com:443/octo/repo.git"));
+        assert!(is_github_https_remote(
+            "https://github.com:443/octo/repo.git"
+        ));
         assert!(!is_github_https_remote("git@github.com:octo/repo.git"));
         assert!(!is_github_https_remote("https://gitlab.com/octo/repo.git"));
-        assert!(!is_github_https_remote("https://github.com.evil.invalid/octo/repo.git"));
+        assert!(!is_github_https_remote(
+            "https://github.com.evil.invalid/octo/repo.git"
+        ));
     }
 }

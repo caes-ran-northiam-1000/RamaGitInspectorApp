@@ -5,8 +5,8 @@ use super::CmdResult;
 use crate::events;
 use crate::github_auth;
 use crate::state::AppContext;
-use rama_core::sync::{self, PullStrategy};
 use rama_core::remotes;
+use rama_core::sync::{self, PullStrategy};
 use std::path::PathBuf;
 use tauri::{AppHandle, State};
 
@@ -38,14 +38,22 @@ async fn askpass_env_for_upstream(
     state: &AppContext,
     repo: &std::path::Path,
 ) -> CmdResult<Vec<(String, String)>> {
-    let upstream = state.runner.run_with(
-        repo,
-        &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"],
-        rama_core::runner::RunOptions {
-            allow_failure: true,
-            ..Default::default()
-        },
-    ).await?;
+    let upstream = state
+        .runner
+        .run_with(
+            repo,
+            &[
+                "rev-parse",
+                "--abbrev-ref",
+                "--symbolic-full-name",
+                "@{upstream}",
+            ],
+            rama_core::runner::RunOptions {
+                allow_failure: true,
+                ..Default::default()
+            },
+        )
+        .await?;
     let remote = upstream.stdout.trim().split_once('/').map(|(name, _)| name);
     askpass_env_for_remote(state, repo, remote).await
 }

@@ -115,7 +115,15 @@ pub async fn github_migration_plan(
         use_ssh: target.use_ssh,
     })?;
     // HTTPS GitHub targets use the per-process Keychain-backed askpass helper.
-    migration::plan(&state.runner, &path, &url, &strategy, &refs, github_auth::git_askpass_env_for_url(&url)?).await
+    migration::plan(
+        &state.runner,
+        &path,
+        &url,
+        &strategy,
+        &refs,
+        github_auth::git_askpass_env_for_url(&url)?,
+    )
+    .await
 }
 
 #[derive(Debug, Deserialize)]
@@ -160,8 +168,15 @@ pub async fn github_migrate(
         request.backup_previous,
     )
     .await?;
-    let plan =
-        migration::plan(&state.runner, &path, &url, &request.strategy, &request.refs, env.clone()).await?;
+    let plan = migration::plan(
+        &state.runner,
+        &path,
+        &url,
+        &request.strategy,
+        &request.refs,
+        env.clone(),
+    )
+    .await?;
     let sink = |line: &str| events::progress(&app, &request.op_id, line);
     let pushed = migration::push_refs(
         &state.runner,
