@@ -351,6 +351,38 @@ async fn user_with_token(client: &Client, token: &str) -> CoreResult<GitHubUser>
     response_json(response).await
 }
 
+async fn refresh_access_token(client: &Client) -> CoreResult<Option<String>> {
+    let Some(refresh) = github_auth::refresh_token()? else {
+        return Ok(None);
+    };
+    let response = client
+        .post(TOKEN_URL)
+        .header(ACCEPT, "application/json")
+        .form(&[
+            ("client_id", CLIENT_ID),
+            ("grant_type", "refresh_token"),
+            ("refresh_token", refresh.as_str()),
+        ])
+        .send()
+        .await
+        .map_err(|error| {
+            CoreError::new(ErrorKind::Network, "Could not refresh GitHub authorization.")
+                .with_details(error.to_string())
+        })?;
+    if !response.status().is_success() {
+        return Ok(None);
+    }
+    let result: TokenWire = response.json().await.map_err(|error| {
+        CoreError::new(ErrorKind::GitHubApi, "GitHub returned an invalid refresh response.")
+            .with_details(error.to_string())
+    })?;
+    let Some(access) = result.access_token.filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    github_auth::store_tokens(&access, result.refresh_token.as_deref())?;
+    Ok(Some(access))
+}
+
 pub async fn check_auth() -> CoreResult<Option<GitHubUser>> {
     let Some(token) = github_auth::access_token()? else {
         return Ok(None);
@@ -359,8 +391,19 @@ pub async fn check_auth() -> CoreResult<Option<GitHubUser>> {
     match user_with_token(&client, &token).await {
         Ok(user) => Ok(Some(user)),
         Err(error) if error.kind == ErrorKind::Authentication => {
-            github_auth::logout()?;
-            Ok(None)
+            if let Some(refreshed) = refresh_access_token(&client).await? {
+                match user_with_token(&client, &refreshed).await {
+                    Ok(user) => Ok(Some(user)),
+                    Err(second) if second.kind == ErrorKind::Authentication => {
+                        github_auth::logout()?;
+                        Ok(None)
+                    }
+                    Err(second) => Err(second),
+                }
+            } else {
+                github_auth::logout()?;
+                Ok(None)
+            }
         }
         Err(error) => Err(error),
     }
@@ -400,7 +443,7 @@ struct RepositoryWire {
 }
 
 #[derive(Debug, Deserialize)]
-struct ActorWire {
+pub struct ActorWire {
     login: String,
     #[serde(default)]
     avatar_url: Option<String>,

@@ -95,12 +95,15 @@ pub async fn list_remote_refs(
     runner: &GitRunner,
     repo: &Path,
     url: &str,
+    env: Vec<(String, String)>,
 ) -> CoreResult<Vec<(String, String)>> {
     reject_option_like(url, "remote URL")?;
     crate::sync::validate_remote_url(url)?;
-    let out = runner
-        .run(repo, &["ls-remote", "--refs", "--", url])
-        .await?;
+    let out = runner.run_with(
+        repo,
+        &["ls-remote", "--refs", "--", url],
+        RunOptions { env, ..Default::default() },
+    ).await?;
     Ok(out
         .stdout
         .lines()
@@ -136,6 +139,7 @@ pub async fn plan(
     url: &str,
     strategy: &RemoteStrategy,
     selected_refs: &[String],
+    env: Vec<(String, String)>,
 ) -> CoreResult<MigrationPlan> {
     reject_option_like(url, "remote URL")?;
     let url = url.to_string();
@@ -154,7 +158,7 @@ pub async fn plan(
         .await?;
     let previous_origin_url = (previous.exit_code == 0).then(|| previous.stdout.trim().to_string());
 
-    let remote = list_remote_refs(runner, repo, &url).await?;
+    let remote = list_remote_refs(runner, repo, &url, env.clone()).await?;
     let locals = local_refs(runner, repo).await?;
 
     let mut blockers = Vec::new();
@@ -314,6 +318,7 @@ pub async fn push_refs(
     plan: &MigrationPlan,
     op_id: Option<String>,
     progress: Option<ProgressFn<'_>>,
+    env: Vec<(String, String)>,
 ) -> CoreResult<usize> {
     if !plan.blockers.is_empty() {
         return Err(
@@ -341,6 +346,7 @@ pub async fn push_refs(
             RunOptions {
                 op_id,
                 progress,
+                env,
                 ..Default::default()
             },
         )
@@ -360,8 +366,9 @@ pub async fn verify(
     runner: &GitRunner,
     repo: &Path,
     plan: &MigrationPlan,
+    env: Vec<(String, String)>,
 ) -> CoreResult<VerifyReport> {
-    let remote: HashMap<String, String> = list_remote_refs(runner, repo, &plan.target_url)
+    let remote: HashMap<String, String> = list_remote_refs(runner, repo, &plan.target_url, env)
         .await?
         .into_iter()
         .map(|(oid, name)| (name, oid))

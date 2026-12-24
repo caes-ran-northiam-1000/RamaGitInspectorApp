@@ -4,6 +4,7 @@
 
 use super::CmdResult;
 use crate::events;
+use crate::github_auth;
 use crate::state::AppContext;
 use rama_core::github::collaboration::{
     CreatedIssue, CreatedPullRequest, GitHubIssue, GitHubPullRequest, GitHubRepository,
@@ -151,6 +152,7 @@ pub async fn github_migrate(
         use_ssh: request.target.use_ssh,
     })?;
 
+    let env = github_auth::git_askpass_env_for_url(&url)?;
     let remote = migration::configure_remote(
         &state.runner,
         &path,
@@ -160,7 +162,7 @@ pub async fn github_migrate(
     )
     .await?;
     let plan =
-        migration::plan(&state.runner, &path, &url, &request.strategy, &request.refs).await?;
+        migration::plan(&state.runner, &path, &url, &request.strategy, &request.refs, env.clone()).await?;
     let sink = |line: &str| events::progress(&app, &request.op_id, line);
     let pushed = migration::push_refs(
         &state.runner,
@@ -169,9 +171,10 @@ pub async fn github_migrate(
         &plan,
         Some(request.op_id.clone()),
         Some(&sink),
+        env.clone(),
     )
     .await?;
-    let verify = migration::verify(&state.runner, &path, &plan).await?;
+    let verify = migration::verify(&state.runner, &path, &plan, env).await?;
     events::repo_changed(&app, &repo);
     Ok(MigrationResult {
         remote,

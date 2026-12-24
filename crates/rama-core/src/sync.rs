@@ -168,6 +168,7 @@ pub async fn clone_repo(
     depth: Option<u32>,
     op_id: Option<String>,
     progress: Option<ProgressFn<'_>>,
+    env: Vec<(String, String)>,
 ) -> CoreResult<PathBuf> {
     validate_remote_url(url)?;
     if name.is_empty() || name.contains('/') || name == "." || name == ".." || name.starts_with('-')
@@ -204,6 +205,7 @@ pub async fn clone_repo(
             RunOptions {
                 op_id,
                 progress,
+                env,
                 ..Default::default()
             },
         )

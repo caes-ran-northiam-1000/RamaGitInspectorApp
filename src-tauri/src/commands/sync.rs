@@ -3,10 +3,52 @@
 
 use super::CmdResult;
 use crate::events;
+use crate::github_auth;
 use crate::state::AppContext;
 use rama_core::sync::{self, PullStrategy};
+use rama_core::remotes;
 use std::path::PathBuf;
 use tauri::{AppHandle, State};
+
+async fn askpass_env_for_remote(
+    state: &AppContext,
+    repo: &std::path::Path,
+    remote_name: Option<&str>,
+) -> CmdResult<Vec<(String, String)>> {
+    let configured = remotes::list(&state.runner, repo).await?;
+    for remote in configured {
+        if remote_name.is_some_and(|name| name != remote.name) {
+            continue;
+        }
+        let env = github_auth::git_askpass_env_for_url(&remote.fetch_url)?;
+        if !env.is_empty() {
+            return Ok(env);
+        }
+        if let Some(push_url) = remote.push_url {
+            let env = github_auth::git_askpass_env_for_url(&push_url)?;
+            if !env.is_empty() {
+                return Ok(env);
+            }
+        }
+    }
+    Ok(Vec::new())
+}
+
+async fn askpass_env_for_upstream(
+    state: &AppContext,
+    repo: &std::path::Path,
+) -> CmdResult<Vec<(String, String)>> {
+    let upstream = state.runner.run_with(
+        repo,
+        &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"],
+        rama_core::runner::RunOptions {
+            allow_failure: true,
+            ..Default::default()
+        },
+    ).await?;
+    let remote = upstream.stdout.trim().split_once('/').map(|(name, _)| name);
+    askpass_env_for_remote(state, repo, remote).await
+}
 
 fn progress_sink(app: &AppHandle, op_id: String) -> impl Fn(&str) + Send + Sync + '_ {
     move |line: &str| events::progress(app, &op_id, line)
@@ -28,6 +70,7 @@ pub async fn fetch_remote(
 ) -> CmdResult<()> {
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
+    let env = askpass_env_for_remote(&state, &path, remote.as_deref()).await?;
     let sink = progress_sink(&app, op_id.clone());
     let result = sync::fetch(
         &state.runner,
@@ -36,7 +79,7 @@ pub async fn fetch_remote(
         prune,
         Some(op_id),
         Some(&sink),
-        vec![],
+        env,
     )
     .await;
     events::repo_changed(&app, &repo);
@@ -53,6 +96,7 @@ pub async fn pull_branch(
 ) -> CmdResult<()> {
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
+    let env = askpass_env_for_upstream(&state, &path).await?;
     let sink = progress_sink(&app, op_id.clone());
     let result = sync::pull(
         &state.runner,
@@ -60,7 +104,7 @@ pub async fn pull_branch(
         strategy,
         Some(op_id),
         Some(&sink),
-        vec![],
+        env,
     )
     .await;
     events::repo_changed(&app, &repo);
@@ -80,6 +124,7 @@ pub async fn push_branch(
 ) -> CmdResult<()> {
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
+    let env = askpass_env_for_remote(&state, &path, Some(&remote)).await?;
     let sink = progress_sink(&app, op_id.clone());
     let result = sync::push(
         &state.runner,
@@ -89,7 +134,7 @@ pub async fn push_branch(
         set_upstream,
         Some(op_id),
         Some(&sink),
-        vec![],
+        env,
     )
     .await;
     events::repo_changed(&app, &repo);
@@ -109,6 +154,7 @@ pub async fn clone_repository(
     op_id: String,
 ) -> CmdResult<String> {
     let parent_path = PathBuf::from(&parent);
+    let env = github_auth::git_askpass_env_for_url(&url)?;
     let sink = progress_sink(&app, op_id.clone());
     let dest = sync::clone_repo(
         &state.runner,
@@ -118,6 +164,7 @@ pub async fn clone_repository(
         depth,
         Some(op_id),
         Some(&sink),
+        env,
     )
     .await?;
     Ok(dest.to_string_lossy().into_owned())

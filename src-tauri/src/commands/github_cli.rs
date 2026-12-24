@@ -2,6 +2,7 @@
 
 use super::CmdResult;
 use crate::events;
+use crate::github_auth;
 use crate::state::AppContext;
 use rama_core::github_cli::{
     self, AuthStatus, GhAccount, GhCliInfo, GhRepoInfo, GitHubWorkspaceState, RemoteUrlInfo,
@@ -376,6 +377,8 @@ pub async fn git_push(
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
     branches::reject_option_like(&branch, "branch or refspec")?;
+    let remote_url = state.runner.run(&path, &["remote", "get-url", &remote]).await?;
+    let env = github_auth::git_askpass_env_for_url(remote_url.stdout.trim())?;
     sync::push(
         &state.runner,
         &path,
@@ -384,7 +387,7 @@ pub async fn git_push(
         false,
         None,
         None,
-        Vec::new(),
+        env,
     )
     .await?;
     events::repo_changed(&app, &repo);

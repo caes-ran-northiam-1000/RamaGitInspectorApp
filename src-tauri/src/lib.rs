@@ -10,7 +10,7 @@ mod events;
 mod state;
 
 use commands::{
-    advanced, branches, commits, environment, files, github, github_cli, health, history, journal,
+    advanced, branches, commits, environment, files, github, github_cli, github_oauth, health, history, journal,
     recovery, remotes, repository, stashes, status, sync, tags, worktrees,
 };
 use state::AppContext;
@@ -100,6 +100,19 @@ pub fn github_askpass_main(prompt: &str) -> i32 {\n    github_auth::askpass_main
             github::github_create_repository,
             github::github_migration_plan,
             github::github_migrate,
+            github_oauth::github_start_device_flow,
+            github_oauth::github_poll_token,
+            github_oauth::github_check_auth,
+            github_oauth::github_logout,
+            github_oauth::github_list_repos,
+            github_oauth::github_create_repo,
+            github_oauth::github_list_prs,
+            github_oauth::github_create_pr,
+            github_oauth::github_merge_pr,
+            github_oauth::github_list_branches,
+            github_oauth::github_list_issues,
+            github_oauth::github_list_workflow_runs,
+            github_oauth::github_clone_repo,
             github_cli::gh_cli_check,
             github_cli::gh_auth_status,
             github_cli::gh_list_accounts,
