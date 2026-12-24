@@ -7,6 +7,7 @@ use crate::github_auth;
 use crate::state::AppContext;
 use rama_core::sync::{self, PullStrategy};
 use rama_core::remotes;
+use rama_core::remotes;
 use std::path::PathBuf;
 use tauri::{AppHandle, State};
 

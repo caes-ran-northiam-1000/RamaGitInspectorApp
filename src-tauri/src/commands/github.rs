@@ -116,7 +116,7 @@ pub async fn github_migration_plan(
     })?;
     // ls-remote is performed by Git. Any required authentication comes from the
     // user's configured Git credential helper or SSH agent, not an app token.
-    migration::plan(&state.runner, &path, &url, &strategy, &refs).await
+    migration::plan(&state.runner, &path, &url, &strategy, &refs, github_auth::git_askpass_env_for_url(&url)?).await
 }
 
 #[derive(Debug, Deserialize)]
