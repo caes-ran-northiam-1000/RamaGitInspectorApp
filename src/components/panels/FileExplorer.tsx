@@ -18,6 +18,7 @@ function TreeNode({ node, selected, onSelect, depth = 0 }: {
         className={`file-tree-row ${node.isDirectory ? 'directory' : ''} ${!node.isDirectory && selected === node.path ? 'selected' : ''}`}
         onClick={() => node.isDirectory ? setExpanded((value) => !value) : onSelect(node.path)}
         title={node.path}
+        aria-label={node.isDirectory ? "Toggle folder " + node.path : "Open file " + node.path}
       >
         <span className="file-tree-indent" style={{ width: 16 + depth * 16 }} />
         <span className="file-tree-icon" aria-hidden="true">
