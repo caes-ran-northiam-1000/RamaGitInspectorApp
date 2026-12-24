@@ -26,7 +26,7 @@ Do not mark a workstream release-verified until the corresponding branch `1000` 
 - **Git engine (`crates/rama-core`):** runner with cancellation and redacted journal; status; diff;
   hunk and line-level staging; history; branches; tags; stashes (save selected paths, restore selected paths from a stash);
   remotes; worktrees; config; commits with hook detection; fetch, pull, push (no force); clone; backups and recovery patches;
-  GitHub device flow, repository creation, migration planner; conflict assistant (list, sides, take side, mark resolved);
+  GitHub CLI-backed repository collaboration, repository creation, migration planner; conflict assistant (list, sides, take side, mark resolved);
   interactive rebase (reorder, squash, fixup, drop, with HEAD backed up first); force-push-with-lease (typed confirmation,
   remote tip backed up first, refused if the remote moved); submodule status; Git LFS awareness; filesystem watcher (`notify`:
   FSEvents on macOS, inotify on Linux); first-run Git version check; in-progress operations (continue, skip a rebase commit,
@@ -43,7 +43,7 @@ Do not mark a workstream release-verified until the corresponding branch `1000` 
   (plan shown, no push), shortcut sheet, theme and density persistence.
 
 ## Written but not verified here
-- **GitHub live behaviour**: no `RAMA_GITHUB_CLIENT_ID` was available, so live github.com sign-in was not configured or exercised.
+- **GitHub live behaviour**: local GitHub CLI integration requires a separately authenticated `gh` session; this is not exercised by mocked tests.
 - **Manual dev-app flows**: watcher, stash restore, conflict assistant, rebase continue/skip/abort and
   force-push-with-lease are covered by Rust and mocked E2E tests, but the full interactive macOS workflow
   was not manually exercised with a test remote.
@@ -53,7 +53,7 @@ Do not mark a workstream release-verified until the corresponding branch `1000` 
   PNG; no 1024 x 1024 source PNG was supplied for `npx tauri icon`.
 - **FSEvents on macOS:** the watcher is tested on Linux (inotify). The same `notify` API selects FSEvents on macOS; confirm on a Mac.
 - **Playwright against the real app:** the specs run the real frontend with a scripted backend, not the Tauri binary.
-- **GitHub live behaviour:** no test contacts github.com.
+- **GitHub live behaviour:** automated E2E tests do not contact github.com; manual local-CLI smoke testing remains necessary.
 - **Signed release build:** `scripts/build-macos.sh` and `release.yml` have never run; they need Apple credentials.
 
 ## Remaining product work
@@ -64,7 +64,7 @@ Do not mark a workstream release-verified until the corresponding branch `1000` 
 - **Visual regression.** Automated accessibility/contrast checks exist, but there is no screenshot baseline suite covering both themes and both densities.
 
 ## Release tasks requiring maintainer environment or credentials
-- Run the optional Keychain round-trip test on a Mac with an interactive user keychain.
+- Run a manual GitHub CLI smoke test using a dedicated test account and repository.
 - Perform and verify a Developer ID signed/notarized build after the Apple Developer credentials and certificates are configured.
 - Set up the updater once a signing key and update host are available.
 

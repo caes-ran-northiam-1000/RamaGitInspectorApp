@@ -20,10 +20,6 @@ cargo clippy --workspace --all-targets -- -D warnings
 echo "\n== Rust workspace tests =="
 cargo test --workspace --all-targets
 
-if [[ "${RAMA_RUN_KEYCHAIN_TESTS:-0}" == "1" ]]; then
-  echo "\n== Optional macOS Keychain round-trip test =="
-  cargo test -p rama-core --test keychain -- --ignored
-fi
 
 echo "\n== TypeScript =="
 npm run typecheck

@@ -126,4 +126,3 @@ MIT. See `LICENSE`.
 - `npm test`: unit and component tests, including accessibility and contrast checks.
 - `npm run e2e`: Playwright specs in Chromium against a scripted backend. Set `PW_CHROME_PATH` to use an installed Chrome.
 - `cargo test --workspace --all-targets`: engine and Tauri-shell Rust tests.
-- `RAMA_RUN_KEYCHAIN_TESTS=1 npm run verify:local`: optional legacy keychain round-trip check on macOS only.
