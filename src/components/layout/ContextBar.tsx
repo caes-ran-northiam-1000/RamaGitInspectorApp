@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import { useSelectionStore } from "../../stores/selectionStore";
 import { useDialogStore } from "../../stores/dialogStore";
 import { useLayoutStore } from "../../stores/layoutStore";
-import { useStatus, repoKey } from "../../hooks/useRepository";
+import { useStatus, useRemotes, repoKey } from "../../hooks/useRepository";
 import { useCommand } from "../../hooks/useCommand";
 import { openRepository } from "../../services/git-api/repository";
 import { pickFolder, activateRepository } from "../../services/repoActions";
@@ -20,6 +20,7 @@ export function ContextBar() {
   const toggleInspector = useLayoutStore((s) => s.toggleInspector);
   const toggleSidebar = useLayoutStore((s) => s.toggleSidebar);
   const status = useStatus(repo);
+  const remotes = useRemotes(repo);
   const command = useCommand();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);

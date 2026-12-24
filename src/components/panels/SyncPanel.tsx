@@ -35,7 +35,6 @@ export function SyncPanel() {
   if (!repo || !syncMode || !panelOpen) return null;
 
   const localBranches = branches.data?.filter((b) => !b.is_remote) ?? [];
-  const remoteBranches = branches.data?.filter((b) => b.is_remote) ?? [];
 
   const handleFetch = async () => {
     const targetRemote = selectedRemote || remoteName;
@@ -48,7 +47,7 @@ export function SyncPanel() {
 
   const handlePush = async () => {
     const targetRemote = selectedRemote || remoteName;
-    const targetBranch = selectedBranch || branch?.head;
+    const targetBranch = selectedBranch || branch?.head || null;
     await operation(`Push to ${targetRemote}`, (opId) =>
       pushBranch(repo, targetRemote, targetBranch, !hasUpstream || setUpstream, opId)
     );
