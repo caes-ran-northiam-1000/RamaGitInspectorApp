@@ -169,8 +169,7 @@ async fn worktree_create_and_remove_are_available() {
     let canonical_path = std::fs::canonicalize(&path).unwrap();
     assert!(
         entries.iter().any(|item| {
-            std::fs::canonicalize(&item.path).ok().as_deref()
-                == Some(canonical_path.as_path())
+            std::fs::canonicalize(&item.path).ok().as_deref() == Some(canonical_path.as_path())
         }),
         "the worktree path reported by Git should resolve to the created directory"
     );
