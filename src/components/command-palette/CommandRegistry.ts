@@ -49,7 +49,7 @@ export function buildCommands(h: PaletteHandlers): PaletteCommand[] {
     { id: "inspector", label: "Toggle inspector", shortcut: "⌘I", needsRepo: false, run: h.toggleInspector },
     { id: "sidebar", label: "Toggle sidebar", shortcut: "⌘B", needsRepo: false, run: h.toggleSidebar },
     { id: "migrate", label: "Migrate or connect to GitHub…", needsRepo: true, run: h.migrate },
-    { id: "recovery", label: "Open Recovery Center", needsRepo: false, run: h.recovery },
+    { id: "recovery", label: "Open Recovery Center", needsRepo: true, run: h.recovery },
     { id: "journal", label: "Open Activity Journal", needsRepo: false, run: h.journal },
     { id: "settings", label: "Appearance settings", shortcut: "⌘,", needsRepo: false, run: h.settings },
     { id: "shortcuts", label: "Keyboard shortcuts", shortcut: "⌘/", needsRepo: false, run: h.shortcuts },

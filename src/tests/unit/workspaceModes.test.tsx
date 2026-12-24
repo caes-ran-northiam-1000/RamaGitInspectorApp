@@ -6,9 +6,10 @@ import { useLayoutStore } from "../../stores/layoutStore";
 describe("master workspace navigation", () => {
   beforeEach(() => { useLayoutStore.setState({ mode: "overview" }); });
   it("routes to primary repository workspaces", () => {
-    render(<WorkspaceNavigation mode="overview" hasRepository />);
+    const view = render(<WorkspaceNavigation mode="overview" hasRepository />);
     fireEvent.click(screen.getByRole("button", { name: "Compare" }));
     expect(useLayoutStore.getState().mode).toBe("compare");
+    view.rerender(<WorkspaceNavigation mode={useLayoutStore.getState().mode} hasRepository />);
     expect(screen.getByRole("button", { name: "Compare" })).toHaveAttribute("aria-current", "page");
     fireEvent.click(screen.getByRole("button", { name: "Git Management" }));
     expect(useLayoutStore.getState().mode).toBe("manage");
