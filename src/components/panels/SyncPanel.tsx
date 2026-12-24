@@ -123,7 +123,7 @@ function FetchContent({ remotes, selectedRemote, setSelectedRemote, onFetch }: a
         {remotes.length === 0 && <div className="sync-empty-state">No remotes configured.</div>}
         {remotes.map((remote: any) => (
           <label key={remote.name} className="sync-radio-item">
-            <input type="radio" name="remote" value={remote.name} checked={selectedRemote === remote.name} disabled={fetchAll} onChange={(event) => setSelectedRemote(event.target.value)} />
+            <input type="radio" name="remote" value={remote.name} checked={(selectedRemote || remotes[0]?.name) === remote.name} disabled={fetchAll} onChange={(event) => setSelectedRemote(event.target.value)} />
             <div className="sync-radio-content"><div className="sync-radio-label">{remote.name}</div><div className="sync-radio-sub">{baseName(remote.fetch_url)}</div></div>
           </label>
         ))}

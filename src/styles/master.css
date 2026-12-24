@@ -45,8 +45,8 @@
 .master-app .repository-tab-close { border:0; background:transparent; border-radius:0 9px 0 0; padding:5px 9px; color:var(--text-muted); }
 .master-app .master-body { display:grid; grid-template-columns:244px minmax(0,1fr); flex:1 1 auto; min-height:0; position:relative; overflow:hidden; }
 .master-app .master-body.nav-collapsed { grid-template-columns:0 minmax(0,1fr); }
-.master-app .master-body.inspector-open { grid-template-columns:244px minmax(0,1fr) 310px; }
-.master-app .master-body.nav-collapsed.inspector-open { grid-template-columns:0 minmax(0,1fr) 310px; }
+.master-app .master-body.inspector-open { grid-template-columns:244px minmax(0,1fr) var(--inspector-width,310px); }
+.master-app .master-body.nav-collapsed.inspector-open { grid-template-columns:0 minmax(0,1fr) var(--inspector-width,310px); }
 .workspace-nav { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; background:var(--bg-elevated); border-right:1px solid var(--border); transition:opacity .18s ease; }
 .nav-collapsed .workspace-nav { visibility:hidden; opacity:0; border:0; }
 .workspace-nav-brand { display:flex; align-items:center; gap:10px; padding:18px 16px 17px; border-bottom:1px solid var(--border); min-height:70px; }
@@ -217,12 +217,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .error-card { border-radius:12px; }
 @media (max-width:1150px) {
   .master-app .master-body { grid-template-columns:214px minmax(0,1fr); }
-  .master-app .master-body.inspector-open { grid-template-columns:214px minmax(0,1fr) 275px; }
+  .master-app .master-body.inspector-open { grid-template-columns:214px minmax(0,1fr) var(--inspector-width,275px); }
   .overview-metrics-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .overview-content-grid { grid-template-columns:minmax(0,1fr); }
 }
 @media (max-width:850px) {
-  .master-app .master-body,.master-app .master-body.inspector-open { grid-template-columns:190px minmax(0,1fr); }
+  .master-app .master-body { grid-template-columns:190px minmax(0,1fr); }
+  .master-app .master-body.inspector-open { grid-template-columns:190px minmax(0,1fr) var(--inspector-width,275px); }
   .master-app .master-body.nav-collapsed,.master-app .master-body.nav-collapsed.inspector-open { grid-template-columns:0 minmax(0,1fr); }
   .master-app .inspector.open { position:absolute; z-index:30; top:0; right:0; bottom:0; width:min(310px,88vw) !important; box-shadow:0 10px 40px rgba(0,0,0,.18); }
   .workspace-page-header { flex-direction:column; }

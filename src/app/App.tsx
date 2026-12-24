@@ -1,4 +1,4 @@
-import { useEffect, useMemo, lazy, Suspense, useState, useCallback } from "react";
+import { useEffect, useMemo, lazy, Suspense, useState, useCallback, type CSSProperties } from "react";
 import { ContextBar } from "../components/layout/ContextBar";
 import { InspectorDrawer } from "../components/layout/InspectorDrawer";
 import { RepositoryTabs } from "../components/layout/RepositoryTabs";
@@ -61,6 +61,7 @@ export default function App() {
   const mode = useLayoutStore((state) => state.mode);
   const sidebarOpen = useLayoutStore((state) => state.sidebarOpen);
   const inspectorOpen = useLayoutStore((state) => state.inspectorOpen);
+  const inspectorWidth = useLayoutStore((state) => state.inspectorWidth);
   const dialog = useDialogStore((state) => state.open);
   const show = useDialogStore((state) => state.show);
   const close = useDialogStore((state) => state.close);
@@ -190,7 +191,7 @@ export default function App() {
         <GitCheckBanner />
         <ContextBar />
         <RepositoryTabs />
-        <div className={"master-body" + (sidebarOpen ? "" : " nav-collapsed") + (inspectorOpen ? " inspector-open" : "") + (syncPanelOpen ? " sync-open" : "")}>
+        <div className={"master-body" + (sidebarOpen ? "" : " nav-collapsed") + (inspectorOpen ? " inspector-open" : "") + (syncPanelOpen ? " sync-open" : "")} style={{ "--inspector-width": inspectorWidth + "px" } as CSSProperties}>
           <WorkspaceNavigation mode={mode} hasRepository={Boolean(repo)} />
           <main id="main" className="main master-main" aria-label="Repository workspace">
             {repo ? (
