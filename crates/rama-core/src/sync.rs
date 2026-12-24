@@ -92,11 +92,7 @@ pub struct PullOptions<'a> {
     pub env: Vec<(String, String)>,
 }
 
-pub async fn pull(
-    runner: &GitRunner,
-    repo: &Path,
-    options: PullOptions<'_>,
-) -> CoreResult<()> {
+pub async fn pull(runner: &GitRunner, repo: &Path, options: PullOptions<'_>) -> CoreResult<()> {
     let PullOptions {
         strategy,
         remote,
