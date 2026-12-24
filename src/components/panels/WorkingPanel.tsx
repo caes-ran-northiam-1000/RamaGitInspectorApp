@@ -8,7 +8,7 @@ import { useDestructiveAction } from "../../hooks/useDestructiveAction";
 import { diffFile, discardFile, stagePaths, stageHunks, unstagePaths } from "../../services/git-api/status";
 import { readRepositoryFile } from "../../services/git-api/files";
 import { createCommit } from "../../services/git-api/commits";
-import { stashPaths, stageLines } from "../../services/git-api/advanced";
+import { stashHunks, stashPaths, stageLines } from "../../services/git-api/advanced";
 import { useDialogStore } from "../../stores/dialogStore";
 import { DiffViewer } from "../diff/DiffViewer";
 import { OperationBanner } from "./OperationBanner";
