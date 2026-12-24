@@ -189,19 +189,37 @@ async fn force_with_lease_overwrites_only_when_expectation_matches() {
     write(r, "mine.txt", "mine\n");
     git(r, &["add", "mine.txt"]);
     git(r, &["commit", "-q", "-m", "mine"]);
-    let stale =
-        sync::push_force_with_lease(&f.runner, r, "origin", "main", "main", &first, None, None, vec![])
-            .await;
+    let stale = sync::push_force_with_lease(
+        &f.runner,
+        r,
+        "origin",
+        "main",
+        "main",
+        &first,
+        None,
+        None,
+        vec![],
+    )
+    .await;
     assert!(stale.is_err(), "stale lease must be refused");
     assert!(git(&bare, &["rev-parse", "main"]).trim() != sha(r, "HEAD"));
 
     // Fetch the real remote tip, then the lease matches and the push goes through.
     git(r, &["fetch", "-q", "origin"]);
     let tip = sha(r, "origin/main");
-    let backup =
-        sync::push_force_with_lease(&f.runner, r, "origin", "main", "main", &tip, None, None, vec![])
-            .await
-            .unwrap();
+    let backup = sync::push_force_with_lease(
+        &f.runner,
+        r,
+        "origin",
+        "main",
+        "main",
+        &tip,
+        None,
+        None,
+        vec![],
+    )
+    .await
+    .unwrap();
     assert_eq!(git(&bare, &["rev-parse", "main"]).trim(), sha(r, "HEAD"));
     // The overwritten remote tip is preserved in a backup ref.
     assert_eq!(git(r, &["rev-parse", &backup]).trim(), tip);

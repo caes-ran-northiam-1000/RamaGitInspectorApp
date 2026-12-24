@@ -253,8 +253,12 @@ mod tests {
         assert!(!is_github_https_remote("git@github.com:octo/repo.git"));
         assert!(!is_github_https_remote("https://gitlab.com/octo/repo.git"));
         assert!(!is_github_https_remote("http://github.com/octo/repo.git"));
-        assert!(!is_github_https_remote("https://github.com:8443/octo/repo.git"));
-        assert!(!is_github_https_remote("https://user@github.com/octo/repo.git"));
+        assert!(!is_github_https_remote(
+            "https://github.com:8443/octo/repo.git"
+        ));
+        assert!(!is_github_https_remote(
+            "https://user@github.com/octo/repo.git"
+        ));
         assert!(!is_github_https_remote(
             "https://github.com.evil.invalid/octo/repo.git"
         ));

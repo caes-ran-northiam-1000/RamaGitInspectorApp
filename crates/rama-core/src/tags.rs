@@ -98,7 +98,10 @@ pub async fn push(
         .run_with(
             repo,
             &["push", remote, refspec.as_str()],
-            RunOptions { env, ..Default::default() },
+            RunOptions {
+                env,
+                ..Default::default()
+            },
         )
         .await?;
     Ok(())
@@ -119,7 +122,10 @@ pub async fn delete_remote(
         .run_with(
             repo,
             &["push", remote, refspec.as_str()],
-            RunOptions { env, ..Default::default() },
+            RunOptions {
+                env,
+                ..Default::default()
+            },
         )
         .await?;
     Ok(())

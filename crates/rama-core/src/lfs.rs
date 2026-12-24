@@ -118,10 +118,28 @@ pub async fn pull(
     }
     match remote {
         Some(remote) => {
-            runner.run_with(repo, &["lfs", "pull", remote], RunOptions { env, ..Default::default() }).await?;
+            runner
+                .run_with(
+                    repo,
+                    &["lfs", "pull", remote],
+                    RunOptions {
+                        env,
+                        ..Default::default()
+                    },
+                )
+                .await?;
         }
         None => {
-            runner.run_with(repo, &["lfs", "pull"], RunOptions { env, ..Default::default() }).await?;
+            runner
+                .run_with(
+                    repo,
+                    &["lfs", "pull"],
+                    RunOptions {
+                        env,
+                        ..Default::default()
+                    },
+                )
+                .await?;
         }
     }
     Ok(())
@@ -135,7 +153,16 @@ pub async fn push_all(
     env: Vec<(String, String)>,
 ) -> CoreResult<()> {
     validate_remote_name(remote)?;
-    runner.run_with(repo, &["lfs", "push", "--all", remote], RunOptions { env, ..Default::default() }).await?;
+    runner
+        .run_with(
+            repo,
+            &["lfs", "push", "--all", remote],
+            RunOptions {
+                env,
+                ..Default::default()
+            },
+        )
+        .await?;
     Ok(())
 }
 

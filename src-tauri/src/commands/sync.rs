@@ -40,7 +40,10 @@ pub(super) async fn askpass_env_for_push_remote(
     remote_name: &str,
 ) -> CmdResult<Vec<(String, String)>> {
     let configured = remotes::list(&state.runner, repo).await?;
-    let Some(remote) = configured.into_iter().find(|remote| remote.name == remote_name) else {
+    let Some(remote) = configured
+        .into_iter()
+        .find(|remote| remote.name == remote_name)
+    else {
         return Ok(Vec::new());
     };
     let url = remote.push_url.as_deref().unwrap_or(&remote.fetch_url);

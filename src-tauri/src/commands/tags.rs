@@ -1,8 +1,8 @@
+use super::sync::askpass_env_for_push_remote;
 use super::CmdResult;
 use crate::events;
 use crate::state::AppContext;
 use rama_core::tags::{self, TagInfo};
-use super::sync::askpass_env_for_push_remote;
 use tauri::{AppHandle, State};
 
 #[tauri::command]

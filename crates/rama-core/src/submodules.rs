@@ -87,7 +87,16 @@ pub async fn update(
         args.push(path.into());
     }
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-    runner.run_with(repo, &refs, RunOptions { env, ..Default::default() }).await?;
+    runner
+        .run_with(
+            repo,
+            &refs,
+            RunOptions {
+                env,
+                ..Default::default()
+            },
+        )
+        .await?;
     Ok(())
 }
 

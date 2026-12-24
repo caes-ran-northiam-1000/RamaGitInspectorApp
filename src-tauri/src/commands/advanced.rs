@@ -12,7 +12,10 @@ use rama_core::submodules::{self, SubmoduleEntry};
 use rama_core::{stashes, sync};
 use tauri::{AppHandle, State};
 
-use super::sync::{askpass_env_for_push_remote, askpass_env_for_remote, askpass_env_for_submodules, progress_sink_for};
+use super::sync::{
+    askpass_env_for_push_remote, askpass_env_for_remote, askpass_env_for_submodules,
+    progress_sink_for,
+};
 
 #[tauri::command]
 pub async fn conflicts_list(state: State<'_, AppContext>, repo: String) -> CmdResult<Vec<String>> {
