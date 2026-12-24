@@ -2,7 +2,6 @@
 
 use super::CmdResult;
 use crate::commands::sync::progress_sink_for;
-use crate::github_auth;
 use crate::github_oauth_service as service;
 use crate::state::AppContext;
 use rama_core::sync::{self, CloneOptions};
