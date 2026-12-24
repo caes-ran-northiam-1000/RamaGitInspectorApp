@@ -18,8 +18,7 @@ async fn command(runner: &GitRunner, repo: &Path, args: &[&str]) -> CoreResult<S
 }
 
 pub async fn status(runner: &GitRunner, repo: &Path) -> CoreResult<BisectStatus> {
-    let bisect_start =
-        command(runner, repo, &["rev-parse", "--git-path", "BISECT_START"]).await?;
+    let bisect_start = command(runner, repo, &["rev-parse", "--git-path", "BISECT_START"]).await?;
     let bisect_start = PathBuf::from(bisect_start);
     let bisect_start = if bisect_start.is_absolute() {
         bisect_start
