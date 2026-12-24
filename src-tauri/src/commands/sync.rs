@@ -34,6 +34,19 @@ pub(super) async fn askpass_env_for_remote(
     Ok(Vec::new())
 }
 
+pub(super) async fn askpass_env_for_push_remote(
+    state: &AppContext,
+    repo: &std::path::Path,
+    remote_name: &str,
+) -> CmdResult<Vec<(String, String)>> {
+    let configured = remotes::list(&state.runner, repo).await?;
+    let Some(remote) = configured.into_iter().find(|remote| remote.name == remote_name) else {
+        return Ok(Vec::new());
+    };
+    let url = remote.push_url.as_deref().unwrap_or(&remote.fetch_url);
+    github_auth::git_askpass_env_for_url(url)
+}
+
 async fn askpass_env_for_upstream(
     state: &AppContext,
     repo: &std::path::Path,
@@ -166,7 +179,7 @@ pub async fn push_branch(
 ) -> CmdResult<()> {
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
-    let env = askpass_env_for_remote(&state, &path, Some(&remote)).await?;
+    let env = askpass_env_for_push_remote(&state, &path, &remote).await?;
     let sink = progress_sink(&app, op_id.clone());
     let result = sync::push(
         &state.runner,

@@ -12,7 +12,7 @@ use rama_core::submodules::{self, SubmoduleEntry};
 use rama_core::{stashes, sync};
 use tauri::{AppHandle, State};
 
-use super::sync::{askpass_env_for_remote, askpass_env_for_submodules, progress_sink_for};
+use super::sync::{askpass_env_for_push_remote, askpass_env_for_remote, askpass_env_for_submodules, progress_sink_for};
 
 #[tauri::command]
 pub async fn conflicts_list(state: State<'_, AppContext>, repo: String) -> CmdResult<Vec<String>> {
@@ -102,7 +102,7 @@ pub async fn push_force_with_lease(
 ) -> CmdResult<String> {
     let repo_path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&repo_path).await;
-    let env = askpass_env_for_remote(&state, &repo_path, Some(&remote)).await?;
+    let env = askpass_env_for_push_remote(&state, &repo_path, &remote).await?;
     let sink = progress_sink_for(&app, op_id.clone());
     let result = sync::push_force_with_lease(
         &state.runner,
@@ -416,7 +416,7 @@ pub async fn lfs_push_all(
 ) -> CmdResult<()> {
     let repo_path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&repo_path).await;
-    let env = askpass_env_for_remote(&state, &repo_path, Some(&remote)).await?;
+    let env = askpass_env_for_push_remote(&state, &repo_path, &remote).await?;
     let result = lfs::push_all(&state.runner, &repo_path, &remote, env).await;
     events::repo_changed(&app, &repo);
     result
