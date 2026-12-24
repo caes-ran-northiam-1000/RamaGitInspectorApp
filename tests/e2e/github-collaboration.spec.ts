@@ -4,7 +4,7 @@ test("OAuth-backed GitHub workspace lists cloud resources and manages pull reque
   // GitHub collaboration is available before the user opens a local repository.
   await app.getByRole("button", { name: "GitHub", exact: true }).click();
 
-  await expect(app.getByText("@octo")).toBeVisible();
+  await expect(app.getByText("@octo", { exact: true })).toBeVisible();
   await expect(app.getByRole("heading", { name: "Repositories" })).toBeVisible();
   await expect(app.getByRole("button", { name: /demo/ })).toBeVisible();
 
