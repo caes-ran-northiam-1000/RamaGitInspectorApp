@@ -35,5 +35,5 @@ test("OAuth-backed GitHub workspace lists cloud resources and manages pull reque
   await expect(app.getByRole("heading", { name: "Connect GitHub Account" })).toBeVisible();
   await app.getByRole("button", { name: "Connect GitHub Account" }).click();
   await expect(app.getByText("ABCD-EFGH")).toBeVisible();
-  await expect(app.getByText("@octo")).toBeVisible();
+  await expect(app.getByText("@octo", { exact: true })).toBeVisible();
 });
