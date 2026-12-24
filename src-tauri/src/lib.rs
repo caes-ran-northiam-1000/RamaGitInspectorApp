@@ -5,6 +5,7 @@
 
 mod commands;
 mod github_auth;
+mod github_oauth;
 mod events;
 mod state;
 

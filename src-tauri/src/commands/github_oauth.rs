@@ -5,7 +5,7 @@ use crate::commands::sync::progress_sink_for;
 use crate::events;
 use crate::github_auth;
 use crate::state::AppContext;
-use crate::commands::github_oauth as service;
+use crate::github_oauth as service;
 use rama_core::sync;
 use std::path::PathBuf;
 use tauri::{AppHandle, State};
