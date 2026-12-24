@@ -20,6 +20,8 @@ export const pushForceWithLease = (
 
 export const stashPaths = (repo: string, message: string | null, paths: string[]) =>
   call<void>("stash_paths", { repo, message, paths });
+export const stashHunks = (repo: string, path: string, hunkIndices: number[], message: string | null = null) =>
+  call<string>("stash_hunks", { repo, path, hunkIndices, message });
 
 export const submodulesList = (repo: string) => call<SubmoduleEntry[]>("submodules_list", { repo });
 export const submoduleUpdate = (repo: string, path: string | null) =>

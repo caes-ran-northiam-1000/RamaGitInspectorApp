@@ -145,6 +145,7 @@ pub fn run() {
             advanced::rebase_interactive,
             advanced::push_force_with_lease,
             advanced::stash_paths,
+            advanced::stash_hunks,
             advanced::submodules_list,
             advanced::submodule_update,
             advanced::lfs_status,

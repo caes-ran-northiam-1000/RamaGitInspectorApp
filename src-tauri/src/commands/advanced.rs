@@ -139,6 +139,29 @@ pub async fn stash_paths(
 }
 
 #[tauri::command]
+pub async fn stash_hunks(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    path: String,
+    hunk_indices: Vec<usize>,
+    message: Option<String>,
+) -> CmdResult<String> {
+    let repo_path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&repo_path).await;
+    let result = stashes::save_hunks(
+        &state.runner,
+        &repo_path,
+        &path,
+        &hunk_indices,
+        message.as_deref(),
+    )
+    .await;
+    events::repo_changed(&app, &repo);
+    result
+}
+
+#[tauri::command]
 pub async fn submodules_list(
     state: State<'_, AppContext>,
     repo: String,
