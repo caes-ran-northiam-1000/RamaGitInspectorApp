@@ -47,8 +47,9 @@ export function SyncPanel() {
   const handlePush = async () => {
     const targetRemote = selectedRemote || remoteName;
     const targetBranch = selectedBranch || branch?.head || null;
+    const targetHasUpstream = Boolean(localBranches.find((item) => item.name === targetBranch)?.upstream);
     await operation(`Push to ${targetRemote}`, (opId) =>
-      pushBranch(repo, targetRemote, targetBranch, !hasUpstream, opId)
+      pushBranch(repo, targetRemote, targetBranch, !targetHasUpstream, opId)
     );
   };
 
@@ -103,7 +104,7 @@ export function SyncPanel() {
             setSelectedRemote={setSelectedRemote}
             selectedBranch={selectedBranch}
             setSelectedBranch={setSelectedBranch}
-            hasUpstream={hasUpstream}
+            hasUpstream={Boolean(localBranches.find((item) => item.name === (selectedBranch || branch?.head))?.upstream)}
             onPush={handlePush}
             onForcePush={() => show("force-push")}
           />

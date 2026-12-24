@@ -22,7 +22,6 @@ export function ForcePushDialog() {
   const branches = useQuery({ queryKey: repoKey(repo ?? "", "branches"), queryFn: () => listBranches(repo!), enabled: Boolean(repo) });
   const [typed, setTyped] = useState("");
   const [selectedRemote, setSelectedRemote] = useState("");
-  const [selectedRemote, setSelectedRemote] = useState("");
   const [backup, setBackup] = useState<string | null>(null);
 
   const branch = status.data?.branch.head ?? null;
