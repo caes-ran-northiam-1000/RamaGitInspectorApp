@@ -209,7 +209,7 @@ export function DiffViewer({
                   {file.is_binary && (
                     <p className="empty">Binary file. Stage or unstage the whole file instead of hunks.</p>
                   )}
-                  {!file.is_binary && file.hunks.map((hunk, hunkIndex) => {
+                  {!file.is_binary && file.hunks.map((hunk) => {
                     const hunkKey = `${file.path}:${hunk.index}`;
                     const isHunkExpanded = currentExpandedHunks.has(hunkKey);
                     

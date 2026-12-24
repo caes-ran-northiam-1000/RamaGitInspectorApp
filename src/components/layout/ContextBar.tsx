@@ -3,10 +3,8 @@ import { useState, useRef, useEffect } from "react";
 import { useSelectionStore } from "../../stores/selectionStore";
 import { useDialogStore } from "../../stores/dialogStore";
 import { useLayoutStore } from "../../stores/layoutStore";
-import { useStatus, useRemotes, repoKey } from "../../hooks/useRepository";
-import { useOperation } from "../../hooks/useOperation";
+import { useStatus, repoKey } from "../../hooks/useRepository";
 import { useCommand } from "../../hooks/useCommand";
-import { fetchRemote, pullBranch, pushBranch } from "../../services/git-api/sync";
 import { openRepository } from "../../services/git-api/repository";
 import { pickFolder, activateRepository } from "../../services/repoActions";
 import { baseName } from "../../utils/format";
@@ -22,8 +20,6 @@ export function ContextBar() {
   const toggleInspector = useLayoutStore((s) => s.toggleInspector);
   const toggleSidebar = useLayoutStore((s) => s.toggleSidebar);
   const status = useStatus(repo);
-  const remotes = useRemotes(repo);
-  const operation = useOperation();
   const command = useCommand();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -37,7 +33,6 @@ export function ContextBar() {
   });
 
   const branch = status.data?.branch;
-  const remoteName = remotes.data?.[0]?.name ?? "origin";
   const hasUpstream = Boolean(branch?.upstream);
 
   // Close dropdown when clicking outside

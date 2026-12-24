@@ -3,7 +3,6 @@ import { useSelectionStore } from "../../stores/selectionStore";
 import { useBranches, useStatus } from "../../hooks/useRepository";
 import { useToast } from "../common/ToastNotification";
 import { fetchRemote, pullBranch, pushBranch } from "../../services/git-api/sync";
-import { useCommand } from "../../hooks/useCommand";
 import { useOperation } from "../../hooks/useOperation";
 
 interface OperationProgress {
@@ -19,7 +18,6 @@ export function StatusBar() {
   const branches = useBranches(repo);
   const status = useStatus(repo);
   const toast = useToast();
-  const run = useCommand();
   const operation = useOperation();
 
   const [operationProgress, setOperationProgress] = useState<OperationProgress | null>(null);
@@ -117,10 +115,10 @@ export function StatusBar() {
             <span className="status-item">
               {currentBranch ? `On branch ${currentBranch.name}` : "Detached HEAD"}
             </span>
-            {currentBranch && (currentBranch.ahead > 0 || currentBranch.behind > 0) && (
+            {currentBranch && ((currentBranch.ahead ?? 0) > 0 || (currentBranch.behind ?? 0) > 0) && (
               <span className="status-badge">
-                {currentBranch.ahead > 0 && `↑${currentBranch.ahead}`}
-                {currentBranch.behind > 0 && ` ↓${currentBranch.behind}`}
+                {(currentBranch.ahead ?? 0) > 0 && `↑${currentBranch.ahead}`}
+                {(currentBranch.behind ?? 0) > 0 && ` ↓${currentBranch.behind}`}
               </span>
             )}
             {isDirty && <span className="status-badge warn">Dirty</span>}
@@ -130,12 +128,12 @@ export function StatusBar() {
             <button className="status-action" onClick={handleFetch} title="Fetch all remotes">
               Fetch
             </button>
-            {currentBranch?.behind > 0 && (
+            {(currentBranch?.behind ?? 0) > 0 && (
               <button className="status-action" onClick={handlePull} title="Pull changes">
                 Pull
               </button>
             )}
-            {currentBranch?.ahead > 0 && (
+            {(currentBranch?.ahead ?? 0) > 0 && (
               <button className="status-action" onClick={handlePush} title="Push changes">
                 Push
               </button>

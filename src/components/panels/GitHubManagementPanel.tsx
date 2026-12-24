@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useSelectionStore } from "../../stores/selectionStore";
-import { useDialogStore } from "../../stores/dialogStore";
-import { useCommand } from "../../hooks/useCommand";
+import { useDialogStore, type DialogKind } from "../../stores/dialogStore";
 import { useBranches } from "../../hooks/useRepository";
 import { EmptyState } from "../common/EmptyState";
 import * as refs from "../../services/git-api/refs";
@@ -465,7 +464,7 @@ function RepositorySection({
   onOpenOnGitHub 
 }: { 
   state: GitHubWorkspaceState; 
-  show: (kind: string) => void;
+  show: (kind: DialogKind) => void;
   onOpenOnGitHub: () => void;
 }) {
   return (
