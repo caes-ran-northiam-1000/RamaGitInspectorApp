@@ -9,6 +9,10 @@ npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 echo "== Verify npm ci against the refreshed lockfile =="
 npm ci
 
+echo "== Normalize Rust formatting and verify it =="
+cargo fmt --all
+cargo fmt --all -- --check
+
 echo "== Resolve all workspace Cargo dependencies =="
 cargo metadata --format-version 1 > /dev/null
 if cargo tree -p rama-core --edges normal | grep -q 'keyring'; then
@@ -20,4 +24,4 @@ echo "== Verify lockfiles exist and are non-empty =="
 test -s package-lock.json
 test -s Cargo.lock
 
-echo "Lockfiles refreshed successfully. The workflow uploads them as a reviewable artifact; it does not write to the repository."
+echo "Rust formatting and lockfiles refreshed successfully. The workflow commits only generated formatting and lockfile changes."

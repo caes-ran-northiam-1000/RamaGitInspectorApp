@@ -1,4 +1,4 @@
-name: Refresh dependency lockfiles
+name: Normalize Rust formatting and refresh lockfiles
 
 on:
   push:
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   refresh:
-    name: Resolve npm and Cargo lockfiles
+    name: Normalize Rust and resolve npm/Cargo lockfiles
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -36,6 +36,8 @@ jobs:
           cache: npm
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
       - name: Resolve and verify lockfiles
         run: npm run refresh:lockfiles
       - name: Commit refreshed lockfiles to the topic branch
