@@ -12,6 +12,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::time::Duration;
+use tokio::sync::Mutex;
 
 const CLIENT_ID: &str = "Ov23lisfhYFjgHWWN0OO";
 const DEVICE_CODE_URL: &str = "https://github.com/login/device/code";
@@ -19,6 +20,11 @@ const TOKEN_URL: &str = "https://github.com/login/oauth/access_token";
 const API_BASE: &str = "https://api.github.com";
 const DEVICE_SCOPE: &str = "repo read:user workflow offline_access";
 const API_VERSION: &str = "2022-11-28";
+
+// GitHub refresh tokens rotate on use. Serialize validation/refresh, login token
+// replacement and logout so concurrent API calls cannot invalidate each other's
+// refresh-token state in Keychain.
+static AUTH_CHECK_LOCK: Mutex<()> = Mutex::const_new(());
 
 fn http_client() -> CoreResult<Client> {
     Client::builder()
@@ -245,13 +251,40 @@ pub async fn start_device_flow() -> CoreResult<DeviceFlowResponse> {
             .with_details(error.to_string())
         })?;
     let status = response.status();
-    if !status.is_success() {
-        return Err(api_error(
-            status,
-            "GitHub rejected the device authorization request.",
-        ));
+    let body: Value = response.json().await.map_err(|error| {
+        CoreError::new(
+            ErrorKind::GitHubApi,
+            "GitHub returned an invalid device authorization response.",
+        )
+        .with_details(error.to_string())
+    })?;
+    if let Some(oauth_error) = body.get("error").and_then(Value::as_str) {
+        if oauth_error == "device_flow_disabled" {
+            return Err(CoreError::new(
+                ErrorKind::NotAllowed,
+                "Device Flow is not enabled for the GitHub OAuth application.",
+            )
+            .with_actions(["Enable Device Flow in the GitHub OAuth App settings"]));
+        }
+        let description = body
+            .get("error_description")
+            .and_then(Value::as_str)
+            .unwrap_or("GitHub could not start device authorization.");
+        return Err(CoreError::new(
+            ErrorKind::Authentication,
+            "GitHub could not start device authorization.",
+        )
+        .with_details(description.to_string())
+        .with_actions(["Check the OAuth App settings and try again"]));
     }
-    let wire: DeviceFlowWire = response.json().await.map_err(|error| {
+    if !status.is_success() {
+        let message = body
+            .get("message")
+            .and_then(Value::as_str)
+            .unwrap_or("GitHub rejected the device authorization request.");
+        return Err(api_error(status, message));
+    }
+    let wire: DeviceFlowWire = serde_json::from_value(body).map_err(|error| {
         CoreError::new(
             ErrorKind::GitHubApi,
             "GitHub returned an invalid device authorization response.",
@@ -356,6 +389,7 @@ pub async fn poll_device_flow(
         if let Some(token) = result.access_token.filter(|value| !value.is_empty()) {
             // Verify the token and account before persisting credentials.
             let user = user_with_token(&client, &token).await?;
+            let _guard = AUTH_CHECK_LOCK.lock().await;
             github_auth::store_tokens(&token, result.refresh_token.as_deref())?;
             return Ok(user);
         }
@@ -467,6 +501,7 @@ async fn refresh_access_token(client: &Client) -> CoreResult<Option<String>> {
 }
 
 pub async fn check_auth() -> CoreResult<Option<GitHubUser>> {
+    let _guard = AUTH_CHECK_LOCK.lock().await;
     let Some(token) = github_auth::access_token()? else {
         return Ok(None);
     };
@@ -506,7 +541,8 @@ pub async fn git_askpass_env_for_url(url: &str) -> CoreResult<Vec<(String, Strin
     github_auth::git_askpass_env_for_url(url)
 }
 
-pub fn logout() -> CoreResult<()> {
+pub async fn logout() -> CoreResult<()> {
+    let _guard = AUTH_CHECK_LOCK.lock().await;
     github_auth::logout()
 }
 
