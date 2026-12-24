@@ -20,7 +20,6 @@ export function installMockBackend(): void {
     calls: [] as { cmd: string; args: unknown }[],
     unhandled: [] as string[],
   };
-  const entry = (path: string) => ({ path, staged: null, unstaged: "modified", untracked: false, conflicted: false, submodule: false, orig_path: null });
   const status = () => ({
     branch: { oid: "abc1234", head: "main", upstream: null, ahead: 0, behind: 0 },
     staged: state.staged,
@@ -80,7 +79,7 @@ export function installMockBackend(): void {
     },
     unstage_paths: () => null,
     discard_file: ({ path }: { path: string }) => { state.unstaged = state.unstaged.filter((x) => x.path !== path); return "backup"; },
-    create_commit: ({ message }: { message: string }) => { state.staged = []; return "def5678"; },
+    create_commit: () => { state.staged = []; return "def5678"; },
     repository_health: () => ({ branch: "main", commit_count: 1, local_branches: 1, remote_branches: 0, remote_count: 0, tag_count: 0, tracked_files: 1, staged_files: 0, unstaged_files: 1, untracked_files: 0, conflicted_files: 0, shallow: false, object_store_bytes: 1024, scan_incomplete: false, findings: [] }),
     github_account: () => ({ login: "octo", id: 1, name: null, avatar_url: null }),
     github_repositories: () => [{ full_name: "octo/demo", html_url: "https://github.com/octo/demo", description: "Mock project", private: false, default_branch: "main" }],

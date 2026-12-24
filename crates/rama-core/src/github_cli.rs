@@ -118,6 +118,42 @@ pub struct RemoteUrlInfo {
     pub full_url: String,
 }
 
+/// Parses SSH and HTTPS GitHub remotes for the workspace overview.
+/// Credentials in HTTPS URLs are not returned to the UI or operation journal.
+pub fn parse_remote_url(url: &str) -> Option<RemoteUrlInfo> {
+    let (hostname, path, is_ssh) = if let Some(rest) = url.strip_prefix("git@") {
+        let (host, path) = rest.split_once(':')?;
+        (host, path, true)
+    } else if let Some(rest) = url.strip_prefix("ssh://") {
+        let rest = rest.strip_prefix("git@").unwrap_or(rest);
+        let (host, path) = rest.split_once('/')?;
+        (host.split('@').next_back().unwrap_or(host), path, true)
+    } else if let Some(rest) = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://")) {
+        let (host, path) = rest.split_once('/')?;
+        (host, path, false)
+    } else {
+        return None;
+    };
+
+    let path = path.split(['?', '#']).next().unwrap_or(path);
+    let path = path.trim_end_matches('/').strip_suffix(".git").unwrap_or(path);
+    let (owner, repo_name) = path.split_once('/')?;
+    if hostname.is_empty()
+        || owner.is_empty()
+        || repo_name.is_empty()
+        || repo_name.contains('/')
+    {
+        return None;
+    }
+    Some(RemoteUrlInfo {
+        hostname: hostname.to_string(),
+        owner: owner.to_string(),
+        repo_name: repo_name.to_string(),
+        is_ssh,
+        full_url: crate::redact::redact(url),
+    })
+}
+
 /// Comprehensive GitHub workspace state.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GitHubWorkspaceState {
