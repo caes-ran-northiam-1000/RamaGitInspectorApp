@@ -12,6 +12,7 @@ export function SyncPanel() {
   const repo = useSelectionStore((s) => s.repoPath);
   const syncMode = useDialogStore((s) => s.syncMode);
   const setSyncMode = useDialogStore((s) => s.setSyncMode);
+  const show = useDialogStore((s) => s.show);
   const panelOpen = useLayoutStore((s) => s.syncPanelOpen);
   const setSyncPanelOpen = useLayoutStore((s) => s.setSyncPanelOpen);
   const panelWidth = useLayoutStore((s) => s.syncPanelWidth);
@@ -25,20 +26,18 @@ export function SyncPanel() {
   const [selectedRemote, setSelectedRemote] = useState("");
   const [selectedBranch, setSelectedBranch] = useState("");
   const [pullStrategy, setPullStrategy] = useState<"fast_forward_only" | "merge" | "rebase">("fast_forward_only");
-  const [forcePush, setForcePush] = useState(false);
 
   const branch = status.data?.branch;
   const remoteName = remotes.data?.[0]?.name ?? "origin";
   const hasUpstream = Boolean(branch?.upstream);
-  const setUpstream = !hasUpstream;
 
   if (!repo || !syncMode || !panelOpen) return null;
 
   const localBranches = branches.data?.filter((b) => !b.is_remote) ?? [];
 
-  const handleFetch = async () => {
-    const targetRemote = selectedRemote || remoteName;
-    await operation(`Fetch ${targetRemote}`, (opId) => fetchRemote(repo, targetRemote, true, opId));
+  const handleFetch = async (fetchAll: boolean, prune: boolean) => {
+    const targetRemote = fetchAll ? null : (selectedRemote || remoteName);
+    await operation("Fetch " + (targetRemote ?? "all remotes"), (opId) => fetchRemote(repo, targetRemote, prune, opId));
   };
 
   const handlePull = async () => {
@@ -105,11 +104,8 @@ export function SyncPanel() {
             selectedBranch={selectedBranch}
             setSelectedBranch={setSelectedBranch}
             hasUpstream={hasUpstream}
-            forcePush={forcePush}
-            setForcePush={setForcePush}
-            setUpstream={setUpstream}
             onPush={handlePush}
-            operation={operation}
+            onForcePush={() => show("force-push")}
           />
         )}
       </div>
@@ -117,77 +113,32 @@ export function SyncPanel() {
   );
 }
 
-function FetchContent({ 
-  remotes, 
-  selectedRemote, 
-  setSelectedRemote, 
-  onFetch
-}: any) {
+function FetchContent({ remotes, selectedRemote, setSelectedRemote, onFetch }: any) {
   const [fetchAll, setFetchAll] = useState(true);
-
+  const [prune, setPrune] = useState(true);
   return (
     <div className="sync-section">
-      <div className="sync-section-title">Remote Selection</div>
+      <div className="sync-section-title">Remote selection</div>
       <div className="sync-item-group">
-        {remotes.length === 0 && (
-          <div className="sync-empty-state">No remotes configured</div>
-        )}
-        {remotes.map((r: any) => (
-          <label key={r.name} className="sync-radio-item">
-            <input
-              type="radio"
-              name="remote"
-              value={r.name}
-              checked={selectedRemote === r.name}
-              onChange={(e) => setSelectedRemote(e.target.value)}
-            />
-            <div className="sync-radio-content">
-              <div className="sync-radio-label">{r.name}</div>
-              <div className="sync-radio-sub">{baseName(r.fetch_url)}</div>
-            </div>
+        {remotes.length === 0 && <div className="sync-empty-state">No remotes configured.</div>}
+        {remotes.map((remote: any) => (
+          <label key={remote.name} className="sync-radio-item">
+            <input type="radio" name="remote" value={remote.name} checked={selectedRemote === remote.name} disabled={fetchAll} onChange={(event) => setSelectedRemote(event.target.value)} />
+            <div className="sync-radio-content"><div className="sync-radio-label">{remote.name}</div><div className="sync-radio-sub">{baseName(remote.fetch_url)}</div></div>
           </label>
         ))}
       </div>
-
-      <div className="sync-section-title">Fetch Options</div>
+      <div className="sync-section-title">Fetch options</div>
       <div className="sync-item-group">
-        <label className="sync-checkbox-item">
-          <input
-            type="checkbox"
-            checked={fetchAll}
-            onChange={(e) => setFetchAll(e.target.checked)}
-          />
-          <span>Fetch all remotes</span>
-        </label>
-        <label className="sync-checkbox-item">
-          <input type="checkbox" defaultChecked />
-          <span>Fetch all branches (prune deleted)</span>
-        </label>
-        <label className="sync-checkbox-item">
-          <input type="checkbox" defaultChecked />
-          <span>Fetch tags</span>
-        </label>
+        <label className="sync-checkbox-item"><input type="checkbox" checked={fetchAll} onChange={(event) => setFetchAll(event.target.checked)} /><span>Fetch every configured remote</span></label>
+        <label className="sync-checkbox-item"><input type="checkbox" checked={prune} onChange={(event) => setPrune(event.target.checked)} /><span>Prune deleted remote-tracking branches</span></label>
       </div>
-
-      <div className="sync-section-title">Current Status</div>
+      <p className="muted small">Git fetch follows each remote’s configured refspecs and standard tag behavior.</p>
       <div className="sync-info-card">
-        <div className="sync-info-row">
-          <span className="sync-info-label">Available remotes</span>
-          <span className="sync-info-value">{remotes.length}</span>
-        </div>
-        <div className="sync-info-row">
-          <span className="sync-info-label">Last fetch</span>
-          <span className="sync-info-value">Never</span>
-        </div>
+        <div className="sync-info-row"><span className="sync-info-label">Configured remotes</span><span className="sync-info-value">{remotes.length}</span></div>
+        <div className="sync-info-row"><span className="sync-info-label">Target</span><span className="sync-info-value">{fetchAll ? "All remotes" : selectedRemote || remotes[0]?.name || "None"}</span></div>
       </div>
-
-      <button
-        className="sync-primary-button"
-        onClick={onFetch}
-        disabled={remotes.length === 0}
-      >
-        Fetch Now
-      </button>
+      <button className="sync-primary-button" onClick={() => onFetch(fetchAll, prune)} disabled={remotes.length === 0}>Fetch now</button>
     </div>
   );
 }
@@ -290,103 +241,24 @@ function PullContent({
   );
 }
 
-function PushContent({ 
-  branch, 
-  remotes, 
-  localBranches, 
-  selectedRemote, 
-  setSelectedRemote, 
-  selectedBranch, 
-  setSelectedBranch, 
-  hasUpstream, 
-  forcePush, 
-  setForcePush, 
-  setUpstream, 
-  onPush
-}: any) {
+function PushContent({ branch, remotes, localBranches, selectedRemote, setSelectedRemote, selectedBranch, setSelectedBranch, hasUpstream, onPush, onForcePush }: any) {
   return (
     <div className="sync-section">
-      <div className="sync-section-title">Current Branch</div>
+      <div className="sync-section-title">Current branch</div>
       <div className="sync-info-card">
-        <div className="sync-info-row">
-          <span className="sync-info-label">Branch</span>
-          <span className="sync-info-value">{branch?.head || "No branch"}</span>
-        </div>
-        <div className="sync-info-row">
-          <span className="sync-info-label">Upstream</span>
-          <span className="sync-info-value">{hasUpstream ? branch?.upstream : "Not set"}</span>
-        </div>
-        <div className="sync-info-row">
-          <span className="sync-info-label">Ahead</span>
-          <span className="sync-info-value">{branch?.ahead ?? 0} commits</span>
-        </div>
+        <div className="sync-info-row"><span className="sync-info-label">Branch</span><span className="sync-info-value">{branch?.head || "No branch"}</span></div>
+        <div className="sync-info-row"><span className="sync-info-label">Upstream</span><span className="sync-info-value">{hasUpstream ? branch?.upstream : "Not set"}</span></div>
+        <div className="sync-info-row"><span className="sync-info-label">Ahead</span><span className="sync-info-value">{branch?.ahead ?? 0} commits</span></div>
       </div>
-
-      <div className="sync-section-title">Push Destination</div>
+      <div className="sync-section-title">Push destination</div>
       <div className="sync-item-group">
-        <div className="sync-select-label">Remote</div>
-        <select
-          className="sync-select"
-          value={selectedRemote}
-          onChange={(e) => setSelectedRemote(e.target.value)}
-        >
-          {remotes.map((r: any) => (
-            <option key={r.name} value={r.name}>{r.name}</option>
-          ))}
-        </select>
-        
-        <div className="sync-select-label">Branch</div>
-        <select
-          className="sync-select"
-          value={selectedBranch}
-          onChange={(e) => setSelectedBranch(e.target.value)}
-        >
-          <option value="">Current branch ({branch?.head})</option>
-          {localBranches.map((b: any) => (
-            <option key={b.name} value={b.name}>{b.name}</option>
-          ))}
-        </select>
+        <label className="form-field"><span>Remote</span><select className="sync-select" value={selectedRemote} onChange={(event) => setSelectedRemote(event.target.value)}>{remotes.map((remote: any) => <option key={remote.name} value={remote.name}>{remote.name}</option>)}</select></label>
+        <label className="form-field"><span>Branch</span><select className="sync-select" value={selectedBranch} onChange={(event) => setSelectedBranch(event.target.value)}><option value="">Current branch ({branch?.head})</option>{localBranches.map((item: any) => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
       </div>
-
-      <div className="sync-section-title">Push Options</div>
-      <div className="sync-item-group">
-        <label className="sync-checkbox-item">
-          <input
-            type="checkbox"
-            checked={setUpstream}
-            disabled={true}
-          />
-          <span>Set upstream branch</span>
-          <span className="sync-checkbox-hint">Required for first push</span>
-        </label>
-        <label className="sync-checkbox-item danger">
-          <input
-            type="checkbox"
-            checked={forcePush}
-            onChange={(e) => setForcePush(e.target.checked)}
-          />
-          <span>Force push</span>
-          <span className="sync-checkbox-hint">Overwrites remote history. Use with caution.</span>
-        </label>
-      </div>
-
-      {forcePush && (
-        <div className="sync-warning-card">
-          <span className="sync-warning-icon">⚠</span>
-          <div className="sync-warning-content">
-            <div className="sync-warning-title">Force push is dangerous</div>
-            <div className="sync-warning-text">This will overwrite remote history and may cause data loss for collaborators.</div>
-          </div>
-        </div>
-      )}
-
-      <button
-        className="sync-primary-button"
-        onClick={onPush}
-        disabled={!branch?.head}
-      >
-        Push Now
-      </button>
+      {!hasUpstream && <div className="sync-warning-card"><div className="sync-warning-content"><div className="sync-warning-title">First push</div><div className="sync-warning-text">Rama configures an upstream as part of the first push.</div></div></div>}
+      <button className="sync-primary-button" onClick={onPush} disabled={!branch?.head || remotes.length === 0}>Push now</button>
+      <button className="sync-force-push-button" onClick={onForcePush} disabled={!branch?.head || remotes.length === 0}>Force push with lease…</button>
+      <p className="muted small">Force push is available only through the protected lease workflow, which backs up the remote tip and requires confirmation.</p>
     </div>
   );
 }

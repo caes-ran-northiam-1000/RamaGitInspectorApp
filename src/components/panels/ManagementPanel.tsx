@@ -82,7 +82,6 @@ function BranchManager({ repo }: { repo: string }) {
   const [expandedBranch, setExpandedBranch] = useState<string | null>(null);
   const [mergeSource, setMergeSource] = useState<string | null>(null);
   const [mergeTarget, setMergeTarget] = useState<string>("");
-  const [mergeStrategy, setMergeStrategy] = useState<"merge" | "squash" | "rebase">("merge");
   const [bringOpen, setBringOpen] = useState(false);
   const [bringTarget, setBringTarget] = useState<string | null>(null);
   const [bringSources, setBringSources] = useState<Set<string>>(new Set());
@@ -217,9 +216,9 @@ function BranchManager({ repo }: { repo: string }) {
     
     confirm({
       title: `Merge ${source} into ${targetBranchName}?`,
-      description: `Strategy: ${mergeStrategy}. This will ${mergeStrategy === "rebase" ? "replay commits on top of" : mergeStrategy === "squash" ? "squash all commits into one on" : "create a merge commit on"} the target branch.`,
+      description: "This performs a standard Git merge and preserves both branch histories. Use the History workspace for interactive rebase planning.",
       confirmLabel: "Merge",
-      destructive: mergeStrategy === "rebase",
+      destructive: false,
       onConfirm: async () => {
         // Switch to target branch if not current
         const wasCurrent = targetBranch?.is_current;
@@ -521,39 +520,8 @@ function BranchManager({ repo }: { repo: string }) {
             </div>
 
             <div className="merge-dialog-section">
-              <label className="merge-field-label">Merge Strategy</label>
-              <div className="merge-strategy-grid">
-                <button 
-                  className={`merge-strategy-card ${mergeStrategy === "merge" ? "active" : ""}`}
-                  onClick={() => setMergeStrategy("merge")}
-                >
-                  <div className="merge-strategy-icon">🔀</div>
-                  <div className="merge-strategy-content">
-                    <strong>Merge Commit</strong>
-                    <span className="muted">Preserves full history with merge commits</span>
-                  </div>
-                </button>
-                <button 
-                  className={`merge-strategy-card ${mergeStrategy === "squash" ? "active" : ""}`}
-                  onClick={() => setMergeStrategy("squash")}
-                >
-                  <div className="merge-strategy-icon">📦</div>
-                  <div className="merge-strategy-content">
-                    <strong>Squash Merge</strong>
-                    <span className="muted">Combines all commits into one</span>
-                  </div>
-                </button>
-                <button 
-                  className={`merge-strategy-card ${mergeStrategy === "rebase" ? "active" : ""}`}
-                  onClick={() => setMergeStrategy("rebase")}
-                >
-                  <div className="merge-strategy-icon">🔄</div>
-                  <div className="merge-strategy-content">
-                    <strong>Rebase</strong>
-                    <span className="muted">Replays commits on target (rewrites history)</span>
-                  </div>
-                </button>
-              </div>
+              <label className="merge-field-label">Merge behavior</label>
+              <p className="muted">Rama performs a standard Git merge here, preserving both branch histories. Interactive rebase is available from History.</p>
             </div>
 
             <div className="merge-dialog-actions">

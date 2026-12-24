@@ -11,7 +11,6 @@ import { createCommit } from "../../services/git-api/commits";
 import { stashHunks, stashPaths, stageLines } from "../../services/git-api/advanced";
 import { useDialogStore } from "../../stores/dialogStore";
 import { DiffViewer } from "../diff/DiffViewer";
-import { OperationBanner } from "./OperationBanner";
 import { EmptyState } from "../common/EmptyState";
 import type { EntryRecord } from "../../types/status";
 
@@ -54,7 +53,6 @@ export function WorkingPanel() {
   if (status.isLoading) return <EmptyState>Reading status…</EmptyState>;
   if (status.error) return <EmptyState>Status could not be read. Use Refresh or reopen the repository.</EmptyState>;
   const snap = status.data!;
-  const inProgress = Object.values(snap.in_progress).some(Boolean);
 
   const Row = ({ entry, staged }: { entry: EntryRecord; staged: boolean }) => {
     const selected = file?.path === entry.path && file?.staged === staged;
@@ -77,7 +75,6 @@ export function WorkingPanel() {
   return (
     <div className="two-pane panel">
       <div className="pane" aria-label="Changed files">
-        {inProgress && <OperationBanner />}
         {snap.conflicted.length > 0 && <button className="primary" style={{ marginBottom: 10 }} onClick={() => showDialog("conflicts")}>Open conflict assistant…</button>}
         {snap.conflicted.length > 0 && <>
           <h3 className="section-title">Conflicts</h3>

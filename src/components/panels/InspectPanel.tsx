@@ -1,14 +1,12 @@
 import { useState } from "react";
 import { HealthPanel } from "./HealthPanel";
-import { GitHubPanel } from "./GitHubPanel";
 import { QualityPanel } from "./QualityPanel";
 
-type InspectSection = "health" | "quality" | "github";
+type InspectSection = "health" | "quality";
 
 const SECTIONS: { id: InspectSection; label: string }[] = [
   { id: "health", label: "Health & Security" },
   { id: "quality", label: "Quality Audit" },
-  { id: "github", label: "GitHub" },
 ];
 
 export function InspectPanel() {
@@ -18,8 +16,8 @@ export function InspectPanel() {
     <div className="inspect-panel panel">
       <div className="inspect-panel-header">
         <div>
-          <h2>Repository Inspection</h2>
-          <p className="muted">Review repository health, security signals, and GitHub collaboration</p>
+          <h2>Repository Insights</h2>
+          <p className="muted">Understand repository health, security signals and engineering quality.</p>
         </div>
       </div>
 
@@ -36,7 +34,7 @@ export function InspectPanel() {
       </nav>
 
       <div className="inspect-panel-content">
-        {section === "health" ? <HealthPanel /> : section === "quality" ? <QualityPanel /> : <GitHubPanel />}
+        {section === "health" ? <HealthPanel /> : <QualityPanel />}
       </div>
     </div>
   );
