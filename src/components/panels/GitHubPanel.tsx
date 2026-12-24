@@ -33,6 +33,8 @@ export function GitHubPanel() {
   const [newRepoName, setNewRepoName] = useState("");
   const [newRepoDescription, setNewRepoDescription] = useState("");
   const [newRepoPrivate, setNewRepoPrivate] = useState(true);
+  const [issueTitle, setIssueTitle] = useState("");
+  const [issueBody, setIssueBody] = useState("");
   const [prTitle, setPrTitle] = useState("");
   const [prBody, setPrBody] = useState("");
   const [prHead, setPrHead] = useState("");
@@ -210,6 +212,28 @@ export function GitHubPanel() {
     if (cloned && destination) {
       await activateRepository(destination);
       setNotice(`Cloned and opened ${repository.full_name}.`);
+    }
+  };
+
+  const createIssue = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!selectedRepository || !issueTitle.trim()) return;
+    const created = await run(() => gh.githubCreateIssue(
+      owner,
+      repoName,
+      issueTitle.trim(),
+      issueBody,
+    ));
+    if (created) {
+      setIssueTitle("");
+      setIssueBody("");
+      setNotice(`Created issue #${created.number}.`);
+      await queryClient.invalidateQueries({
+        queryKey: ["github", "oauth", "issues", selectedRepository.full_name],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["github", "oauth", "repositories"],
+      });
     }
   };
 
@@ -527,6 +551,31 @@ export function GitHubPanel() {
                     </article>
                   ))}
                   {!issues.isLoading && !issues.isError && (issues.data ?? []).length === 0 && <EmptyState>No open issues.</EmptyState>}
+
+                  <form className="github-create-repo" onSubmit={(event) => void createIssue(event)}>
+                    <h4>Create issue</h4>
+                    <label className="form-field">
+                      <span>Issue title</span>
+                      <input
+                        aria-label="Issue title"
+                        value={issueTitle}
+                        onChange={(event) => setIssueTitle(event.target.value)}
+                        maxLength={256}
+                        required
+                      />
+                    </label>
+                    <label className="form-field">
+                      <span>Description</span>
+                      <textarea
+                        aria-label="Issue description"
+                        value={issueBody}
+                        onChange={(event) => setIssueBody(event.target.value)}
+                        rows={3}
+                        maxLength={65536}
+                      />
+                    </label>
+                    <button className="primary" disabled={!issueTitle.trim()}>Create issue</button>
+                  </form>
                 </section>
               )}
 

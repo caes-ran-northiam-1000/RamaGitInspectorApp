@@ -11,7 +11,7 @@ import { ComparePanel } from "../components/panels/ComparePanel";
 import { ManagementPanel } from "../components/panels/ManagementPanel";
 import { InspectPanel } from "../components/panels/InspectPanel";
 import { ReviewPanel } from "../components/panels/ReviewPanel";
-import { GitHubManagementPanel } from "../components/panels/GitHubManagementPanel";
+import { GitHubPanel } from "../components/panels/GitHubPanel";
 import { Welcome } from "../components/panels/Welcome";
 import { SyncPanel } from "../components/panels/SyncPanel";
 import { ErrorList } from "../components/common/ErrorList";
@@ -214,7 +214,7 @@ export default function App() {
                     {mode === "manage" && <ManagementPanel />}
                     {mode === "inspect" && <InspectPanel />}
                     {mode === "review" && <ReviewPanel />}
-                    {mode === "github" && <GitHubManagementPanel />}
+                    {mode === "github" && <GitHubPanel />}
                   </>
                 )}
               </>
