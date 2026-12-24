@@ -154,7 +154,11 @@ export function GitHubPanel() {
   const disconnect = async () => {
     setAuthBusy(true);
     try {
-      await run(() => gh.githubLogout());
+      const disconnected = await run(async () => {
+        await gh.githubLogout();
+        return true;
+      });
+      if (!disconnected) return;
       setDevice(null);
       setNotice("GitHub account disconnected. The saved token was removed from Keychain.");
       await queryClient.invalidateQueries({ queryKey: ["github", "oauth"] });
@@ -211,14 +215,15 @@ export function GitHubPanel() {
 
   const createPullRequest = async (event: FormEvent) => {
     event.preventDefault();
-    if (!selectedRepository || !prTitle.trim() || !prHead.trim() || !prBase.trim()) return;
+    const effectiveBase = prBase.trim() || selectedRepository?.default_branch || "main";
+    if (!selectedRepository || !prTitle.trim() || !prHead.trim() || !effectiveBase) return;
     const created = await run(() => gh.githubCreatePr(
       owner,
       repoName,
       prTitle.trim(),
       prBody,
       prHead.trim(),
-      prBase.trim(),
+      effectiveBase,
       prDraft,
     ));
     if (created) {
