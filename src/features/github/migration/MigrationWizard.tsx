@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDialogStore } from "../../../stores/dialogStore";
 import { useSelectionStore } from "../../../stores/selectionStore";
@@ -10,7 +10,7 @@ import { Modal } from "../../../components/common/Modal";
 import { EmptyState } from "../../../components/common/EmptyState";
 import { validateName } from "./validation";
 import { MigrationSummary, type MigrationDecisions } from "./MigrationSummary";
-import type { DeviceCode, MigrationPlan, RemoteStrategy, SignInStatus, VerifyReport } from "../../../types/github";
+import type { MigrationPlan, RemoteStrategy, VerifyReport } from "../../../types/github";
 
 type Step = "account" | "owner" | "repository" | "strategy" | "plan" | "done";
 const STEPS: { id: Step; label: string }[] = [
@@ -34,8 +34,6 @@ export function MigrationWizard() {
   const queryClient = useQueryClient();
 
   const [step, setStep] = useState<Step>("account");
-  const [device, setDevice] = useState<DeviceCode | null>(null);
-  const [signInMessage, setSignInMessage] = useState<string | null>(null);
   const [owner, setOwner] = useState<{ login: string; isOrg: boolean } | null>(null);
   const [repoName, setRepoName] = useState("");
   const [isPrivate, setIsPrivate] = useState(true);
@@ -53,35 +51,6 @@ export function MigrationWizard() {
   const owners = useQuery({ queryKey: ["github", "owners"], queryFn: gh.githubOwners, enabled: Boolean(account.data), retry: false });
   const branches = useQuery({ queryKey: ["repo", repo ?? "", "branches"], queryFn: () => listBranches(repo!), enabled: Boolean(repo) });
   const tags = useQuery({ queryKey: ["repo", repo ?? "", "tags"], queryFn: () => listTags(repo!), enabled: Boolean(repo) });
-
-  // Device-flow polling. Respects the interval GitHub returns and stops on unmount.
-  useEffect(() => {
-    if (!device) return;
-    let cancelled = false;
-    let delay = Math.max(device.interval, 5) * 1000;
-    const tick = async () => {
-      const status: SignInStatus | undefined = await run(() => gh.signInPoll(device.device_code));
-      if (cancelled || !status) return;
-      if (status.status === "signed_in") {
-        setDevice(null);
-        setSignInMessage(null);
-        void queryClient.invalidateQueries({ queryKey: ["github"] });
-        return;
-      }
-      if (status.status === "slow_down") delay = status.interval * 1000;
-      if (status.status === "expired" || status.status === "denied") {
-        setDevice(null);
-        setSignInMessage(status.status === "expired" ? "The code expired. Start sign-in again." : "Access was denied on GitHub.");
-        return;
-      }
-      timer = window.setTimeout(tick, delay);
-    };
-    let timer = window.setTimeout(tick, delay);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [device, run, queryClient]);
 
   if (!repo) {
     return <Modal title="Connect to GitHub" onClose={close} footer={<button onClick={close}>Close</button>}><EmptyState>Open a local repository first.</EmptyState></Modal>;
@@ -128,24 +97,18 @@ export function MigrationWizard() {
                   <p>Signed in as <strong>{account.data.login}</strong>.</p>
                   <div className="actions" style={{ justifyContent: "flex-start" }}>
                     <button className="primary" onClick={() => setStep("owner")}>Continue</button>
-                    <button onClick={() => void run(gh.signOut).then(() => queryClient.invalidateQueries({ queryKey: ["github"] }))}>Sign out</button>
+                    <button onClick={() => void run(() => gh.openGitHubTerminal(repo))}>Open Terminal</button>
                   </div>
-                </>
-              ) : device ? (
-                <>
-                  <p>Open <span className="mono">{device.verification_uri}</span> in your browser and enter this code:</p>
-                  <div className="code-chip" aria-label="Device code">{device.user_code}</div>
-                  <p className="muted">Waiting for approval…</p>
                 </>
               ) : (
                 <>
-                  <p>GitHub is optional. Sign in only if you want to create or migrate to a GitHub repository.</p>
-                  {signInMessage && <p className="muted">{signInMessage}</p>}
-                  <button className="primary" onClick={async () => {
-                    setSignInMessage(null);
-                    const started = await run(gh.signInStart);
-                    if (started) setDevice(started);
-                  }}>Sign in with GitHub</button>
+                  <p>GitHub access is managed by the GitHub CLI installed on this Mac. Rama does not register an OAuth application or store a GitHub token.</p>
+                  <p className="mono">gh auth login</p>
+                  <p className="muted">Authenticate in Terminal, then refresh this status to continue. Git remote operations use the local Git credential helper or SSH agent.</p>
+                  <div className="actions" style={{ justifyContent: "flex-start" }}>
+                    <button className="primary" onClick={() => void run(() => gh.openGitHubTerminal(repo))}>Open Terminal</button>
+                    <button onClick={() => void account.refetch()}>Refresh authentication</button>
+                  </div>
                 </>
               )}
             </>
@@ -190,7 +153,10 @@ export function MigrationWizard() {
                   disabled={!owner || Boolean(validateName(repoName)) || Boolean(created)}
                   onClick={async () => {
                     const repoCreated = await run(() => gh.createRepository(owner!.login, owner!.isOrg, repoName.trim(), isPrivate, description.trim() || null));
-                    if (repoCreated) setCreated(repoCreated.full_name);
+                    if (repoCreated) {
+                      setCreated(repoCreated.full_name);
+                      void queryClient.invalidateQueries({ queryKey: ["github"] });
+                    }
                   }}
                 >
                   {created ? `Created ${created}` : "Create empty repository"}
