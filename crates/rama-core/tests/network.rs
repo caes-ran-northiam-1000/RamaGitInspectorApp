@@ -37,6 +37,7 @@ async fn clone_fetch_and_push_against_local_bare_remote() {
         None,
         None,
         None,
+        vec![],
     )
     .await
     .unwrap();
@@ -158,6 +159,7 @@ async fn clone_into_existing_folder_is_refused() {
         None,
         None,
         None,
+        vec![],
     )
     .await
     .unwrap_err();
@@ -193,7 +195,7 @@ async fn migration_plans_configures_pushes_and_verifies() {
         backup_name: "old-origin".into(),
     };
 
-    let plan_before = migration::plan(&fx.runner, &fx.repo, &url, &strategy, &[], None)
+    let plan_before = migration::plan(&fx.runner, &fx.repo, &url, &strategy, &[], vec![])
         .await
         .unwrap();
     assert!(
@@ -226,12 +228,12 @@ async fn migration_plans_configures_pushes_and_verifies() {
     let plan = migration::plan(&fx.runner, &fx.repo, &url, &strategy, &[], None)
         .await
         .unwrap();
-    let pushed = migration::push_refs(&fx.runner, &fx.repo, "origin", &plan, None, None, None)
+    let pushed = migration::push_refs(&fx.runner, &fx.repo, "origin", &plan, None, None, vec![])
         .await
         .unwrap();
     assert_eq!(pushed, plan.refs.len());
 
-    let report = migration::verify(&fx.runner, &fx.repo, &plan, None)
+    let report = migration::verify(&fx.runner, &fx.repo, &plan, vec![])
         .await
         .unwrap();
     assert!(report.ok, "mismatches: {:?}", report.mismatches);
@@ -287,7 +289,7 @@ async fn migration_blocks_when_destination_has_content() {
         &url,
         &migration::RemoteStrategy::ReplaceOrigin,
         &[],
-        None,
+        vec![],
     )
     .await
     .unwrap();
