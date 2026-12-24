@@ -1,20 +1,33 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLayoutStore } from "../stores/layoutStore";
 
 export function usePanelResize(target: "sidebar" | "inspector" | "syncPanel") {
   const [isResizing, setIsResizing] = useState(false);
   const startX = useRef(0);
   const startWidth = useRef(0);
-  const setWidth = target === "sidebar"
-    ? useLayoutStore((s) => s.setSidebarWidth)
-    : target === "inspector"
-    ? useLayoutStore((s) => s.setInspectorWidth)
-    : useLayoutStore((s) => s.setSyncPanelWidth);
+  // Read every store selector unconditionally; choose the active panel after hooks run.
+  const sidebarWidth = useLayoutStore((state) => state.sidebarWidth);
+  const inspectorWidth = useLayoutStore((state) => state.inspectorWidth);
+  const syncPanelWidth = useLayoutStore((state) => state.syncPanelWidth);
+  const setSidebarWidth = useLayoutStore((state) => state.setSidebarWidth);
+  const setInspectorWidth = useLayoutStore((state) => state.setInspectorWidth);
+  const setSyncPanelWidth = useLayoutStore((state) => state.setSyncPanelWidth);
+
   const currentWidth = target === "sidebar"
-    ? useLayoutStore((s) => s.sidebarWidth)
+    ? sidebarWidth
     : target === "inspector"
-    ? useLayoutStore((s) => s.inspectorWidth)
-    : useLayoutStore((s) => s.syncPanelWidth);
+      ? inspectorWidth
+      : syncPanelWidth;
+
+  const setWidth = useCallback((width: number) => {
+    if (target === "sidebar") {
+      setSidebarWidth(width);
+    } else if (target === "inspector") {
+      setInspectorWidth(width);
+    } else {
+      setSyncPanelWidth(width);
+    }
+  }, [target, setSidebarWidth, setInspectorWidth, setSyncPanelWidth]);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();

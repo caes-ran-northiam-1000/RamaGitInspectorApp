@@ -41,7 +41,7 @@ export function StatusBar() {
     try {
       await operation("Fetch", (opId) => fetchRemote(repo, null, false, opId));
       toast.success("Fetched successfully");
-    } catch (error) {
+    } catch {
       toast.error("Fetch failed", { label: "Retry", onClick: () => handleFetch() });
     } finally {
       setOperationProgress(null);
@@ -55,7 +55,7 @@ export function StatusBar() {
     try {
       await operation("Pull", (opId) => pullBranch(repo, "fast_forward_only", opId));
       toast.success("Pulled successfully");
-    } catch (error) {
+    } catch {
       toast.error("Pull failed", { label: "Retry", onClick: () => handlePull() });
     } finally {
       setOperationProgress(null);
@@ -69,7 +69,7 @@ export function StatusBar() {
     try {
       await operation("Push", (opId) => pushBranch(repo, "origin", null, false, opId));
       toast.success("Pushed successfully");
-    } catch (error) {
+    } catch {
       toast.error("Push failed", { label: "Retry", onClick: () => handlePush() });
     } finally {
       setOperationProgress(null);
