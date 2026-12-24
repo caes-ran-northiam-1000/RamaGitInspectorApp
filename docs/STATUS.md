@@ -2,7 +2,7 @@
 
 ## Stage 1 stabilization — branch `1000`
 
-This branch is the Stage 1 implementation line created directly from `main`. The canonical integration/release branch remains `main`.
+This branch is the Stage 1 implementation line created directly from `main`. The canonical integration/release branch remains `main`. Branch protection/ruleset settings were not changed by this run; a repository administrator must still enable protection for `main` and require the named CI/security checks in GitHub Settings.
 
 Stage 1 acceptance is based on verified results, not planned work. The required gates are:
 - reproducible npm installation and a compatible ESLint toolchain;
@@ -15,9 +15,9 @@ GitHub integration is intentionally based on local tools. Rama does not require 
 
 ### Verification status
 
-The repository was inspected before implementation. The December 24 main-branch CI run failed during dependency installation because ESLint 9.13.0 conflicted with `@eslint/js` 10.0.1. The dependency security run separately reported `h2` RUSTSEC-2026-0258 and an unmaintained `rustls-pemfile` version. These findings are the starting baseline, not proof that the branch changes have passed.
+The repository was inspected before implementation. Baseline findings on December 24 were an ESLint peer-dependency conflict and advisories for `h2` / `rustls-pemfile`. The branch now aligns ESLint and `@eslint/js`, updates jsdom, consolidates the Rust HTTP dependency declaration, removes the unused keyring/OAuth stack, and regenerates both lockfiles. The security workflow run [#51535950539](https://github.com/caes-ran-northiam-1000/RamaGitInspectorApp/actions/runs/51535950539) passed both npm and Cargo audits after those dependency changes. A full CI run on the final formatted branch head is still required before Stage 1 can be called complete.
 
-Do not mark a workstream release-verified until the corresponding branch `1000` Actions jobs complete successfully and their results are reviewed. Any failure must be fixed without weakening tests or audit thresholds.
+The full verification workflow previously exposed strict-TypeScript errors and Rust formatting drift; those have been corrected on `1000`. Do not mark Stage 1 release-verified until the new CI run on the final branch head passes frontend typecheck/lint/tests/build, Chromium journeys, Rust formatting/Clippy/tests and the native macOS app build. Fix any failure without weakening tests or audit thresholds.
 
 ## Current implementation inventory
 
@@ -71,7 +71,7 @@ Do not mark a workstream release-verified until the corresponding branch `1000` 
 
 ## Wave A implementation update — 2026-12-16
 
-The following workspace-foundation changes have been added on `caes`:
+The following workspace-foundation changes were originally developed on the historical `caes` branch and are part of the current repository baseline:
 
 - Multi-repository tabs with per-tab file, commit, history-path, and workspace-mode restoration while the app is running.
 - A repository file explorer backed by Git's tracked and unignored-untracked file listing, with filtering and bounded, path-safe text previews.
@@ -87,7 +87,7 @@ The Git file-preview command refuses path traversal and symlink targets outside 
 
 ## Wave B implementation update — 2026-12-16
 
-Wave B has been implemented on `caes`:
+Wave B was originally implemented on the historical `caes` branch and is part of the current repository baseline:
 
 - **Commit history explorer:** message, author, path, date range and changed-content (Git pickaxe `-S`) filters; commit signature status; multi-commit selection and ordered cherry-pick queue.
 - **File history and blame:** per-file `git log --follow` history, line-porcelain attribution, commit detail and historical file diffs. Accessible from the selected file and commit changed-file list.
@@ -100,7 +100,7 @@ The new Git operations resolve commit references before comparison or cherry-pic
 
 ## Wave C implementation update — 2026-12-16
 
-Wave C has been implemented on `caes` and connected to a new **Manage** workspace (⌘4):
+Wave C was originally implemented on the historical `caes` branch and connected to the **Manage** workspace (⌘4):
 
 - **Branch center:** create, switch, rename, set upstream, merge, safely delete local branches, and check out remote-tracking branches.
 - **Remote and tag center:** add/edit/rename/remove remotes, prune stale tracking refs, create lightweight or annotated tags, push tags, delete local tags with recovery backup, and delete a remote tag with typed confirmation.
@@ -118,11 +118,11 @@ Additional real-Git integration tests cover conflict-editor save and stage, remo
 
 ## Wave D implementation update — 2026-12-16
 
-Wave D has been implemented on `caes`:
+Wave D was originally implemented on the historical `caes` branch:
 
 - **Recovery and journal:** recovery now shows patch sizes and prunes expired backup refs and saved patches only after typed confirmation. The operation journal supports command/repository search and failure-only filtering while retaining full JSONL export.
 - **Repository health and security:** a bounded local scan reports branch/commit/file counts, object-store size, dirty state, shallow history, stale upstreams, missing root ignore rules and unencrypted HTTP remotes. It checks tracked and non-ignored untracked filenames/content and scans the Git index separately to detect secrets staged and then removed from the working copy. It never returns matched secret text, skips symlinks and caps scan size/file count. Findings are heuristic; this is not a full malware/dependency/history scanner.
-- **GitHub collaboration:** the dedicated Inspect workspace reuses the existing device flow and keychain token for repository listing, issue/PR listing, issue creation and regular/draft pull request creation. It is accessible from the mode switcher, command palette and `⌘5`. Required GitHub App permission configuration is documented in `docs/GITHUB_APP_SETUP.md`.
+- **GitHub collaboration:** the dedicated Inspect workspace uses the locally authenticated GitHub CLI for repository listing, issue/PR listing and issue/PR creation. Git remote operations use the local Git executable, SSH agent or credential helper. No Rama-owned OAuth application, client ID or token store is required. It is accessible from the mode switcher, command palette and `⌘5`.
 - **Accessibility and E2E tests:** added axe checks for the GitHub sign-in landing page and repository health view, plus Playwright coverage for health reporting and GitHub issue/PR workflows.
 - **Performance engineering:** added production JavaScript/CSS/asset size budgets and a reproducible Git CLI baseline benchmark over 1,200 tracked files and 121 commits. Benchmark output is persisted as a CI artifact.
 - **CI and release engineering:** added macOS Apple-Silicon CI on the current `macos-26` runner, full Rust/TypeScript/unit/E2E/build checks, npm and Cargo advisory audits, and tag-triggered draft release packaging with SHA-256 checksums. Unsigned archives are explicitly labeled; Developer ID signing/notarization runs only when credentials are supplied.

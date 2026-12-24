@@ -25,8 +25,8 @@ The verification script performs a clean npm install, Rust formatting/Clippy/tes
 ## First-run setup
 
 1. Enable GitHub Actions for the repository.
-2. Keep `main` as the canonical integration and release branch.
-3. Require the frontend, Rust engine, E2E, security and macOS app checks before merging.
+2. Keep `main` as the canonical integration and release branch; develop on topic branches and open pull requests.
+3. In GitHub repository Settings, protect `main` and require the frontend, Rust engine, E2E, security and macOS app checks before merging. Workflow files and CODEOWNERS do not themselves enforce branch protection.
 4. Configure Apple signing secrets only when a signed release is ready to be produced.
 
 ## Release workflow

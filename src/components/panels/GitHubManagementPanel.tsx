@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useSelectionStore } from "../../stores/selectionStore";
@@ -95,21 +95,21 @@ export function GitHubManagementPanel() {
     refetchOnWindowFocus: true,
   });
 
-  const refreshState = () => {
+  const refreshState = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["github", "workspace"] });
-  };
+  }, [queryClient]);
 
   useEffect(() => {
     refreshState();
-  }, [repo]);
+  }, [repo, refreshState]);
 
   const handleOpenTerminal = async () => {
     if (!repo) return;
     try {
       await invoke("gh_open_terminal", { repo });
     } catch (error) {
-      console.error("Failed to open folder:", error);
-      setMessage("Failed to open folder");
+      console.error("Failed to open Terminal:", error);
+      setMessage("Failed to open Terminal");
     }
   };
 
@@ -355,7 +355,7 @@ function OverviewSection({ state, hasWritePermission }: { state: GitHubWorkspace
         </div>
         {state.repo_info && (
           <div className="status-card">
-            <span className="status-label">Permission</span>
+            <span className="status-label">GitHub CLI permission</span>
             <span className={`status-value ${hasWritePermission ? "ok" : "info"}`}>
               {state.repo_info.viewer_permission}
             </span>
