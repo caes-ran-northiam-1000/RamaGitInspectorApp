@@ -11,6 +11,10 @@ npm ci
 
 echo "== Resolve all workspace Cargo dependencies =="
 cargo metadata --format-version 1 > /dev/null
+if cargo tree -p rama-core --edges normal | grep -q 'keyring'; then
+  echo "rama-core unexpectedly depends on a credential/keychain store; GitHub auth must remain delegated to local gh and Git."
+  exit 1
+fi
 
 echo "== Verify lockfiles exist and are non-empty =="
 test -s package-lock.json
