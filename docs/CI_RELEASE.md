@@ -2,7 +2,7 @@
 
 ## Continuous integration
 
-The CI workflow runs independent frontend, portable Rust engine, Chromium journey and Apple Silicon application jobs. The frontend job performs clean `npm ci`, strict TypeScript checking, lint, Vitest, production build and bundle budgets. The Linux Rust job tests the portable `rama-core` crate. The Chromium job exercises the frontend with the scripted Tauri bridge. The macOS job runs full-workspace formatting, Clippy and Rust tests, the Git CLI performance baseline, and the native Tauri app build.
+The CI workflow runs independent frontend, portable Rust engine, Chromium journey and Apple Silicon application jobs. The portable `rama-core` engine is tested on both Ubuntu and Windows; each lane runs formatting, Clippy with warnings denied and the real-Git test suite. The Windows lane disables Git's host-default `core.autocrlf` setting so temporary repository fixtures have deterministic byte-level line endings. The frontend job performs clean `npm ci`, strict TypeScript checking, lint, Vitest, production build and bundle budgets. The Chromium job exercises the frontend with the scripted Tauri bridge. The gated macOS job runs full-workspace formatting, Clippy and Rust tests, the Git CLI performance baseline, and the native Tauri app build after the frontend, both portable-engine lanes and E2E journeys pass.
 
 The dependency security workflow independently audits the complete npm dependency tree and Cargo lockfile on pushes, pull requests, manual dispatch and a weekly schedule. A failing audit must be triaged and fixed; do not silence it by raising the threshold without review.
 
@@ -28,7 +28,7 @@ The verification script performs a clean npm install, Rust formatting/Clippy/tes
 
 1. Enable GitHub Actions for the repository.
 2. Keep `main` as the canonical integration and release branch; develop on topic branches and open pull requests.
-3. In GitHub repository Settings, protect `main` and require the frontend, Rust engine, E2E, security and macOS app checks before merging. Workflow files and CODEOWNERS do not themselves enforce branch protection.
+3. In GitHub repository Settings, protect `main` and require the frontend, Linux Rust engine, Windows Rust engine, E2E, both security audits and macOS app checks before merging. Workflow files and CODEOWNERS do not themselves enforce branch protection.
 4. Enable Device Flow in the OAuth App settings used by the desktop application. Configure its public Client ID in the runtime configuration; do not create or distribute a client secret.
 5. Configure Apple signing secrets only when a signed release is ready to be produced.
 

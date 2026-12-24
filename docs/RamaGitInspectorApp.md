@@ -1,5 +1,9 @@
 # Rama Git Inspector: Full Design Plan
 
+> **Document status:** Historical planning draft, not a current implementation specification. It records the original product direction and includes aspirational features and decisions that may not match the code today. Use [STATUS.md](STATUS.md) for implementation and verification state, and [architecture/git-boundary.md](architecture/git-boundary.md) for the current execution, security and integration boundaries.
+>
+> **Current GitHub design:** GitHub cloud collaboration uses OAuth Device Flow from the Rust backend with tokens held in macOS Keychain. This is not a GitHub App installation flow. Git clone/fetch/pull/push and related remote operations continue through the local Git executable, using the machine's SSH or credential-helper configuration, with a Keychain-backed askpass helper for GitHub HTTPS where configured.
+
 **Status:** Planning draft
 **Platform:** macOS (native desktop), with Linux and Windows kept possible
 **Stack:** Tauri 2, Rust backend, React 18, TypeScript

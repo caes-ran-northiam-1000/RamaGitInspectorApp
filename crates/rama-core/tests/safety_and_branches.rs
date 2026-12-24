@@ -167,9 +167,13 @@ async fn worktree_create_and_remove_are_available() {
         .unwrap();
     assert_eq!(entries.len(), 2);
     let canonical_path = std::fs::canonicalize(&path).unwrap();
-    assert!(entries
-        .iter()
-        .any(|item| std::path::Path::new(&item.path) == canonical_path.as_path()));
+    assert!(
+        entries.iter().any(|item| {
+            std::fs::canonicalize(&item.path).ok().as_deref()
+                == Some(canonical_path.as_path())
+        }),
+        "the worktree path reported by Git should resolve to the created directory"
+    );
 
     rama_core::worktrees::remove(&fx.runner, &fx.repo, path.to_str().unwrap())
         .await
