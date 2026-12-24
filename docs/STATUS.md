@@ -2,22 +2,33 @@
 
 ## Stage 1 stabilization — branch `1000`
 
-This branch is the Stage 1 implementation line created directly from `main`. The canonical integration/release branch remains `main`. Branch protection/ruleset settings were not changed by this run; a repository administrator must still enable protection for `main` and require the named CI/security checks in GitHub Settings.
+This branch is the Stage 1 implementation line created directly from `main`. All implementation commits in this run are on branch `1000`; `main` remains unchanged. At the latest branch comparison before this status-only update, `1000` was 128 commits ahead of and zero commits behind `main`. The canonical integration/release branch remains `main`.
 
-Stage 1 acceptance is based on verified results, not planned work. The required gates are:
-- reproducible npm installation and a compatible ESLint toolchain;
-- a consolidated Rust HTTP dependency graph with current security advisories addressed;
-- strict TypeScript checks, including test sources;
-- consistent branch, contribution and security documentation;
-- independent frontend, portable Rust, E2E, security and native macOS CI checks.
+**Stage 1 implementation status:** all five workstreams have been addressed in code, CI and documentation. Stage 1 is not yet fully accepted because the native macOS build for the latest documentation commit is queued, GitHub branch protection remains disabled, and live OAuth/Keychain/askpass behavior still needs a manual macOS smoke test.
 
-GitHub cloud collaboration uses the OAuth Device Flow. The Rust backend stores access and refresh tokens only in macOS Keychain and performs authenticated GitHub API requests. The GitHub tab exposes repository, pull request, branch, issue and Actions data. Git transport remains local: GitHub HTTPS remotes use a per-process Keychain-backed askpass helper, while SSH and non-GitHub remotes use their configured local authentication.
+Stage 1 acceptance is based on verified results, not planned work. The gates are:
+- reproducible npm installation and a compatible ESLint toolchain — passing in CI;
+- a consolidated Rust HTTP dependency graph with current security advisories addressed — npm and Cargo audits passing in CI;
+- strict TypeScript checks, including test sources — passing in CI;
+- consistent branch, contribution and security documentation — implemented on `1000`;
+- independent frontend, portable Rust, E2E, security and native macOS CI checks — frontend, Linux Rust, Windows Rust, Chromium E2E and both security audits pass; native macOS gate is queued.
 
-### Verification status
+GitHub cloud collaboration uses OAuth Device Flow. The Rust backend stores access and refresh tokens only in macOS Keychain and performs authenticated GitHub API requests. The GitHub tab exposes repository, pull request, branch, issue and Actions data. Git transport remains local: GitHub HTTPS remotes use a per-process Keychain-backed askpass helper, while SSH and non-GitHub remotes use their configured local authentication. This is an OAuth App public-client flow, not a GitHub App installation flow.
 
-The repository was inspected before implementation. Baseline findings on December 24 were an ESLint peer-dependency conflict and advisories for `h2` / `rustls-pemfile`. The branch now aligns ESLint and `@eslint/js`, updates jsdom, consolidates the Rust HTTP dependency declaration and regenerates both lockfiles. The current branch contains a separate OAuth Device Flow integration: the access token and refresh token are stored in macOS Keychain, and `offline_access` is requested to opt into expiring tokens and refresh-token rotation. Git network transfers remain local and use a host-checked askpass helper only for GitHub HTTPS remotes. This OAuth flow is separate from the legacy local CLI compatibility commands.
+### Verification status — December 24, 2026
 
-On the latest completed CI run, frontend typecheck/lint/unit and accessibility tests/build/bundle checks, Chromium journeys, and portable Rust formatting/Clippy/tests passed. Both npm and Rust dependency audits passed. The latest run still needs a complete Apple Silicon/macOS workspace build and app bundle before this implementation can be called fully release-verified. Manual validation is also required on a Mac: enable Device Flow in the OAuth App settings, connect a test GitHub account, verify Keychain persistence/reconnect/disconnect, then perform clone/fetch/pull/push against a test HTTPS remote. Do not claim live OAuth authorization has been completed based solely on mocked CI.
+The initial audit found an ESLint peer-dependency conflict and Rust advisories for `h2` / `rustls-pemfile`. The branch aligns ESLint and `@eslint/js`, updates jsdom, consolidates the Rust HTTP dependency declaration and regenerates both lockfiles. Strict TypeScript checks were restored, including test sources.
+
+On commit `22a1d9b97d1f7090c6ddb6ba0c5b9a335ad04606`, GitHub Actions run [51559142559](https://github.com/caes-ran-northiam-1000/RamaGitInspectorApp/actions/runs/51559142559) completed these prerequisite jobs successfully:
+- Frontend typecheck, lint, unit/accessibility tests, production build and bundle budgets.
+- Chromium Playwright journeys.
+- Portable Rust formatting, Clippy with warnings denied, and real-Git tests on Linux.
+- Portable Rust formatting, Clippy with warnings denied, and real-Git tests on Windows.
+- Both npm and Cargo dependency audits in security run [51559142588](https://github.com/caes-ran-northiam-1000/RamaGitInspectorApp/actions/runs/51559142588).
+
+The Apple Silicon full-workspace verification and app-bundle job is queued in that CI run; it has not been counted as a pass. The status-only documentation commit that follows triggers the same checks again. Do not claim the native macOS bundle is verified until the latest-head run reports success.
+
+Manual validation is still required on a Mac: enable Device Flow in the OAuth App settings, connect a dedicated test GitHub account, verify Keychain persistence/reconnect/disconnect, and perform clone/fetch/pull/push against a test HTTPS remote. Mocked CI does not establish live OAuth authorization or real Keychain/askpass behavior.
 
 ## Current implementation inventory
 
@@ -58,7 +69,7 @@ On the latest completed CI run, frontend typecheck/lint/unit and accessibility t
 
 ## Remaining product work
 - **Tauri auto-update with signed manifests.** This needs an update endpoint and a signing key pair controlled by the maintainer. Once those are supplied, add tauri-plugin-updater, set the public key and endpoint in tauri.conf.json, and sign each release.
-- **Hunk-level stash:** the Working diff view can stash selected unstaged hunks using a temporary index and a standard stash commit with the original index as its second parent. Existing staged changes and unselected hunks remain in place; the stored stash can be restored with `git stash apply --index`.
+- **Partial stash follow-up:** the engine now implements selected unstaged-hunk stash using a temporary index and a standard stash commit with the original index as its second parent. Real-Git regression tests cover new-file stash, index preservation, unselected hunks and selective restore. Further UI/manual product validation and additional line-level partial-stash workflows can be considered separately; hunk-level engine support is no longer an unimplemented item.
 - **Localisation beyond English.** The English catalogue and fallback scaffold exist; no additional language ships. Language selection and reviewed translations are still needed.
 - **GitHub review workflows.** The collaboration workspace lists and creates issues and pull requests. Review comments, requested reviewers, approvals/request-changes, merge and close controls remain outside the app.
 - **Visual regression.** Automated accessibility/contrast checks exist, but there is no screenshot baseline suite covering both themes and both densities.
