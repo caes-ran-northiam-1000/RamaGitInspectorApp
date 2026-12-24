@@ -7,13 +7,15 @@ import { pickFolder, activateRepository } from "../../services/repoActions";
 import { nameFromUrl } from "../dialogs/CloneDialog";
 import { EmptyState } from "../common/EmptyState";
 import * as gh from "../../services/git-api/github";
+import { GitHubReviewStudio } from "./GitHubReviewStudio";
+import { GitHubActionsCenter } from "./GitHubActionsCenter";
 import type {
   GitHubDeviceFlow,
   OAuthGitHubRepository,
 } from "../../types/github";
 
 type RepositoryFilter = "all" | "public" | "private";
-type RepositoryView = "pulls" | "branches" | "issues" | "actions";
+type RepositoryView = "pulls" | "branches" | "issues" | "actions" | "review";
 type PullState = "open" | "closed" | "all";
 type MergeMethod = "merge" | "squash" | "rebase";
 
@@ -81,7 +83,7 @@ export function GitHubPanel() {
   const pullRequests = useQuery({
     queryKey: ["github", "oauth", "pulls", selectedRepository?.full_name ?? "", pullState],
     queryFn: () => gh.githubListPrs(owner, repoName, pullState),
-    enabled: Boolean(selectedRepository && view === "pulls"),
+    enabled: Boolean(selectedRepository && (view === "pulls" || view === "review")),
     retry: false,
   });
   const branches = useQuery({
@@ -96,13 +98,6 @@ export function GitHubPanel() {
     enabled: Boolean(selectedRepository && view === "issues"),
     retry: false,
   });
-  const workflowRuns = useQuery({
-    queryKey: ["github", "oauth", "actions", selectedRepository?.full_name ?? ""],
-    queryFn: () => gh.githubListWorkflowRuns(owner, repoName),
-    enabled: Boolean(selectedRepository && view === "actions"),
-    retry: false,
-  });
-
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["github", "oauth"] });
     setNotice("GitHub data refreshed.");
@@ -438,7 +433,8 @@ export function GitHubPanel() {
                   ["pulls", "Pull Requests"],
                   ["branches", "Branches"],
                   ["issues", "Issues"],
-                  ["actions", "Actions"],
+                  ["actions", "Actions Center"],
+                  ["review", "Review Studio"],
                 ] as const).map(([id, label]) => (
                   <button key={id} className={view === id ? "active" : ""} onClick={() => setView(id)}>{label}</button>
                 ))}
@@ -579,31 +575,19 @@ export function GitHubPanel() {
                 </section>
               )}
 
-              {view === "actions" && (
-                <section className="github-resource-view">
-                  <h4>Recent GitHub Actions workflow runs</h4>
-                  {workflowRuns.isLoading && <p className="muted">Loading workflow runs…</p>}
-                  {workflowRuns.isError && <div className="github-inline-error" role="alert">Workflow runs could not be loaded. Check the account's workflow scope and repository permissions. <button onClick={() => void workflowRuns.refetch()}>Retry</button></div>}
-                  {(workflowRuns.data ?? []).map((run) => {
-                    const result = run.conclusion ?? run.status;
-                    const good = result === "success" || result === "completed";
-                    const bad = ["failure", "cancelled", "timed_out", "action_required"].includes(result);
-                    return (
-                      <article className="github-resource-card" key={run.id}>
-                        <div className="github-resource-card-main">
-                          <strong>{run.display_title || run.name || `Workflow run #${run.run_number}`}</strong>
-                          <span className="muted small">{run.head_branch} · {run.event} · {new Date(run.created_at).toLocaleString()}</span>
-                        </div>
-                        <div className="github-resource-card-actions">
-                          <span className={good ? "badge ok" : bad ? "badge warn" : "badge"}>{result}</span>
-                          <button onClick={() => void openExternal(run.html_url)}>Details</button>
-                        </div>
-                      </article>
-                    );
-                  })}
-                  {!workflowRuns.isLoading && !workflowRuns.isError && (workflowRuns.data ?? []).length === 0 && <EmptyState>No workflow runs were returned.</EmptyState>}
-                </section>
-              )}
+              {view === "actions" && <GitHubActionsCenter
+                owner={owner}
+                repo={repoName}
+                defaultBranch={selectedRepository.default_branch ?? "main"}
+              />}
+              {view === "review" && <GitHubReviewStudio
+                owner={owner}
+                repo={repoName}
+                pullRequests={pullRequests.data ?? []}
+                isLoading={pullRequests.isLoading}
+                isError={pullRequests.isError}
+                onRetry={() => void pullRequests.refetch()}
+              />}
             </>
           )}
         </main>

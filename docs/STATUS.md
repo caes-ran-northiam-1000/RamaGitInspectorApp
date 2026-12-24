@@ -1,34 +1,45 @@
 # Implementation status
 
-## Stage 1 stabilization — branch `1000`
+## Current branch snapshot — December 24, 2026
 
-This branch is the Stage 1 implementation line created directly from `main`. All implementation commits in this run are on branch `1000`; `main` remains unchanged. At the latest branch comparison before this status-only update, `1000` was 128 commits ahead of and zero commits behind `main`. The canonical integration/release branch remains `main`.
+The active development branch is `1000`; the canonical integration/release branch is `main`. At the latest pre-Wave 1/2 audit baseline, both refs pointed to `0c232e1586ce9f6e04af0de3eece7fd082141b92` (identical tree). All new implementation work in this wave is targeted at `1000`; do not update `main` as part of this development run.
 
-**Stage 1 implementation status:** all five workstreams have been addressed in code, CI and documentation. Stage 1 is not yet fully accepted because the native macOS build for the latest documentation commit is queued, GitHub branch protection remains disabled, and live OAuth/Keychain/askpass behavior still needs a manual macOS smoke test.
+The maintainer reports successful local testing of the pre-wave application, including the GitHub connection, and has synchronized cosmetic updates to `1000`. The new Wave 1 and Wave 2 features listed below are newly implemented and remain pending verification against the resulting CI run and live application smoke tests.
 
-Stage 1 acceptance is based on verified results, not planned work. The gates are:
-- reproducible npm installation and a compatible ESLint toolchain — passing in CI;
-- a consolidated Rust HTTP dependency graph with current security advisories addressed — npm and Cargo audits passing in CI;
-- strict TypeScript checks, including test sources — passing in CI;
-- consistent branch, contribution and security documentation — implemented on `1000`;
-- independent frontend, portable Rust, E2E, security and native macOS CI checks — frontend, Linux Rust, Windows Rust, Chromium E2E and both security audits pass; native macOS gate is queued.
+### Verification baseline
 
-GitHub cloud collaboration uses OAuth Device Flow. The Rust backend stores access and refresh tokens only in macOS Keychain and performs authenticated GitHub API requests. The GitHub tab exposes repository, pull request, branch, issue and Actions data. Git transport remains local: GitHub HTTPS remotes use a per-process Keychain-backed askpass helper, while SSH and non-GitHub remotes use their configured local authentication. This is an OAuth App public-client flow, not a GitHub App installation flow.
+At the pre-wave baseline commit `0c232e1586ce9f6e04af0de3eece7fd082141b92`:
+- Frontend typecheck, lint, unit/accessibility tests, production build and bundle budgets passed.
+- Chromium Playwright E2E passed.
+- npm and Cargo dependency audits passed.
+- Linux and Windows Rust jobs stopped at `cargo fmt --check` because `crates/rama-core/src/branches.rs` needed formatting. Clippy, Rust tests and the dependent Apple Silicon build were skipped.
+- The feature wave below includes the Rustfmt correction, but it must not be considered verified until the new-head CI run completes.
 
-### Verification status — December 24, 2026
+Branch protection remains disabled on both refs in the inspected repository settings. Signed/notarized distribution and updater configuration still require maintainer-controlled Apple credentials and update signing material.
 
-The initial audit found an ESLint peer-dependency conflict and Rust advisories for `h2` / `rustls-pemfile`. The branch aligns ESLint and `@eslint/js`, updates jsdom, consolidates the Rust HTTP dependency declaration and regenerates both lockfiles. Strict TypeScript checks were restored, including test sources.
+## Wave 1 and Wave 2 implementation — December 24, 2026
 
-On commit `22a1d9b97d1f7090c6ddb6ba0c5b9a335ad04606`, GitHub Actions run [51559142559](https://github.com/caes-ran-northiam-1000/RamaGitInspectorApp/actions/runs/51559142559) completed these prerequisite jobs successfully:
-- Frontend typecheck, lint, unit/accessibility tests, production build and bundle budgets.
-- Chromium Playwright journeys.
-- Portable Rust formatting, Clippy with warnings denied, and real-Git tests on Linux.
-- Portable Rust formatting, Clippy with warnings denied, and real-Git tests on Windows.
-- Both npm and Cargo dependency audits in security run [51559142588](https://github.com/caes-ran-northiam-1000/RamaGitInspectorApp/actions/runs/51559142588).
+### Wave 1 — Collaboration experience
+- **Pull Request Review Studio:** authenticated GitHub API operations to list changed files, review submissions and inline review comments; submit comment/approve/request-changes reviews with an optional inline comment; request reviewers. The React studio presents PR metadata, patches, review history, inline discussion and review submission controls.
+- **GitHub Actions Control Center:** lists workflows and recent runs, displays job/step summaries, dispatches workflows with JSON inputs, reruns complete or failed jobs, and requests cancellation. Full raw logs and artifacts remain available on GitHub; the app links to the run for those resources.
+- **Worktree Task Orchestrator:** creates task records with a new branch and linked worktree, associates an optional GitHub issue URL, tracks active/review/done status, opens task worktrees and removes task worktrees. Task metadata is written under the Git common directory and is shared across linked worktrees.
 
-The Apple Silicon full-workspace verification and app-bundle job is queued in that CI run; it has not been counted as a pass. The status-only documentation commit that follows triggers the same checks again. Do not claim the native macOS bundle is verified until the latest-head run reports success.
+### Wave 2 — Advanced Git intelligence
+- **Git Bisect workspace:** starts a native `git bisect` session from explicit known-good and known-bad revisions, records good/bad/skip results, shows the current candidate and bisect log, and resets the session.
+- **Three-way merge improvements:** adds selection of the common-ancestor (base) index stage alongside ours/theirs in both conflict entry points. Base selection stages the chosen file or stages deletion when no base version exists; all text writes retain path and symlink guards.
+- **Repository Quality Audit:** adds local checks for README/license/security policy, dependency manifests and lockfiles, root ignore rules, GitHub Actions broad permissions, privileged pull-request triggers, mutable action references and custom Git hooks. Findings include severity and remediation guidance.
+- **Cross-worktree coordination:** mutation locks resolve the Git common directory, so linked worktrees share the same process-level mutation lock. A real-Git test verifies linked worktrees map to the same lock key.
 
-Manual validation is still required on a Mac: enable Device Flow in the OAuth App settings, connect a dedicated test GitHub account, verify Keychain persistence/reconnect/disconnect, and perform clone/fetch/pull/push against a test HTTPS remote. Mocked CI does not establish live OAuth authorization or real Keychain/askpass behavior.
+These additions preserve the existing architecture: Git operations and bisect remain in the portable Rust engine; Tauri commands authorize opened repositories and coordinate mutations; OAuth credentials remain inside Rust/Keychain; Git clone/fetch/pull/push continue using the local Git executable.
+
+### Not included in this wave
+- GitHub review thread replies/resolution workflows, complete branch-protection/merge-eligibility modeling, and review suggestions across multi-line diff ranges.
+- In-app raw Actions log streaming and artifact downloading; current job/step views link to GitHub for full logs and artifacts.
+- Automated test-command execution during bisect; the user marks each candidate good, bad or skipped.
+- Historical secret scanning, full CVE database integration, license legal analysis and generated SBOMs. The new quality audit is a local policy/hygiene scanner, not a comprehensive security product.
+- Cross-process locks for multiple running Rama instances; the new common-directory lock is process-local.
+
+**Verification note:** this wave must pass the new-head CI checks and be exercised in the desktop app before its acceptance status changes. The prior successful CI jobs do not automatically verify these new files.
 
 ## Current implementation inventory
 
@@ -53,29 +64,27 @@ Manual validation is still required on a Mac: enable Device Flow in the OAuth Ap
   Playwright specs (including a paused rebase, a paused merge, and restoring chosen files from a stash) for open repository, stage and commit, word highlight, discard with confirmation (and cancel), migration wizard dry run
   (plan shown, no push), shortcut sheet, theme and density persistence.
 
-## Written but not verified here
-- **GitHub live behaviour**: OAuth Device Flow requires the OAuth App setting to be enabled; real authorization, Keychain persistence and Git askpass still need a manual macOS smoke test.
-- **Manual dev-app flows**: watcher, stash restore, conflict assistant, rebase continue/skip/abort and
-  force-push-with-lease are covered by Rust and mocked E2E tests, but the full interactive macOS workflow
-  was not manually exercised with a test remote.
-- **Other macOS versions**: the bundle was launched only on this macOS host.
-- **Apple signing**: no signing or notarization credentials were available; the release uses an ad hoc signature.
-- **App icon**: the committed icon set remains placeholder artwork derived from the existing 512 x 512
-  PNG; no 1024 x 1024 source PNG was supplied for `npx tauri icon`.
-- **FSEvents on macOS:** the watcher is tested on Linux (inotify). The same `notify` API selects FSEvents on macOS; confirm on a Mac.
+## Verification and maintainer-environment boundaries
+
+- **Live application testing:** the maintainer reports successful local testing of the pre-wave desktop app, including GitHub connectivity and Git operations. This review used repository source and GitHub CI metadata; it did not launch the native macOS binary. The newly added Wave 1 and Wave 2 features require their own local desktop smoke test after the current-head CI run.
+- **Manual dev-app flows:** watcher/FSEvents, stash restore, conflict assistant, rebase continue/skip/abort, force-push-with-lease and Keychain-backed HTTPS askpass should be exercised on the target Mac with a disposable test repository before release.
+- **Other macOS versions:** the bundle has not been verified across the complete supported macOS version range.
+- **Apple signing:** no signing or notarization credentials were available; the CI app artifact is unsigned/ad-hoc signed.
+- **App icon:** the committed icon set remains placeholder artwork derived from the existing 512 x 512 PNG; no 1024 x 1024 source PNG was supplied for `npx tauri icon`.
 - **Playwright against the real app:** the specs run the real frontend with a scripted backend, not the Tauri binary.
-- **GitHub live behaviour:** automated E2E tests use a scripted OAuth backend; manual Device Flow, Keychain and Git askpass testing against github.com remains necessary.
-- **Signed release build:** `scripts/build-macos.sh` and `release.yml` have never run; they need Apple credentials.
+- **Signed release build:** `scripts/build-macos.sh` and the tag-based release workflow still require maintainer Apple credentials.
 
 ## Remaining product work
 - **Tauri auto-update with signed manifests.** This needs an update endpoint and a signing key pair controlled by the maintainer. Once those are supplied, add tauri-plugin-updater, set the public key and endpoint in tauri.conf.json, and sign each release.
-- **Partial stash follow-up:** the engine now implements selected unstaged-hunk stash using a temporary index and a standard stash commit with the original index as its second parent. Real-Git regression tests cover new-file stash, index preservation, unselected hunks and selective restore. Further UI/manual product validation and additional line-level partial-stash workflows can be considered separately; hunk-level engine support is no longer an unimplemented item.
+- **Partial stash follow-up:** the engine implements selected unstaged-hunk stash using a temporary index and a standard stash commit with the original index as its second parent. Real-Git regression tests cover new-file stash, index preservation, unselected hunks and selective restore. Further UI/manual product validation and additional line-level partial-stash workflows can be considered separately.
 - **Localisation beyond English.** The English catalogue and fallback scaffold exist; no additional language ships. Language selection and reviewed translations are still needed.
-- **GitHub review workflows.** The collaboration workspace lists and creates issues and pull requests. Review comments, requested reviewers, approvals/request-changes, merge and close controls remain outside the app.
+- **Advanced GitHub review:** thread replies/resolution, multi-line inline suggestions, team reviewer workflows and in-app merge eligibility/branch-protection detail remain future work. Current Actions detail shows jobs and steps but delegates raw log and artifact access to GitHub.
+- **Comprehensive security analysis:** the quality panel is a local policy/hygiene scan. It does not yet perform historical secret scanning, full CVE/database-backed dependency checks, license legal analysis or SBOM generation.
+- **Cross-process mutation locking:** common-directory locking is process-local; multiple running Rama instances do not share a global lock.
 - **Visual regression.** Automated accessibility/contrast checks exist, but there is no screenshot baseline suite covering both themes and both densities.
 
 ## Release tasks requiring maintainer environment or credentials
-- Run a manual GitHub Device Flow, Keychain and HTTPS Git askpass smoke test using a dedicated test account and repository.
+- The maintainer reports successful local GitHub and Git testing on the current machine; repeat the OAuth/Keychain/HTTPS askpass smoke test on the release candidate if the authentication build or environment changes.
 - Perform and verify a Developer ID signed/notarized build after the Apple Developer credentials and certificates are configured.
 - Set up the updater once a signing key and update host are available.
 

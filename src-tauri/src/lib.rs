@@ -11,8 +11,8 @@ mod github_oauth_service;
 mod state;
 
 use commands::{
-    advanced, branches, commits, environment, files, github, github_cli, github_oauth, health,
-    history, journal, recovery, remotes, repository, stashes, status, sync, tags, worktrees,
+    advanced, bisect, branches, commits, environment, files, github, github_cli, github_oauth,
+    health, history, journal, recovery, remotes, repository, stashes, status, sync, tags, worktrees,
 };
 use state::AppContext;
 use tauri::Manager;
@@ -83,6 +83,10 @@ pub fn run() {
             worktrees::list_worktrees,
             worktrees::add_worktree,
             worktrees::remove_worktree,
+            worktrees::worktree_tasks_list,
+            worktrees::worktree_task_create,
+            worktrees::worktree_task_set_status,
+            worktrees::worktree_task_remove,
             sync::fetch_remote,
             sync::pull_branch,
             sync::push_branch,
@@ -119,6 +123,16 @@ pub fn run() {
             github_oauth::github_oauth_create_issue,
             github_oauth::github_list_workflow_runs,
             github_oauth::github_clone_repo,
+            github_oauth::github_pr_files,
+            github_oauth::github_pr_reviews,
+            github_oauth::github_pr_review_comments,
+            github_oauth::github_submit_pr_review,
+            github_oauth::github_request_pr_reviewers,
+            github_oauth::github_list_workflows,
+            github_oauth::github_list_workflow_jobs,
+            github_oauth::github_rerun_workflow,
+            github_oauth::github_cancel_workflow,
+            github_oauth::github_dispatch_workflow,
             github_cli::gh_cli_check,
             github_cli::gh_auth_status,
             github_cli::gh_list_accounts,
@@ -137,6 +151,10 @@ pub fn run() {
             github_cli::git_push,
             github_cli::git_get_current_branch,
             github_cli::git_set_upstream,
+            bisect::bisect_status,
+            bisect::bisect_start,
+            bisect::bisect_mark,
+            bisect::bisect_reset,
             advanced::conflicts_list,
             advanced::conflict_sides,
             advanced::conflict_mark_resolved,
@@ -166,6 +184,7 @@ pub fn run() {
             advanced::operation_skip,
             advanced::stash_files,
             health::repository_health,
+            health::repository_quality,
             environment::git_environment,
             environment::watch_repository,
             environment::unwatch_repository,

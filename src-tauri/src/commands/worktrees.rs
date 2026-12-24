@@ -50,3 +50,64 @@ pub async fn remove_worktree(
     events::repo_changed(&app, &repo);
     result
 }
+
+#[tauri::command]
+pub async fn worktree_tasks_list(
+    state: State<'_, AppContext>,
+    repo: String,
+) -> CmdResult<Vec<rama_core::tasks::WorktreeTask>> {
+    let path = state.authorize(&repo)?;
+    rama_core::tasks::list(&state.runner, &path).await
+}
+
+#[tauri::command]
+pub async fn worktree_task_create(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    title: String,
+    branch: String,
+    worktree_path: String,
+    issue_url: Option<String>,
+) -> CmdResult<rama_core::tasks::WorktreeTask> {
+    let path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&path).await;
+    let task = rama_core::tasks::create(
+        &state.runner,
+        &path,
+        &title,
+        &branch,
+        &worktree_path,
+        issue_url.as_deref(),
+    )
+    .await?;
+    events::repo_changed(&app, &repo);
+    Ok(task)
+}
+
+#[tauri::command]
+pub async fn worktree_task_set_status(
+    state: State<'_, AppContext>,
+    repo: String,
+    id: String,
+    status: String,
+) -> CmdResult<rama_core::tasks::WorktreeTask> {
+    let path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&path).await;
+    rama_core::tasks::set_status(&state.runner, &path, &id, &status).await
+}
+
+#[tauri::command]
+pub async fn worktree_task_remove(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    id: String,
+) -> CmdResult<()> {
+    let path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&path).await;
+    rama_core::tasks::remove(&state.runner, &path, &id).await?;
+    events::repo_changed(&app, &repo);
+    Ok(())
+}
+

@@ -10,14 +10,16 @@ import * as advanced from "../../services/git-api/advanced";
 import { compareRefs } from "../../services/git-api/history";
 import { fetchRemote, pullBranch, pushBranch } from "../../services/git-api/sync";
 import { EmptyState } from "../common/EmptyState";
+import { WorktreeTaskManager } from "./WorktreeTaskManager";
 
-type Section = "branches" | "remotes-tags" | "stashes" | "worktrees" | "submodules" | "lfs" | "conflicts";
+type Section = "branches" | "remotes-tags" | "stashes" | "worktrees" | "tasks" | "submodules" | "lfs" | "conflicts";
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "branches", label: "Branches" },
   { id: "remotes-tags", label: "Remotes & Tags" },
   { id: "stashes", label: "Stashes" },
   { id: "worktrees", label: "Worktrees" },
+  { id: "tasks", label: "Tasks" },
   { id: "submodules", label: "Submodules" },
   { id: "lfs", label: "Git LFS" },
   { id: "conflicts", label: "Conflicts" },
@@ -54,6 +56,7 @@ export function ManagementPanel() {
         {section === "remotes-tags" && <RemoteTagManager repo={repo} />}
         {section === "stashes" && <StashManager repo={repo} />}
         {section === "worktrees" && <WorktreeManager repo={repo} />}
+        {section === "tasks" && <WorktreeTaskManager repo={repo} />}
         {section === "submodules" && <SubmoduleManager repo={repo} />}
         {section === "lfs" && <LfsManager repo={repo} />}
         {section === "conflicts" && <ConflictWorkbench repo={repo} />}
@@ -997,6 +1000,14 @@ function ConflictWorkbench({ repo }: { repo: string }) {
             </div>
           )}
 
+          <div className="management-card">
+            <h5>Choose a complete index version</h5>
+            <div className="form-row">
+              <button disabled={sides.data.is_binary} onClick={() => void run(() => advanced.conflictTakeSide(repo, path, "base"))}>Take base</button>
+              <button onClick={() => void run(() => advanced.conflictTakeSide(repo, path, "ours"))}>Take ours</button>
+              <button onClick={() => void run(() => advanced.conflictTakeSide(repo, path, "theirs"))}>Take theirs</button>
+            </div>
+          </div>
           <div className="management-conflict-resolution">
             <h5>Working resolution</h5>
             <textarea 

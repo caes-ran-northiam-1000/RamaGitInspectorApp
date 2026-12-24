@@ -34,7 +34,7 @@ Tauri command handlers should remain thin: authorize the repository, acquire the
 
 `AppContext` keeps a session allow-list of canonical repository paths. A repository must be opened through the application before a command can access it. Command handlers use this authorization boundary rather than trusting a path supplied by the frontend.
 
-Mutations are coordinated through `RepoLocks`. The current lock key is the repository path; it serializes mutations for a given working-tree path. It is not yet a common-Git-directory lock across separate linked worktrees, so cross-worktree reference-level serialization remains an area for future hardening.
+Mutations are coordinated through `RepoLocks`. The lock key is derived from the common Git directory, including linked-worktree `.git` files and `commondir` metadata. Mutations across linked worktrees therefore share one process-local lock. Separate Rama processes do not yet share an OS-level lock.
 
 Destructive or history-rewriting operations should preserve a recovery path where applicable. Use the backup-ref and recovery-patch facilities rather than silently replacing or discarding user work.
 
@@ -44,7 +44,7 @@ These are separate channels and must stay separate.
 
 ### GitHub cloud API
 
-The GitHub workspace uses OAuth Device Flow for cloud collaboration (repository, pull request, issue, branch and Actions data). The Rust service exchanges device codes and makes authenticated HTTP requests. Access and refresh tokens are kept in the macOS Keychain under the app's service/accounts; raw tokens must never be returned to the frontend or written to browser storage, settings, Git configuration, command arguments or logs.
+The GitHub workspace uses OAuth Device Flow for cloud collaboration (repository, pull request, PR review files/comments/submissions, requested reviewers, issue, branch, workflow and Actions job/step data). The Rust service exchanges device codes and makes authenticated HTTP requests. Access and refresh tokens are kept in the macOS Keychain under the app's service/accounts; raw tokens must never be returned to the frontend or written to browser storage, settings, Git configuration, command arguments or logs.
 
 This is an OAuth client flow, not a GitHub App installation model. GitHub still evaluates the signed-in account's repository/organization permissions and the granted scopes; a connected account does not imply administrator rights to every repository.
 
@@ -57,6 +57,13 @@ Remote clone/fetch/pull/push and related Git transport continue to execute throu
 - Other hosts continue through the machine's configured credential helper or SSH setup.
 
 Do not put a token in a remote URL, Git config, command-line argument, log entry or frontend state. Do not route Git data-plane operations through a hosted API proxy. The application should reflect the local repository/remote state and report authorization failures returned by Git instead of inferring that a GitHub REST permission guarantees a successful Git push.
+
+## Repository intelligence additions
+
+- Git bisect is implemented in `rama-core::bisect` and uses Git's native bisect metadata. The UI requires explicit good/bad/skip decisions; it does not run test commands automatically.
+- Worktree task metadata is stored below the Git common directory in `rama/tasks.json`, making it visible from linked worktrees. Git remains authoritative for worktree lifecycle and refuses removal when the worktree is dirty.
+- Repository quality findings are bounded local checks, not a comprehensive CVE scanner or historical secret scan. Workflow warnings include broad write permissions, `pull_request_target`, and action references that are not pinned to a commit SHA.
+- Conflict selection may restore stage 1 (base), stage 2 (ours), or stage 3 (theirs). File writes continue through path and symlink validation.
 
 ## Progress, cancellation, refresh and diagnostics
 

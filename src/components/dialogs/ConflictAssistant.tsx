@@ -71,6 +71,7 @@ export function ConflictAssistant() {
                 {hasMarkers && <p className="badge warn">Conflict markers remain. Remove them before saving.</p>}
               </>}
             <div className="conflict-assistant-actions">
+              <button disabled={sides.data.is_binary} onClick={() => void run(() => conflictTakeSide(repo!, path!, "base"))}>Take base</button>
               <button onClick={() => void run(() => conflictTakeSide(repo!, path!, "ours"))}>Take ours</button>
               <button onClick={() => void run(() => conflictTakeSide(repo!, path!, "theirs"))}>Take theirs</button>
               {!sides.data.is_binary && <button className="primary" disabled={hasMarkers || content.length > 8 * 1024 * 1024}

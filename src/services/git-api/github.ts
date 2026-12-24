@@ -106,3 +106,32 @@ export const githubCreateOAuthIssue = (
   body: string,
   labels: string[] = [],
 ) => call<OAuthGitHubCreatedIssue>("github_oauth_create_issue", { owner, repo, title, body, labels });
+
+import type {
+  OAuthGitHubPullRequestFile, OAuthGitHubReview, OAuthGitHubReviewComment,
+  OAuthGitHubInlineReviewComment, OAuthGitHubWorkflow, OAuthGitHubWorkflowJob,
+} from "../../types/github";
+
+export const githubPrFiles = (owner: string, repo: string, prNumber: number) =>
+  call<OAuthGitHubPullRequestFile[]>("github_pr_files", { owner, repo, prNumber });
+export const githubPrReviews = (owner: string, repo: string, prNumber: number) =>
+  call<OAuthGitHubReview[]>("github_pr_reviews", { owner, repo, prNumber });
+export const githubPrReviewComments = (owner: string, repo: string, prNumber: number) =>
+  call<OAuthGitHubReviewComment[]>("github_pr_review_comments", { owner, repo, prNumber });
+export const githubSubmitPrReview = (
+  owner: string, repo: string, prNumber: number,
+  event: "COMMENT" | "APPROVE" | "REQUEST_CHANGES", body: string,
+  comments: OAuthGitHubInlineReviewComment[],
+) => call<OAuthGitHubReview>("github_submit_pr_review", { owner, repo, prNumber, event, body, comments });
+export const githubRequestPrReviewers = (owner: string, repo: string, prNumber: number, reviewers: string[]) =>
+  call<void>("github_request_pr_reviewers", { owner, repo, prNumber, reviewers });
+export const githubListWorkflows = (owner: string, repo: string) =>
+  call<OAuthGitHubWorkflow[]>("github_list_workflows", { owner, repo });
+export const githubListWorkflowJobs = (owner: string, repo: string, runId: number) =>
+  call<OAuthGitHubWorkflowJob[]>("github_list_workflow_jobs", { owner, repo, runId });
+export const githubRerunWorkflow = (owner: string, repo: string, runId: number, failedOnly: boolean) =>
+  call<void>("github_rerun_workflow", { owner, repo, runId, failedOnly });
+export const githubCancelWorkflow = (owner: string, repo: string, runId: number) =>
+  call<void>("github_cancel_workflow", { owner, repo, runId });
+export const githubDispatchWorkflow = (owner: string, repo: string, workflowId: string, branch: string, inputs: Record<string, unknown>) =>
+  call<void>("github_dispatch_workflow", { owner, repo, workflowId, branch, inputs });

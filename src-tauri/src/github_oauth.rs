@@ -1114,3 +1114,447 @@ pub async fn list_workflow_runs(owner: &str, repo: &str) -> CoreResult<Vec<GitHu
         })
         .collect())
 }
+
+// Pull request review studio data and operations.
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GitHubPullRequestFile {
+    pub filename: String,
+    pub status: String,
+    pub additions: u64,
+    pub deletions: u64,
+    pub changes: u64,
+    pub patch: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GitHubReview {
+    pub id: u64,
+    pub user: ActorWire,
+    pub state: String,
+    pub body: Option<String>,
+    pub submitted_at: Option<String>,
+    pub html_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GitHubReviewComment {
+    pub id: u64,
+    pub user: ActorWire,
+    pub path: String,
+    pub line: Option<u64>,
+    pub original_line: Option<u64>,
+    pub body: String,
+    pub created_at: String,
+    pub html_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GitHubInlineReviewComment {
+    pub path: String,
+    pub line: u64,
+    pub side: String,
+    pub body: String,
+}
+
+pub async fn list_pull_request_files(
+    owner: &str,
+    repo: &str,
+    number: u64,
+) -> CoreResult<Vec<GitHubPullRequestFile>> {
+    validate_owner_repo(owner, repo)?;
+    if number == 0 {
+        return Err(CoreError::invalid("Choose a valid pull request."));
+    }
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    api_get_pages(
+        &client,
+        &token,
+        format!("{API_BASE}/repos/{owner}/{repo}/pulls/{number}/files?per_page=100"),
+    )
+    .await
+}
+
+pub async fn list_pull_request_reviews(
+    owner: &str,
+    repo: &str,
+    number: u64,
+) -> CoreResult<Vec<GitHubReview>> {
+    validate_owner_repo(owner, repo)?;
+    if number == 0 {
+        return Err(CoreError::invalid("Choose a valid pull request."));
+    }
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    api_get_pages(
+        &client,
+        &token,
+        format!("{API_BASE}/repos/{owner}/{repo}/pulls/{number}/reviews?per_page=100"),
+    )
+    .await
+}
+
+pub async fn list_pull_request_review_comments(
+    owner: &str,
+    repo: &str,
+    number: u64,
+) -> CoreResult<Vec<GitHubReviewComment>> {
+    validate_owner_repo(owner, repo)?;
+    if number == 0 {
+        return Err(CoreError::invalid("Choose a valid pull request."));
+    }
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    api_get_pages(
+        &client,
+        &token,
+        format!("{API_BASE}/repos/{owner}/{repo}/pulls/{number}/comments?per_page=100"),
+    )
+    .await
+}
+
+pub async fn submit_pull_request_review(
+    owner: &str,
+    repo: &str,
+    number: u64,
+    event: &str,
+    body: &str,
+    comments: &[GitHubInlineReviewComment],
+) -> CoreResult<GitHubReview> {
+    validate_owner_repo(owner, repo)?;
+    if number == 0
+        || !matches!(event, "COMMENT" | "APPROVE" | "REQUEST_CHANGES")
+        || body.len() > 65_536
+        || comments.len() > 50
+    {
+        return Err(CoreError::invalid("Review details are invalid."));
+    }
+    if event == "REQUEST_CHANGES" && body.trim().is_empty() {
+        return Err(CoreError::invalid(
+            "Explain which changes are required.",
+        ));
+    }
+    for comment in comments {
+        if comment.path.trim().is_empty()
+            || comment.path.len() > 1024
+            || comment.path.starts_with('/')
+            || comment.path.contains("..")
+            || comment.path.contains('\0')
+            || comment.line == 0
+            || !matches!(comment.side.as_str(), "LEFT" | "RIGHT")
+            || comment.body.trim().is_empty()
+            || comment.body.len() > 16_000
+        {
+            return Err(CoreError::invalid(
+                "An inline review comment has an invalid path, line or body.",
+            ));
+        }
+    }
+
+    #[derive(Serialize)]
+    struct Request<'a> {
+        event: &'a str,
+        body: &'a str,
+        comments: &'a [GitHubInlineReviewComment],
+    }
+
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    let response = client
+        .post(format!(
+            "{API_BASE}/repos/{owner}/{repo}/pulls/{number}/reviews"
+        ))
+        .bearer_auth(token)
+        .header(ACCEPT, "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", API_VERSION)
+        .json(&Request {
+            event,
+            body,
+            comments,
+        })
+        .send()
+        .await
+        .map_err(|error| {
+            CoreError::new(
+                ErrorKind::Network,
+                "Could not submit the pull request review.",
+            )
+            .with_details(error.to_string())
+        })?;
+    response_json(response).await
+}
+
+pub async fn request_pull_request_reviewers(
+    owner: &str,
+    repo: &str,
+    number: u64,
+    reviewers: &[String],
+) -> CoreResult<()> {
+    validate_owner_repo(owner, repo)?;
+    if number == 0
+        || reviewers.len() > 15
+        || reviewers.iter().any(|name| {
+            name.is_empty()
+                || name.len() > 39
+                || !name
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        })
+    {
+        return Err(CoreError::invalid("Choose valid GitHub reviewers."));
+    }
+
+    #[derive(Serialize)]
+    struct Request<'a> {
+        reviewers: &'a [String],
+    }
+
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    let response = client
+        .post(format!(
+            "{API_BASE}/repos/{owner}/{repo}/pulls/{number}/requested_reviewers"
+        ))
+        .bearer_auth(token)
+        .header(ACCEPT, "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", API_VERSION)
+        .json(&Request { reviewers })
+        .send()
+        .await
+        .map_err(|error| {
+            CoreError::new(
+                ErrorKind::Network,
+                "Could not request pull request reviewers.",
+            )
+            .with_details(error.to_string())
+        })?;
+    response_json::<Value>(response).await.map(|_| ())
+}
+
+// GitHub Actions control center.
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GitHubWorkflow {
+    pub id: u64,
+    pub name: String,
+    pub path: String,
+    pub state: String,
+    pub html_url: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WorkflowListWire {
+    workflows: Vec<GitHubWorkflow>,
+}
+
+pub async fn list_workflows(owner: &str, repo: &str) -> CoreResult<Vec<GitHubWorkflow>> {
+    validate_owner_repo(owner, repo)?;
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    let response = api_get(
+        &client,
+        &token,
+        &format!("/repos/{owner}/{repo}/actions/workflows?per_page=100"),
+    )
+    .send()
+    .await
+    .map_err(|error| {
+        CoreError::new(
+            ErrorKind::Network,
+            "Could not load GitHub Actions workflows.",
+        )
+        .with_details(error.to_string())
+    })?;
+    let body: WorkflowListWire = response_json(response).await?;
+    Ok(body.workflows)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GitHubWorkflowStep {
+    pub name: String,
+    pub status: String,
+    pub conclusion: Option<String>,
+    pub number: u64,
+    pub started_at: Option<String>,
+    pub completed_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GitHubWorkflowJob {
+    pub id: u64,
+    pub name: String,
+    pub status: String,
+    pub conclusion: Option<String>,
+    pub started_at: Option<String>,
+    pub completed_at: Option<String>,
+    pub html_url: String,
+    #[serde(default)]
+    pub steps: Vec<GitHubWorkflowStep>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WorkflowJobsWire {
+    jobs: Vec<GitHubWorkflowJob>,
+}
+
+pub async fn list_workflow_jobs(
+    owner: &str,
+    repo: &str,
+    run_id: u64,
+) -> CoreResult<Vec<GitHubWorkflowJob>> {
+    validate_owner_repo(owner, repo)?;
+    if run_id == 0 {
+        return Err(CoreError::invalid("Choose a valid workflow run."));
+    }
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    let response = api_get(
+        &client,
+        &token,
+        &format!("/repos/{owner}/{repo}/actions/runs/{run_id}/jobs?per_page=100"),
+    )
+    .send()
+    .await
+    .map_err(|error| {
+        CoreError::new(ErrorKind::Network, "Could not load workflow jobs.")
+            .with_details(error.to_string())
+    })?;
+    let body: WorkflowJobsWire = response_json(response).await?;
+    Ok(body.jobs)
+}
+
+async fn actions_empty_response(response: Response, message: &str) -> CoreResult<()> {
+    let status = response.status();
+    if status.is_success() {
+        return Ok(());
+    }
+    let body = response.text().await.unwrap_or_default();
+    let detail = serde_json::from_str::<Value>(&body)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("message")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        })
+        .unwrap_or_else(|| message.to_string());
+    Err(api_error(status, &detail))
+}
+
+pub async fn rerun_workflow(
+    owner: &str,
+    repo: &str,
+    run_id: u64,
+    failed_only: bool,
+) -> CoreResult<()> {
+    validate_owner_repo(owner, repo)?;
+    if run_id == 0 {
+        return Err(CoreError::invalid("Choose a valid workflow run."));
+    }
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    let suffix = if failed_only {
+        "rerun-failed-jobs"
+    } else {
+        "rerun"
+    };
+    let response = client
+        .post(format!(
+            "{API_BASE}/repos/{owner}/{repo}/actions/runs/{run_id}/{suffix}"
+        ))
+        .bearer_auth(token)
+        .header(ACCEPT, "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", API_VERSION)
+        .send()
+        .await
+        .map_err(|error| {
+            CoreError::new(
+                ErrorKind::Network,
+                "Could not rerun the GitHub Actions workflow.",
+            )
+            .with_details(error.to_string())
+        })?;
+    actions_empty_response(response, "GitHub rejected the rerun request.").await
+}
+
+pub async fn cancel_workflow(owner: &str, repo: &str, run_id: u64) -> CoreResult<()> {
+    validate_owner_repo(owner, repo)?;
+    if run_id == 0 {
+        return Err(CoreError::invalid("Choose a valid workflow run."));
+    }
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    let response = client
+        .post(format!(
+            "{API_BASE}/repos/{owner}/{repo}/actions/runs/{run_id}/cancel"
+        ))
+        .bearer_auth(token)
+        .header(ACCEPT, "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", API_VERSION)
+        .send()
+        .await
+        .map_err(|error| {
+            CoreError::new(
+                ErrorKind::Network,
+                "Could not cancel the GitHub Actions run.",
+            )
+            .with_details(error.to_string())
+        })?;
+    actions_empty_response(response, "GitHub rejected the cancellation request.").await
+}
+
+pub async fn dispatch_workflow(
+    owner: &str,
+    repo: &str,
+    workflow_id: &str,
+    branch: &str,
+    inputs: Value,
+) -> CoreResult<()> {
+    validate_owner_repo(owner, repo)?;
+    if workflow_id.is_empty()
+        || workflow_id.len() > 128
+        || !workflow_id.bytes().all(|byte| {
+            byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-')
+        })
+        || branch.trim().is_empty()
+        || branch.len() > 255
+        || branch.starts_with('-')
+        || branch.chars().any(char::is_control)
+        || !inputs.is_object()
+        || inputs.as_object().is_some_and(|map| map.len() > 20)
+    {
+        return Err(CoreError::invalid(
+            "Workflow dispatch details are invalid.",
+        ));
+    }
+
+    #[derive(Serialize)]
+    struct Request<'a> {
+        #[serde(rename = "ref")]
+        branch: &'a str,
+        inputs: Value,
+    }
+
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    let response = client
+        .post(format!(
+            "{API_BASE}/repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches"
+        ))
+        .bearer_auth(token)
+        .header(ACCEPT, "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", API_VERSION)
+        .json(&Request { branch, inputs })
+        .send()
+        .await
+        .map_err(|error| {
+            CoreError::new(
+                ErrorKind::Network,
+                "Could not dispatch the GitHub Actions workflow.",
+            )
+            .with_details(error.to_string())
+        })?;
+    actions_empty_response(response, "GitHub rejected the workflow dispatch.").await
+}
+

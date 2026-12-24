@@ -4,6 +4,7 @@
 
 pub mod advanced;
 pub mod branches;
+pub mod bisect;
 pub mod commits;
 pub mod environment;
 pub mod files;

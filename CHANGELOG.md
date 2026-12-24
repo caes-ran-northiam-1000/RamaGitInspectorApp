@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased — Waves A–D
+## Unreleased — Waves A–D plus collaboration and Git intelligence
+- Added an in-app GitHub Pull Request Review Studio with changed-file patches, review history, inline comments, formal review submissions and reviewer requests.
+- Added a GitHub Actions Control Center with workflow discovery, job/step summaries, workflow dispatch, rerun and cancellation controls.
+- Added task-oriented worktree management with linked issue metadata and task lifecycle states shared through the Git common directory.
+- Added a native Git bisect regression workspace with good/bad/skip decisions, current candidate and investigation reset.
+- Expanded conflict resolution to restore the base/ancestor index stage as well as ours/theirs.
+- Added local repository quality checks for policy files, dependency lockfiles, GitHub Actions workflow hardening and custom Git hooks.
+- Changed mutation-lock identity to the Git common directory so linked worktrees share a process-local lock.
+- Corrected the Rust formatting drift in branch merge handling.
 - Added multi-repository tabs with tab-specific selection state and workspace view restoration.
 - Added a Git-backed repository file explorer and bounded safe file previews.
 - Added draggable, keyboard-accessible sidebar and inspector splitters with persisted sizes.

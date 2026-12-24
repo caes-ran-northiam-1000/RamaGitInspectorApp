@@ -98,6 +98,12 @@ GitHub still controls account, organization, SSO, repository and branch-protecti
 - A recovery center with typed-confirmation retention pruning and a searchable local operation journal.
 - Ordered multi-commit cherry-pick queues from history and compare-only commit ranges.
 - An interactive rebase planner reachable from History and the command palette, with recovery backup before rewriting history.
+- A GitHub Pull Request Review Studio with changed-file patches, inline comments, review submissions and reviewer requests.
+- A GitHub Actions Control Center with workflow discovery, run details, job/step summaries, dispatch, rerun and cancellation.
+- Task-oriented worktree workspaces with optional GitHub issue links and a task lifecycle shared across linked worktrees.
+- A native Git bisect regression workspace with good/bad/skip decisions and investigation reset.
+- A local repository quality audit for dependency lockfiles, security policy, Actions workflow permissions and custom Git hooks.
+- Base/ours/theirs selection in conflict resolution, and shared mutation locking across linked worktrees.
 
 ## Development quality checks
 

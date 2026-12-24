@@ -158,3 +158,100 @@ pub async fn github_clone_repo(
     .await?;
     Ok(destination.to_string_lossy().into_owned())
 }
+
+#[tauri::command]
+pub async fn github_pr_files(
+    owner: String,
+    repo: String,
+    pr_number: u64,
+) -> CmdResult<Vec<service::GitHubPullRequestFile>> {
+    service::list_pull_request_files(&owner, &repo, pr_number).await
+}
+
+#[tauri::command]
+pub async fn github_pr_reviews(
+    owner: String,
+    repo: String,
+    pr_number: u64,
+) -> CmdResult<Vec<service::GitHubReview>> {
+    service::list_pull_request_reviews(&owner, &repo, pr_number).await
+}
+
+#[tauri::command]
+pub async fn github_pr_review_comments(
+    owner: String,
+    repo: String,
+    pr_number: u64,
+) -> CmdResult<Vec<service::GitHubReviewComment>> {
+    service::list_pull_request_review_comments(&owner, &repo, pr_number).await
+}
+
+#[tauri::command]
+pub async fn github_submit_pr_review(
+    owner: String,
+    repo: String,
+    pr_number: u64,
+    event: String,
+    body: String,
+    comments: Vec<service::GitHubInlineReviewComment>,
+) -> CmdResult<service::GitHubReview> {
+    service::submit_pull_request_review(&owner, &repo, pr_number, &event, &body, &comments).await
+}
+
+#[tauri::command]
+pub async fn github_request_pr_reviewers(
+    owner: String,
+    repo: String,
+    pr_number: u64,
+    reviewers: Vec<String>,
+) -> CmdResult<()> {
+    service::request_pull_request_reviewers(&owner, &repo, pr_number, &reviewers).await
+}
+
+#[tauri::command]
+pub async fn github_list_workflows(
+    owner: String,
+    repo: String,
+) -> CmdResult<Vec<service::GitHubWorkflow>> {
+    service::list_workflows(&owner, &repo).await
+}
+
+#[tauri::command]
+pub async fn github_list_workflow_jobs(
+    owner: String,
+    repo: String,
+    run_id: u64,
+) -> CmdResult<Vec<service::GitHubWorkflowJob>> {
+    service::list_workflow_jobs(&owner, &repo, run_id).await
+}
+
+#[tauri::command]
+pub async fn github_rerun_workflow(
+    owner: String,
+    repo: String,
+    run_id: u64,
+    failed_only: bool,
+) -> CmdResult<()> {
+    service::rerun_workflow(&owner, &repo, run_id, failed_only).await
+}
+
+#[tauri::command]
+pub async fn github_cancel_workflow(
+    owner: String,
+    repo: String,
+    run_id: u64,
+) -> CmdResult<()> {
+    service::cancel_workflow(&owner, &repo, run_id).await
+}
+
+#[tauri::command]
+pub async fn github_dispatch_workflow(
+    owner: String,
+    repo: String,
+    workflow_id: String,
+    branch: String,
+    inputs: serde_json::Value,
+) -> CmdResult<()> {
+    service::dispatch_workflow(&owner, &repo, &workflow_id, &branch, inputs).await
+}
+

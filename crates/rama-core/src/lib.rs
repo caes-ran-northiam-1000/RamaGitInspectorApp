@@ -9,6 +9,7 @@
 //! formats only (`--porcelain=v2 -z`, `--format` with explicit separators).
 
 pub mod branches;
+pub mod bisect;
 pub mod commits;
 pub mod config;
 pub mod conflicts;
@@ -27,6 +28,7 @@ pub mod parse;
 pub mod partial;
 pub mod rebase;
 pub mod recent;
+pub mod quality;
 pub mod redact;
 pub mod remotes;
 pub mod repository;
@@ -39,6 +41,7 @@ pub mod sync;
 pub mod tags;
 pub mod version;
 pub mod watch;
+pub mod tasks;
 pub mod worktrees;
 
 pub mod locks;

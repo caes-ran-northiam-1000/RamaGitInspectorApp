@@ -189,3 +189,61 @@ export interface OAuthGitHubCreatedIssue {
   state: string;
   html_url: string;
 }
+
+export interface OAuthGitHubPullRequestFile {
+  filename: string;
+  status: string;
+  additions: number;
+  deletions: number;
+  changes: number;
+  patch: string | null;
+}
+export interface OAuthGitHubReview {
+  id: number;
+  user: OAuthGitHubActor;
+  state: string;
+  body: string | null;
+  submitted_at: string | null;
+  html_url: string | null;
+}
+export interface OAuthGitHubReviewComment {
+  id: number;
+  user: OAuthGitHubActor;
+  path: string;
+  line: number | null;
+  original_line: number | null;
+  body: string;
+  created_at: string;
+  html_url: string;
+}
+export interface OAuthGitHubInlineReviewComment {
+  path: string;
+  line: number;
+  side: "LEFT" | "RIGHT";
+  body: string;
+}
+export interface OAuthGitHubWorkflow {
+  id: number;
+  name: string;
+  path: string;
+  state: string;
+  html_url: string;
+}
+export interface OAuthGitHubWorkflowStep {
+  name: string;
+  status: string;
+  conclusion: string | null;
+  number: number;
+  started_at: string | null;
+  completed_at: string | null;
+}
+export interface OAuthGitHubWorkflowJob {
+  id: number;
+  name: string;
+  status: string;
+  conclusion: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  html_url: string;
+  steps: OAuthGitHubWorkflowStep[];
+}

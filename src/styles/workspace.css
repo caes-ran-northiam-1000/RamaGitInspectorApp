@@ -3599,3 +3599,28 @@
   .github-resource-card-actions { justify-content: flex-start; }
   .github-device-code code { font-size: 20px; }
 }
+
+
+/* Integrated collaboration and repository-intelligence workspaces. */
+.github-review-studio,
+.github-actions-center,
+.bisect-panel,
+.worktree-task-manager { min-width: 0; }
+.github-review-grid,
+.github-actions-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
+.github-review-column { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.github-review-file,
+.github-action-job { border: 1px solid var(--border, #333); border-radius: 8px; margin: 8px 0; padding: 10px; background: var(--surface, transparent); }
+.github-review-file summary,
+.github-action-job summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.github-review-file pre,
+.bisect-log { max-height: 320px; overflow: auto; white-space: pre; font-size: 12px; padding: 10px; border-radius: 6px; background: var(--surface-raised, rgba(127,127,127,.08)); }
+.github-review-history-item { padding: 10px 0; border-bottom: 1px solid var(--border, #333); }
+.github-action-run { display: flex; width: 100%; flex-direction: column; align-items: flex-start; gap: 5px; padding: 10px; margin: 5px 0; border: 1px solid var(--border, #333); border-radius: 8px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.github-action-run.selected { outline: 2px solid var(--accent, #6688ff); }
+.github-action-step { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0 6px 14px; border-bottom: 1px solid var(--border, #333); }
+.worktree-task-item { align-items: flex-start; }
+.health-findings-summary { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+@media (max-width: 900px) {
+  .github-review-grid, .github-actions-layout { grid-template-columns: minmax(0, 1fr); }
+}
