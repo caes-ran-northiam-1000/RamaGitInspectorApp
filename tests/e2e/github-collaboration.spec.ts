@@ -2,8 +2,8 @@ import { test, expect, openDemoRepo } from "./fixtures";
 
 test("OAuth-backed GitHub workspace lists cloud resources and manages pull requests", async ({ app }) => {
   await openDemoRepo(app);
-  await app.getByRole("button", { name: "Inspect" }).click();
-  await app.getByRole("button", { name: "GitHub" }).click();
+  // The OAuth workspace is the primary GitHub mode, not an Inspect sub-tab.
+  await app.getByRole("button", { name: "GitHub", exact: true }).click();
 
   await expect(app.getByText("@octo")).toBeVisible();
   await expect(app.getByRole("heading", { name: "Repositories" })).toBeVisible();
