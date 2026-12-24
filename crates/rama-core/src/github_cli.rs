@@ -146,12 +146,17 @@ pub async fn check_gh_cli() -> CoreResult<GhCliInfo> {
             accessible: false,
         });
     };
-    let result = std::process::Command::new(&executable).arg("--version").output();
+    let result = std::process::Command::new(&executable)
+        .arg("--version")
+        .output();
 
     match result {
         Ok(output) if output.status.success() => {
             let version_str = String::from_utf8_lossy(&output.stdout).trim().to_string();
-            let version = version_str.split_whitespace().nth(2).map(|value| value.to_string());
+            let version = version_str
+                .split_whitespace()
+                .nth(2)
+                .map(|value| value.to_string());
             Ok(GhCliInfo {
                 installed: true,
                 version,
@@ -532,7 +537,10 @@ pub async fn get_workspace_state(
 
 async fn gh_output(args: &[String], cwd: Option<&Path>) -> CoreResult<String> {
     let mut command = tokio::process::Command::new("gh");
-    command.args(args).env("GH_PROMPT_DISABLED", "1").env("GIT_TERMINAL_PROMPT", "0");
+    command
+        .args(args)
+        .env("GH_PROMPT_DISABLED", "1")
+        .env("GIT_TERMINAL_PROMPT", "0");
     if let Some(path) = cwd {
         command.current_dir(path);
     }
