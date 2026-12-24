@@ -3,7 +3,6 @@
 
 use super::CmdResult;
 use crate::events;
-use crate::github_auth;
 use crate::state::AppContext;
 use rama_core::remotes;
 use rama_core::sync::{self, CloneOptions, PullStrategy};
