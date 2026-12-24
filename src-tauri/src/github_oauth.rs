@@ -178,13 +178,22 @@ fn validate_owner_repo(owner: &str, repo: &str) -> CoreResult<()> {
     Ok(())
 }
 
-fn authenticated_token() -> CoreResult<String> {
-    github_auth::access_token()?.ok_or_else(|| {
-        CoreError::new(
+async fn authenticated_token() -> CoreResult<String> {
+    // Validate on each cloud operation so an expired OAuth token is refreshed
+    // before the requested API action. The raw token remains inside Rust.
+    if check_auth().await?.is_none() {
+        return Err(CoreError::new(
             ErrorKind::Authentication,
             "Connect a GitHub account to use cloud operations.",
         )
-        .with_actions(["Use Connect GitHub Account in the GitHub tab"])
+        .with_actions(["Use Connect GitHub Account in the GitHub tab"]));
+    }
+    github_auth::access_token()?.ok_or_else(|| {
+        CoreError::new(
+            ErrorKind::Authentication,
+            "GitHub authorization is no longer available in Keychain.",
+        )
+        .with_actions(["Reconnect the GitHub account in the GitHub tab"])
     })
 }
 
@@ -529,7 +538,7 @@ impl From<RepositoryWire> for GitHubRepository {
 }
 
 pub async fn list_repositories() -> CoreResult<Vec<GitHubRepository>> {
-    let token = authenticated_token()?;
+    let token = authenticated_token().await?;
     let client = http_client()?;
     let rows: Vec<RepositoryWire> = api_get_pages(
         &client,
