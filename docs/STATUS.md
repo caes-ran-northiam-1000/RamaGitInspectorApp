@@ -2,9 +2,9 @@
 
 ## Current branch snapshot — December 24, 2026
 
-The active development branch is `1000`; the canonical integration/release branch is `main`. At the latest pre-Wave 1/2 audit baseline, both refs pointed to `0c232e1586ce9f6e04af0de3eece7fd082141b92` (identical tree). All new implementation work in this wave is targeted at `1000`; do not update `main` as part of this development run.
+The active development branch is `1000`; the canonical integration/release branch is `main`. The Wave 1/2 implementation is on `1000` at `4ebe34942910173d6796abb9e83ea01c3373a16e`; it is 18 commits ahead of and zero commits behind `main`. `main` has not been changed by this development work.
 
-The maintainer reports successful local testing of the pre-wave application, including the GitHub connection, and has synchronized cosmetic updates to `1000`. The new Wave 1 and Wave 2 features listed below are newly implemented and remain pending verification against the resulting CI run and live application smoke tests.
+The maintainer reports successful local testing of the pre-wave application, including GitHub connectivity. The new Wave 1/2 code has now passed frontend, Linux Rust, Windows Rust, Chromium E2E and dependency-audit gates. A native app smoke test against a live GitHub account is still required for the new GitHub write operations.
 
 ### Verification baseline
 
@@ -14,6 +14,16 @@ At the pre-wave baseline commit `0c232e1586ce9f6e04af0de3eece7fd082141b92`:
 - npm and Cargo dependency audits passed.
 - Linux and Windows Rust jobs stopped at `cargo fmt --check` because `crates/rama-core/src/branches.rs` needed formatting. Clippy, Rust tests and the dependent Apple Silicon build were skipped.
 - The feature wave below includes the Rustfmt correction, but it must not be considered verified until the new-head CI run completes.
+
+### Wave 1/2 verification — latest code head
+
+At commit `4ebe34942910173d6796abb9e83ea01c3373a16e`:
+- Frontend typecheck, lint, unit/accessibility tests, production build and bundle budgets passed.
+- All Chromium Playwright journeys passed, including new journeys for PR reviews, Actions dispatch/rerun/cancel, worktree tasks, quality findings, bisect and base-stage conflict resolution.
+- Linux and Windows portable-engine formatting, Clippy and real-Git test suites passed. Tests cover bisect lifecycle, worktree task persistence and lifecycle, shared linked-worktree locking, base/ours/theirs conflict handling, modify/delete resolution and add/add base deletion.
+- npm and Cargo dependency security audits passed (audit run `51620742122`).
+- CI run `51620742063` has one remaining job queued: Apple Silicon workspace verification and app bundle on `macos-26`. This is waiting for a hosted runner, not a reported build failure.
+- Playwright uses a scripted Tauri backend. It verifies UI-to-command contracts, but does not perform live OAuth API writes. The maintainer should smoke-test PR review submission/reviewer requests and Actions dispatch/rerun/cancellation in a safe test repository using the built desktop app.
 
 Branch protection remains disabled on both refs in the inspected repository settings. Signed/notarized distribution and updater configuration still require maintainer-controlled Apple credentials and update signing material.
 
@@ -26,7 +36,7 @@ Branch protection remains disabled on both refs in the inspected repository sett
 
 ### Wave 2 — Advanced Git intelligence
 - **Git Bisect workspace:** starts a native `git bisect` session from explicit known-good and known-bad revisions, records good/bad/skip results, shows the current candidate and bisect log, and resets the session.
-- **Three-way merge improvements:** adds selection of the common-ancestor (base) index stage alongside ours/theirs in both conflict entry points. Base selection stages the chosen file or stages deletion when no base version exists; all text writes retain path and symlink guards.
+- **Three-way merge improvements:** adds selection of the common-ancestor (base) index stage alongside ours/theirs in both conflict entry points. Choosing a deleted ours/theirs side stages deletion; selecting an absent base in an add/add conflict also stages deletion. Text writes retain path and symlink guards.
 - **Repository Quality Audit:** adds local checks for README/license/security policy, dependency manifests and lockfiles, root ignore rules, GitHub Actions broad permissions, privileged pull-request triggers, mutable action references and custom Git hooks. Findings include severity and remediation guidance.
 - **Cross-worktree coordination:** mutation locks resolve the Git common directory, so linked worktrees share the same process-level mutation lock. A real-Git test verifies linked worktrees map to the same lock key.
 
@@ -39,7 +49,7 @@ These additions preserve the existing architecture: Git operations and bisect re
 - Historical secret scanning, full CVE database integration, license legal analysis and generated SBOMs. The new quality audit is a local policy/hygiene scanner, not a comprehensive security product.
 - Cross-process locks for multiple running Rama instances; the new common-directory lock is process-local.
 
-**Verification note:** this wave must pass the new-head CI checks and be exercised in the desktop app before its acceptance status changes. The prior successful CI jobs do not automatically verify these new files.
+**Acceptance note:** the frontend, E2E and Linux/Windows portable-engine checks are green on the latest code head. The Apple Silicon app-bundle job is still queued, and the new live GitHub write operations still need a maintainer-run smoke test in the desktop app. Do not mark the native release candidate fully accepted until those two checks are complete.
 
 ## Current implementation inventory
 
