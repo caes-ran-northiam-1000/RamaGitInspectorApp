@@ -337,7 +337,7 @@ async fn partial_hunk_stash_preserves_the_index_and_unselected_hunks() {
     // Applying the saved object with --index restores staged and unstaged
     // changes to their original layers, without restoring the other hunk.
     git(r, &["reset", "--hard", "HEAD"]);
-    git(r, &["stash", "apply", "--index", &stash_oid]);
+    stashes::apply(&f.runner, r, 0).await.unwrap();
     let restored_staged = git(r, &["diff", "--cached", "--", "work.txt"]);
     let restored_working = git(r, &["diff", "--", "work.txt"]);
     assert!(
