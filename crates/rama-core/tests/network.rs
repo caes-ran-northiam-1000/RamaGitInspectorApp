@@ -45,6 +45,9 @@ async fn clone_fetch_and_push_against_local_bare_remote() {
         git(&cloned, &["rev-parse", "--abbrev-ref", "HEAD"]).trim(),
         "main"
     );
+    // A fresh clone does not inherit the source repository's local author identity.
+    git(&cloned, &["config", "user.name", "Test User"]);
+    git(&cloned, &["config", "user.email", "test@example.com"]);
 
     write(&cloned, "new.txt", "from clone\n");
     git(&cloned, &["add", "new.txt"]);
