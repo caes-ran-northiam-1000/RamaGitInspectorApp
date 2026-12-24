@@ -23,6 +23,10 @@ test("OAuth-backed GitHub workspace lists cloud resources and manages pull reque
 
   await app.getByRole("button", { name: "Issues" }).click();
   await expect(app.getByText("#7 Example issue")).toBeVisible();
+  await app.getByLabel("Issue title").fill("A test issue");
+  await app.getByLabel("Issue description").fill("Created in the OAuth-backed GitHub workspace.");
+  await app.getByRole("button", { name: "Create issue" }).click();
+  await expect(app.getByText("Created issue #11.")).toBeVisible();
 
   await app.getByRole("button", { name: "Actions" }).click();
   await expect(app.getByText("CI workflow")).toBeVisible();

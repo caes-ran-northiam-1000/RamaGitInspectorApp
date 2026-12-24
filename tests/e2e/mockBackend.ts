@@ -115,6 +115,12 @@ export function installMockBackend(): void {
       user: { login: "octo", avatar_url: null }, labels: [{ name: "bug", color: "d73a4a" }],
       created_at: "2026-12-20T10:00:00Z",
     }],
+    github_oauth_create_issue: ({ title }: { title: string }) => ({
+      number: 11,
+      title,
+      state: "open",
+      html_url: "https://github.com/octo/demo/issues/11",
+    }),
     github_list_workflow_runs: () => [{
       id: 1, name: "CI", display_title: "CI workflow", head_branch: "main",
       event: "push", status: "completed", conclusion: "success",
