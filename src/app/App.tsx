@@ -219,7 +219,10 @@ export default function App() {
                 )}
               </>
             ) : (
-              <Welcome />
+              <>
+                <ModeSwitcher />
+                {mode === "github" ? <GitHubPanel /> : <Welcome />}
+              </>
             )}
           </main>
         </div>

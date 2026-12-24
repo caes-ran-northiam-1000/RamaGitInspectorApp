@@ -10,7 +10,7 @@ use rama_core::sync::{self, CloneOptions, PullStrategy};
 use std::path::PathBuf;
 use tauri::{AppHandle, State};
 
-async fn askpass_env_for_remote(
+pub(super) async fn askpass_env_for_remote(
     state: &AppContext,
     repo: &std::path::Path,
     remote_name: Option<&str>,

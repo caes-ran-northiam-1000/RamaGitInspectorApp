@@ -139,12 +139,16 @@ pub fn logout() -> CoreResult<()> {
 /// Only HTTPS github.com remotes use the OAuth askpass helper. SSH remotes keep
 /// using the user's normal ssh-agent identity.
 pub fn is_github_https_remote(url: &str) -> bool {
-    let trimmed = url.trim();
-    let lower = trimmed.to_ascii_lowercase();
-    lower.starts_with("https://github.com/")
-        || lower.starts_with("http://github.com/")
-        || lower.starts_with("https://github.com:")
-        || lower.starts_with("http://github.com:")
+    let Ok(parsed) = reqwest::Url::parse(url.trim()) else {
+        return false;
+    };
+    parsed.scheme() == "https"
+        && parsed
+            .host_str()
+            .is_some_and(|host| host.eq_ignore_ascii_case("github.com"))
+        && parsed.port_or_known_default() == Some(443)
+        && parsed.username().is_empty()
+        && parsed.password().is_none()
 }
 
 pub fn git_askpass_env_for_url(url: &str) -> CoreResult<Vec<(String, String)>> {
@@ -177,8 +181,7 @@ fn askpass_prompt_is_github(prompt: &str) -> bool {
         .next()
         .unwrap_or("");
     let host_and_port = authority.rsplit('@').next().unwrap_or("");
-    let host = host_and_port.split(':').next().unwrap_or("");
-    host == "github.com"
+    host_and_port == "github.com" || host_and_port == "github.com:443"
 }
 
 /// Called only by the short-lived child process launched by Git as GIT_ASKPASS.

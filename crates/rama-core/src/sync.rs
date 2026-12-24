@@ -246,6 +246,7 @@ pub async fn push_force_with_lease(
     expected_remote_oid: &str,
     op_id: Option<String>,
     progress: Option<ProgressFn<'_>>,
+    env: Vec<(String, String)>,
 ) -> CoreResult<String> {
     reject_option_like(remote, "remote")?;
     reject_option_like(local_ref, "local ref")?;
@@ -300,6 +301,7 @@ pub async fn push_force_with_lease(
             RunOptions {
                 op_id,
                 progress,
+                env,
                 ..Default::default()
             },
         )

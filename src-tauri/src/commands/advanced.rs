@@ -12,7 +12,7 @@ use rama_core::submodules::{self, SubmoduleEntry};
 use rama_core::{stashes, sync};
 use tauri::{AppHandle, State};
 
-use super::sync::progress_sink_for;
+use super::sync::{askpass_env_for_remote, progress_sink_for};
 
 #[tauri::command]
 pub async fn conflicts_list(state: State<'_, AppContext>, repo: String) -> CmdResult<Vec<String>> {
@@ -102,6 +102,7 @@ pub async fn push_force_with_lease(
 ) -> CmdResult<String> {
     let repo_path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&repo_path).await;
+    let env = askpass_env_for_remote(&state, &repo_path, Some(&remote)).await?;
     let sink = progress_sink_for(&app, op_id.clone());
     let result = sync::push_force_with_lease(
         &state.runner,
@@ -112,6 +113,7 @@ pub async fn push_force_with_lease(
         &expected_remote_oid,
         Some(op_id),
         Some(&sink),
+        env,
     )
     .await;
     events::repo_changed(&app, &repo);
