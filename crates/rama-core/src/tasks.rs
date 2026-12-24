@@ -35,6 +35,21 @@ fn store_path(common: &Path) -> PathBuf {
     common.join("rama").join("tasks.json")
 }
 
+fn git_compatible_path(path: &Path) -> String {
+    let value = path.to_string_lossy();
+    #[cfg(windows)]
+    {
+        if let Some(rest) = value.strip_prefix(r"\\?\UNC\") {
+            return format!(r"\\{rest}");
+        }
+        return value.strip_prefix(r"\\?\").unwrap_or(&value).to_string();
+    }
+    #[cfg(not(windows))]
+    {
+        value.into_owned()
+    }
+}
+
 fn read_tasks(path: &Path) -> CoreResult<Vec<WorktreeTask>> {
     match fs::read(path) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
@@ -149,7 +164,9 @@ pub async fn create(
             .file_name()
             .ok_or_else(|| CoreError::invalid("Choose a worktree folder name."))?,
     );
-    let target_string = target.to_string_lossy().to_string();
+    // Windows canonicalize() may return an extended-length \\?\ path.
+    // Git for Windows expects the ordinary drive/UNC spelling instead.
+    let target_string = git_compatible_path(&target);
     let common = common_dir(runner, repo).await?;
     let path = store_path(&common);
     let mut rows = read_tasks(&path)?;
@@ -219,6 +236,27 @@ pub async fn remove(runner: &GitRunner, repo: &Path, id: &str) -> CoreResult<()>
 
 #[cfg(test)]
 mod tests {
+    use super::git_compatible_path;
+    use std::path::Path;
+
+    #[cfg(windows)]
+    #[test]
+    fn strips_windows_extended_path_prefix_for_git() {
+        assert_eq!(
+            git_compatible_path(Path::new(r"\\?\C:\work\repo")),
+            r"C:\work\repo"
+        );
+        assert_eq!(
+            git_compatible_path(Path::new(r"\\?\UNC\server\share\repo")),
+            r"\\server\share\repo"
+        );
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn preserves_native_paths_for_git() {
+        assert_eq!(git_compatible_path(Path::new("/tmp/repo")), "/tmp/repo");
+    }
 
     #[test]
     fn status_is_allowlisted() {
