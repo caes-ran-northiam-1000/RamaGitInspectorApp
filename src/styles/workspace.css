@@ -1326,6 +1326,14 @@
   gap: 8px;
 }
 
+.merge-action-button {
+  padding: 12px 48px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 16px;
+  min-height: 54px;
+}
+
 .management-info-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));

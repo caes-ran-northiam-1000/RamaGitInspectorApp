@@ -190,10 +190,16 @@ pub async fn set_upstream(
     Ok(())
 }
 
-pub async fn merge(runner: &GitRunner, repo: &Path, source: &str) -> CoreResult<()> {
+pub async fn merge(runner: &GitRunner, repo: &Path, source: &str, target: Option<&str>) -> CoreResult<()> {
     reject_option_like(source, "branch")?;
+    let args = if let Some(t) = target {
+        reject_option_like(t, "target branch")?;
+        vec!["merge", "--no-edit", t, source]
+    } else {
+        vec!["merge", "--no-edit", source]
+    };
     runner
-        .run(repo, &["merge", "--no-edit", source])
+        .run(repo, &args)
         .await
         .map_err(|e| {
             if e.kind == ErrorKind::Conflict {

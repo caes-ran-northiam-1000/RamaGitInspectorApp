@@ -12,7 +12,7 @@ export const renameBranch = (repo: string, old: string, next: string) =>
   call<void>("rename_branch", { repo, old, new: next });
 export const setUpstream = (repo: string, branch: string, upstream: string) =>
   call<void>("set_upstream", { repo, branch, upstream });
-export const mergeBranch = (repo: string, source: string) => call<void>("merge_branch", { repo, source });
+export const mergeBranch = (repo: string, source: string, target?: string) => call<void>("merge_branch", { repo, source, target });
 export const abortInProgress = (repo: string) => call<void>("abort_in_progress", { repo });
 
 export const listTags = (repo: string) => call<TagInfo[]>("list_tags", { repo });

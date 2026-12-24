@@ -77,6 +77,7 @@ function BranchManager({ repo }: { repo: string }) {
   const [upstreamValue, setUpstreamValue] = useState("");
   const [expandedBranch, setExpandedBranch] = useState<string | null>(null);
   const [mergeSource, setMergeSource] = useState<string | null>(null);
+  const [mergeTarget, setMergeTarget] = useState<string>("");
   const [mergeStrategy, setMergeStrategy] = useState<"merge" | "squash" | "rebase">("merge");
 
   const local = branches.data?.filter((branch) => !branch.is_remote) ?? [];
@@ -205,13 +206,14 @@ function BranchManager({ repo }: { repo: string }) {
 
   const handleMergeBranch = async (source: string) => {
     confirm({
-      title: `Merge ${source} into ${currentBranch?.name || "current branch"}?`,
-      description: `Strategy: ${mergeStrategy}. This will ${mergeStrategy === "rebase" ? "replay commits on top of" : mergeStrategy === "squash" ? "squash all commits into one on" : "create a merge commit on"} the current branch.`,
+      title: `Merge ${source} into ${mergeTarget || currentBranch?.name || "current branch"}?`,
+      description: `Strategy: ${mergeStrategy}. This will ${mergeStrategy === "rebase" ? "replay commits on top of" : mergeStrategy === "squash" ? "squash all commits into one on" : "create a merge commit on"} the target branch.`,
       confirmLabel: "Merge",
       destructive: mergeStrategy === "rebase",
       onConfirm: async () => {
-        await run(() => refs.mergeBranch(repo, source));
+        await run(() => refs.mergeBranch(repo, source, mergeTarget || undefined));
         setMergeSource(null);
+        setMergeTarget("");
       },
     });
   };
@@ -304,7 +306,7 @@ function BranchManager({ repo }: { repo: string }) {
                 <button onClick={() => { setUpstreamFor(branch.name); setUpstreamValue(branch.upstream ?? upstreamOptions[0] ?? ""); }}>Upstream</button>
                 {branch.upstream && <button onClick={() => handlePushBranch(branch.name)}>Push to upstream</button>}
                 {branch.upstream && <button onClick={() => handlePullBranch(branch.name)}>Pull from upstream</button>}
-                <button onClick={() => { setMergeSource(branch.name); }}>Merge</button>
+                <button onClick={() => { setMergeSource(branch.name); setMergeTarget(currentBranch?.name || ""); }}>Merge</button>
                 {!branch.is_current && <button className="danger" onClick={() => handleDeleteBranch(branch.name)}>Delete</button>}
               </div>
 
@@ -381,7 +383,22 @@ function BranchManager({ repo }: { repo: string }) {
       {mergeSource && (
         <div className="management-dialog-overlay">
           <div className="management-dialog">
-            <h4>Merge {mergeSource} into {currentBranch?.name || "current branch"}</h4>
+            <h4>Merge {mergeSource} into {mergeTarget || currentBranch?.name || "current branch"}</h4>
+            <div className="form-row">
+              <label className="form-field">
+                <span>Target branch</span>
+                <select 
+                  value={mergeTarget || currentBranch?.name || ""} 
+                  onChange={(e) => setMergeTarget(e.target.value)}
+                >
+                  {local.map((branch) => (
+                    <option key={branch.name} value={branch.name}>
+                      {branch.name} {branch.is_current ? "(current)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
             <div className="merge-strategy-options">
               <label className={`radio-option ${mergeStrategy === "merge" ? "selected" : ""}`}>
                 <input type="radio" name="merge-strategy" value="merge" checked={mergeStrategy === "merge"} onChange={(e) => setMergeStrategy(e.target.value as any)} />
@@ -406,8 +423,8 @@ function BranchManager({ repo }: { repo: string }) {
               </label>
             </div>
             <div className="management-dialog-actions">
-              <button onClick={() => setMergeSource(null)}>Cancel</button>
-              <button className="primary" onClick={() => handleMergeBranch(mergeSource)}>Merge</button>
+              <button onClick={() => { setMergeSource(null); setMergeTarget(""); }}>Cancel</button>
+              <button className="primary merge-action-button" onClick={() => handleMergeBranch(mergeSource)}>Merge</button>
             </div>
           </div>
         </div>

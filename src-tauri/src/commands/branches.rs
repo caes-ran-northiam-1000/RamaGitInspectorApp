@@ -96,10 +96,11 @@ pub async fn merge_branch(
     state: State<'_, AppContext>,
     repo: String,
     source: String,
+    target: Option<String>,
 ) -> CmdResult<()> {
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
-    let result = branches::merge(&state.runner, &path, &source).await;
+    let result = branches::merge(&state.runner, &path, &source, target.as_deref()).await;
     events::repo_changed(&app, &repo);
     result
 }
