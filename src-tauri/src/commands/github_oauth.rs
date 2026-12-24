@@ -96,6 +96,17 @@ pub async fn github_list_branches(
 }
 
 #[tauri::command]
+pub async fn github_create_issue(
+    owner: String,
+    repo: String,
+    title: String,
+    body: String,
+    labels: Vec<String>,
+) -> CmdResult<service::GitHubIssue> {
+    service::create_issue(&owner, &repo, &title, &body, &labels).await
+}
+
+#[tauri::command]
 pub async fn github_list_issues(
     owner: String,
     repo: String,

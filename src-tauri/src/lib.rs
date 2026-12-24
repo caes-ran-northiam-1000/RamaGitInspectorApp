@@ -116,6 +116,7 @@ pub fn run() {
             github_oauth::github_merge_pr,
             github_oauth::github_list_branches,
             github_oauth::github_list_issues,
+            github_oauth::github_create_issue,
             github_oauth::github_list_workflow_runs,
             github_oauth::github_clone_repo,
             github_cli::gh_cli_check,

@@ -915,6 +915,54 @@ impl From<IssueWire> for GitHubIssue {
     }
 }
 
+pub async fn create_issue(
+    owner: &str,
+    repo: &str,
+    title: &str,
+    body: &str,
+    labels: &[String],
+) -> CoreResult<GitHubIssue> {
+    validate_owner_repo(owner, repo)?;
+    let title = title.trim();
+    if title.is_empty()
+        || title.len() > 256
+        || title.chars().any(char::is_control)
+        || body.len() > 65_536
+        || labels.len() > 20
+        || labels.iter().any(|label| {
+            label.trim().is_empty()
+                || label.len() > 50
+                || label.chars().any(char::is_control)
+        })
+    {
+        return Err(CoreError::invalid(
+            "Enter a valid issue title, description and up to 20 labels.",
+        ));
+    }
+    #[derive(Serialize)]
+    struct Request<'a> {
+        title: &'a str,
+        body: &'a str,
+        labels: &'a [String],
+    }
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    let response = client
+        .post(format!("{API_BASE}/repos/{owner}/{repo}/issues"))
+        .bearer_auth(token)
+        .header(ACCEPT, "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", API_VERSION)
+        .json(&Request { title, body, labels })
+        .send()
+        .await
+        .map_err(|error| {
+            CoreError::new(ErrorKind::Network, "Could not create the GitHub issue.")
+                .with_details(error.to_string())
+        })?;
+    let issue: IssueWire = response_json(response).await?;
+    Ok(issue.into())
+}
+
 pub async fn list_issues(owner: &str, repo: &str) -> CoreResult<Vec<GitHubIssue>> {
     validate_owner_repo(owner, repo)?;
     let token = authenticated_token().await?;
