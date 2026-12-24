@@ -167,7 +167,6 @@ pub fn git_askpass_env_for_url(url: &str) -> CoreResult<Vec<(String, String)>> {
         ("GIT_ASKPASS".into(), executable),
         ("GIT_ASKPASS_REQUIRE".into(), "force".into()),
         ("RAMA_GITHUB_ASKPASS".into(), "1".into()),
-        ("GIT_TERMINAL_PROMPT".into(), "0".into()),
     ])
 }
 
