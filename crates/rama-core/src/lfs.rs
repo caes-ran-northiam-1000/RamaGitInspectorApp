@@ -107,25 +107,35 @@ pub async fn untrack(runner: &GitRunner, repo: &Path, pattern: &str) -> CoreResu
 }
 
 /// Downloads the LFS objects required for the current checkout.
-pub async fn pull(runner: &GitRunner, repo: &Path, remote: Option<&str>) -> CoreResult<()> {
+pub async fn pull(
+    runner: &GitRunner,
+    repo: &Path,
+    remote: Option<&str>,
+    env: Vec<(String, String)>,
+) -> CoreResult<()> {
     if let Some(remote) = remote {
         validate_remote_name(remote)?;
     }
     match remote {
         Some(remote) => {
-            runner.run(repo, &["lfs", "pull", remote]).await?;
+            runner.run_with(repo, &["lfs", "pull", remote], RunOptions { env, ..Default::default() }).await?;
         }
         None => {
-            runner.run(repo, &["lfs", "pull"]).await?;
+            runner.run_with(repo, &["lfs", "pull"], RunOptions { env, ..Default::default() }).await?;
         }
     }
     Ok(())
 }
 
 /// Uploads all LFS objects reachable from the requested remote refs.
-pub async fn push_all(runner: &GitRunner, repo: &Path, remote: &str) -> CoreResult<()> {
+pub async fn push_all(
+    runner: &GitRunner,
+    repo: &Path,
+    remote: &str,
+    env: Vec<(String, String)>,
+) -> CoreResult<()> {
     validate_remote_name(remote)?;
-    runner.run(repo, &["lfs", "push", "--all", remote]).await?;
+    runner.run_with(repo, &["lfs", "push", "--all", remote], RunOptions { env, ..Default::default() }).await?;
     Ok(())
 }
 

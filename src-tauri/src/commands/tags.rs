@@ -2,6 +2,7 @@ use super::CmdResult;
 use crate::events;
 use crate::state::AppContext;
 use rama_core::tags::{self, TagInfo};
+use super::sync::askpass_env_for_remote;
 use tauri::{AppHandle, State};
 
 #[tauri::command]
@@ -57,7 +58,8 @@ pub async fn push_tag(
 ) -> CmdResult<()> {
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
-    let result = tags::push(&state.runner, &path, &remote, &name).await;
+    let env = askpass_env_for_remote(&state, &path, Some(&remote)).await?;
+    let result = tags::push(&state.runner, &path, &remote, &name, env).await;
     events::repo_changed(&app, &repo);
     result
 }
@@ -72,7 +74,8 @@ pub async fn delete_remote_tag(
 ) -> CmdResult<()> {
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
-    let result = tags::delete_remote(&state.runner, &path, &remote, &name).await;
+    let env = askpass_env_for_remote(&state, &path, Some(&remote)).await?;
+    let result = tags::delete_remote(&state.runner, &path, &remote, &name, env).await;
     events::repo_changed(&app, &repo);
     result
 }

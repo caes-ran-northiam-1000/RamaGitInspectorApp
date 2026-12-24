@@ -2,7 +2,7 @@
 
 use crate::branches::reject_option_like;
 use crate::error::CoreResult;
-use crate::runner::GitRunner;
+use crate::runner::{GitRunner, RunOptions};
 use crate::safety;
 use serde::Serialize;
 use std::path::Path;
@@ -84,12 +84,22 @@ pub async fn delete(runner: &GitRunner, repo: &Path, name: &str) -> CoreResult<S
     Ok(backup)
 }
 
-pub async fn push(runner: &GitRunner, repo: &Path, remote: &str, name: &str) -> CoreResult<()> {
+pub async fn push(
+    runner: &GitRunner,
+    repo: &Path,
+    remote: &str,
+    name: &str,
+    env: Vec<(String, String)>,
+) -> CoreResult<()> {
     reject_option_like(remote, "remote")?;
     reject_option_like(name, "tag")?;
     let refspec = format!("refs/tags/{name}:refs/tags/{name}");
     runner
-        .run(repo, &["push", remote, refspec.as_str()])
+        .run_with(
+            repo,
+            &["push", remote, refspec.as_str()],
+            RunOptions { env, ..Default::default() },
+        )
         .await?;
     Ok(())
 }
@@ -100,12 +110,17 @@ pub async fn delete_remote(
     repo: &Path,
     remote: &str,
     name: &str,
+    env: Vec<(String, String)>,
 ) -> CoreResult<()> {
     reject_option_like(remote, "remote")?;
     reject_option_like(name, "tag")?;
     let refspec = format!(":refs/tags/{name}");
     runner
-        .run(repo, &["push", remote, refspec.as_str()])
+        .run_with(
+            repo,
+            &["push", remote, refspec.as_str()],
+            RunOptions { env, ..Default::default() },
+        )
         .await?;
     Ok(())
 }

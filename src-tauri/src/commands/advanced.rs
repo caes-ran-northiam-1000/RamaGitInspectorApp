@@ -342,7 +342,8 @@ pub async fn submodule_update(
 ) -> CmdResult<()> {
     let repo_path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&repo_path).await;
-    let result = submodules::update(&state.runner, &repo_path, path.as_deref()).await;
+    let env = askpass_env_for_remote(&state, &repo_path, None).await?;
+    let result = submodules::update(&state.runner, &repo_path, path.as_deref(), env).await;
     events::repo_changed(&app, &repo);
     result
 }
@@ -397,7 +398,11 @@ pub async fn lfs_pull(
 ) -> CmdResult<()> {
     let repo_path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&repo_path).await;
-    let result = lfs::pull(&state.runner, &repo_path, remote.as_deref()).await;
+    let env = match remote.as_deref() {
+        Some(name) => askpass_env_for_remote(&state, &repo_path, Some(name)).await?,
+        None => askpass_env_for_remote(&state, &repo_path, None).await?,
+    };
+    let result = lfs::pull(&state.runner, &repo_path, remote.as_deref(), env).await;
     events::repo_changed(&app, &repo);
     result
 }
@@ -411,7 +416,8 @@ pub async fn lfs_push_all(
 ) -> CmdResult<()> {
     let repo_path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&repo_path).await;
-    let result = lfs::push_all(&state.runner, &repo_path, &remote).await;
+    let env = askpass_env_for_remote(&state, &repo_path, Some(&remote)).await?;
+    let result = lfs::push_all(&state.runner, &repo_path, &remote, env).await;
     events::repo_changed(&app, &repo);
     result
 }
