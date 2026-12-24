@@ -43,7 +43,7 @@ On the latest completed CI run, frontend typecheck/lint/unit and accessibility t
   (plan shown, no push), shortcut sheet, theme and density persistence.
 
 ## Written but not verified here
-- **GitHub live behaviour**: local GitHub CLI integration requires a separately authenticated `gh` session; this is not exercised by mocked tests.
+- **GitHub live behaviour**: OAuth Device Flow requires the OAuth App setting to be enabled; real authorization, Keychain persistence and Git askpass still need a manual macOS smoke test.
 - **Manual dev-app flows**: watcher, stash restore, conflict assistant, rebase continue/skip/abort and
   force-push-with-lease are covered by Rust and mocked E2E tests, but the full interactive macOS workflow
   was not manually exercised with a test remote.
