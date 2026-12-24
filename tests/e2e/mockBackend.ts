@@ -128,7 +128,7 @@ export function installMockBackend(): void {
     }),
     github_poll_token: () => ({ login: "octo", id: 1, name: "Octo User", avatar_url: null }),
     github_clone_repo: () => "/mock/cloned-demo",
-        github_owners: () => ({ user: { login: "octo", id: 1, name: null, avatar_url: null }, owners: [{ login: "octo", kind: "user" }] }),
+    github_owners: () => ({ user: { login: "octo", id: 1, name: null, avatar_url: null }, owners: [{ login: "octo", kind: "user" }] }),
     github_create_repository: ({ name }: { name: string }) => ({ full_name: `octo/${name}`, html_url: "", clone_url: "", ssh_url: "", default_branch: "main", private: true }),
     github_migration_plan: () => ({ target_url: "https://github.com/octo/demo.git", remote_name: "origin", previous_origin_url: null, remote_ref_count: 0, blockers: [], refs: [{ name: "refs/heads/main", local_oid: "abc1234", remote_oid: null, action: { action: "create" } }] }),
     github_migrate: () => { throw { kind: "unknown", message: "dry run must not migrate", details: null, suggested_actions: [], recoverable: true }; },

@@ -6,7 +6,7 @@
 use crate::github_auth;
 use rama_core::github::models::GitHubUser;
 use rama_core::{CoreError, CoreResult, ErrorKind};
-use reqwest::header::{ACCEPT, LINK, USER_AGENT};
+use reqwest::header::{ACCEPT, LINK};
 use reqwest::{Client, Response, StatusCode};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -32,29 +32,34 @@ fn http_client() -> CoreResult<Client> {
 }
 
 fn api_error(status: StatusCode, message: &str) -> CoreError {
-    let (kind, public_message) = match status {
-        StatusCode::UNAUTHORIZED => (
-            ErrorKind::Authentication,
-            "GitHub authorization has expired or is invalid.",
-        ),
-        StatusCode::FORBIDDEN => (
-            ErrorKind::Permission,
-            "GitHub denied this operation for the authenticated account.",
-        ),
-        StatusCode::NOT_FOUND => (ErrorKind::NotFound, "The requested GitHub resource was not found."),
-        StatusCode::UNPROCESSABLE_ENTITY => (
-            ErrorKind::InvalidInput,
-            "GitHub could not accept the requested change.",
-        ),
-        StatusCode::TOO_MANY_REQUESTS => (
+    let is_rate_limited = status == StatusCode::TOO_MANY_REQUESTS
+        || (status == StatusCode::FORBIDDEN && message.to_ascii_lowercase().contains("rate limit"));
+    let (kind, public_message) = if is_rate_limited {
+        (
             ErrorKind::RateLimited,
             "GitHub is rate limiting requests. Try again shortly.",
-        ),
-        code if code.is_server_error() => (
-            ErrorKind::Network,
-            "GitHub is temporarily unavailable.",
-        ),
-        _ => (ErrorKind::GitHubApi, "GitHub could not complete the request."),
+        )
+    } else {
+        match status {
+            StatusCode::UNAUTHORIZED => (
+                ErrorKind::Authentication,
+                "GitHub authorization has expired or is invalid.",
+            ),
+            StatusCode::FORBIDDEN => (
+                ErrorKind::Permission,
+                "GitHub denied this operation for the authenticated account.",
+            ),
+            StatusCode::NOT_FOUND => (ErrorKind::NotFound, "The requested GitHub resource was not found."),
+            StatusCode::UNPROCESSABLE_ENTITY => (
+                ErrorKind::InvalidInput,
+                "GitHub could not accept the requested change.",
+            ),
+            code if code.is_server_error() => (
+                ErrorKind::Network,
+                "GitHub is temporarily unavailable.",
+            ),
+            _ => (ErrorKind::GitHubApi, "GitHub could not complete the request."),
+        }
     };
     CoreError::new(kind, public_message)
         .with_details(format!("HTTP {}: {}", status.as_u16(), message.chars().take(600).collect::<String>()))
@@ -235,7 +240,7 @@ pub async fn start_device_flow() -> CoreResult<DeviceFlowResponse> {
         user_code: wire.user_code,
         verification_uri,
         expires_in: wire.expires_in.min(1800),
-        interval: wire.interval.clamp(1, 60),
+        interval: wire.interval.clamp(1, 900),
     })
 }
 
@@ -251,7 +256,7 @@ pub async fn poll_device_flow(
         return Err(CoreError::invalid("The GitHub device authorization code is invalid."));
     }
     let client = http_client()?;
-    let interval = requested_interval.clamp(1, 60);
+    let interval = requested_interval.clamp(1, 900);
     let expires_in = requested_expires_in.clamp(1, 1800);
     let deadline = tokio::time::Instant::now() + Duration::from_secs(expires_in);
     let mut poll_interval = interval;
@@ -300,7 +305,7 @@ pub async fn poll_device_flow(
         match result.error.as_deref() {
             Some("authorization_pending") => continue,
             Some("slow_down") => {
-                poll_interval = poll_interval.saturating_add(5).min(90);
+                poll_interval = poll_interval.saturating_add(5).min(900);
             }
             Some("access_denied") => {
                 return Err(CoreError::new(
@@ -442,7 +447,7 @@ struct RepositoryWire {
     open_issues_count: u64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct ActorWire {
     login: String,
     #[serde(default)]

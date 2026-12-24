@@ -6,7 +6,6 @@
 //! placed in a URL, command argument, Git config entry, or operation journal.
 
 use rama_core::{CoreError, CoreResult, ErrorKind};
-use std::path::PathBuf;
 
 const KEYCHAIN_SERVICE: &str = "com.rama.git-inspector";
 const ACCESS_TOKEN_ACCOUNT: &str = "github_oauth_token";
@@ -180,11 +179,6 @@ pub fn askpass_main(prompt: &str) -> i32 {
     }
 }
 
-/// Avoid accidentally exposing helper paths or credentials in diagnostics.
-pub fn is_askpass_executable(value: &str) -> bool {
-    PathBuf::from(value).is_absolute()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,10 +190,5 @@ mod tests {
         assert!(!is_github_https_remote("git@github.com:octo/repo.git"));
         assert!(!is_github_https_remote("https://gitlab.com/octo/repo.git"));
         assert!(!is_github_https_remote("https://github.com.evil.invalid/octo/repo.git"));
-    }
-
-    #[test]
-    fn does_not_treat_a_relative_path_as_a_helper_executable() {
-        assert!(!is_askpass_executable("Rama Git Inspector"));
     }
 }

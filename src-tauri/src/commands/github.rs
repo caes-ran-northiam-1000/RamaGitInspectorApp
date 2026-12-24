@@ -114,8 +114,7 @@ pub async fn github_migration_plan(
         repo_name: target.repo_name,
         use_ssh: target.use_ssh,
     })?;
-    // ls-remote is performed by Git. Any required authentication comes from the
-    // user's configured Git credential helper or SSH agent, not an app token.
+    // HTTPS GitHub targets use the per-process Keychain-backed askpass helper.
     migration::plan(&state.runner, &path, &url, &strategy, &refs, github_auth::git_askpass_env_for_url(&url)?).await
 }
 
@@ -136,7 +135,7 @@ pub struct MigrationResult {
 }
 
 /// Runs remote configuration, a read-only migration plan, Git push and remote verification.
-/// All remote authentication is delegated to local Git configuration.
+/// Git performs the transfer; HTTPS GitHub credentials are provided by a short-lived Keychain askpass helper.
 #[tauri::command]
 pub async fn github_migrate(
     app: AppHandle,

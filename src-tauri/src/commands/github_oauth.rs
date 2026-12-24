@@ -2,7 +2,6 @@
 
 use super::CmdResult;
 use crate::commands::sync::progress_sink_for;
-use crate::events;
 use crate::github_auth;
 use crate::state::AppContext;
 use crate::github_oauth_service as service;
