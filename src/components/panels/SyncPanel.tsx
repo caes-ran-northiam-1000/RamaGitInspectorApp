@@ -1,17 +1,12 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useSelectionStore } from "../../stores/selectionStore";
 import { useDialogStore } from "../../stores/dialogStore";
 import { useLayoutStore } from "../../stores/layoutStore";
 import { usePanelResize } from "../../hooks/usePanelResize";
-import { repoKey } from "../../hooks/useRepository";
 import { useStatus, useRemotes, useBranches } from "../../hooks/useRepository";
 import { useOperation } from "../../hooks/useOperation";
-import { useCommand } from "../../hooks/useCommand";
 import { fetchRemote, pullBranch, pushBranch } from "../../services/git-api/sync";
 import { baseName } from "../../utils/format";
-
-type SyncMode = "fetch" | "pull" | "push" | null;
 
 export function SyncPanel() {
   const repo = useSelectionStore((s) => s.repoPath);
@@ -26,19 +21,18 @@ export function SyncPanel() {
   const remotes = useRemotes(repo);
   const branches = useBranches(repo);
   const operation = useOperation();
-  const command = useCommand();
   
   const [selectedRemote, setSelectedRemote] = useState("");
   const [selectedBranch, setSelectedBranch] = useState("");
   const [pullStrategy, setPullStrategy] = useState<"fast_forward_only" | "merge" | "rebase">("fast_forward_only");
   const [forcePush, setForcePush] = useState(false);
-  const [setUpstream, setSetUpstream] = useState(false);
 
   const branch = status.data?.branch;
   const remoteName = remotes.data?.[0]?.name ?? "origin";
   const hasUpstream = Boolean(branch?.upstream);
+  const setUpstream = !hasUpstream;
 
-  if (!syncMode || !panelOpen) return null;
+  if (!repo || !syncMode || !panelOpen) return null;
 
   const localBranches = branches.data?.filter((b) => !b.is_remote) ?? [];
   const remoteBranches = branches.data?.filter((b) => b.is_remote) ?? [];
@@ -49,7 +43,6 @@ export function SyncPanel() {
   };
 
   const handlePull = async () => {
-    const targetRemote = selectedRemote || remoteName;
     await operation("Pull", (opId) => pullBranch(repo, pullStrategy, opId));
   };
 
@@ -84,12 +77,10 @@ export function SyncPanel() {
       <div className="sync-panel-content">
         {syncMode === "fetch" && (
           <FetchContent
-            repo={repo}
             remotes={remotes.data ?? []}
             selectedRemote={selectedRemote}
             setSelectedRemote={setSelectedRemote}
             onFetch={handleFetch}
-            operation={operation}
           />
         )}
         {syncMode === "pull" && (
@@ -110,7 +101,6 @@ export function SyncPanel() {
             branch={branch}
             remotes={remotes.data ?? []}
             localBranches={localBranches}
-            remoteBranches={remoteBranches}
             selectedRemote={selectedRemote}
             setSelectedRemote={setSelectedRemote}
             selectedBranch={selectedBranch}
@@ -168,7 +158,7 @@ function FetchContent({
           <input
             type="checkbox"
             checked={fetchAll}
-            onChange={(e) => setFetchAll(e.target.value === "true")}
+            onChange={(e) => setFetchAll(e.target.checked)}
           />
           <span>Fetch all remotes</span>
         </label>
