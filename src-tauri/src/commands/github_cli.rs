@@ -377,11 +377,7 @@ pub async fn git_push(
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
     branches::reject_option_like(&branch, "branch or refspec")?;
-    let remote_url = state
-        .runner
-        .run(&path, &["remote", "get-url", &remote])
-        .await?;
-    let env = github_auth::git_askpass_env_for_url(remote_url.stdout.trim())?;
+    let env = super::sync::askpass_env_for_remote(&state, &path, Some(&remote)).await?;
     sync::push(
         &state.runner,
         &path,

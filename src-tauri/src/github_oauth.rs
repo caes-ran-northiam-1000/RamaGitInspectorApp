@@ -437,8 +437,20 @@ async fn refresh_access_token(client: &Client) -> CoreResult<Option<String>> {
             )
             .with_details(error.to_string())
         })?;
-    if !response.status().is_success() {
-        return Ok(None);
+    let status = response.status();
+    if !status.is_success() {
+        let body = response.text().await.unwrap_or_default();
+        let wire = serde_json::from_str::<TokenWire>(&body).ok();
+        let oauth_error = wire.as_ref().and_then(|value| value.error.as_deref());
+        if status == StatusCode::BAD_REQUEST
+            && matches!(oauth_error, Some("bad_refresh_token" | "invalid_grant"))
+        {
+            return Ok(None);
+        }
+        let message = wire
+            .and_then(|value| value.error_description.or(value.error))
+            .unwrap_or_else(|| "GitHub could not refresh the OAuth session.".to_string());
+        return Err(api_error(status, &message));
     }
     let result: TokenWire = response.json().await.map_err(|error| {
         CoreError::new(

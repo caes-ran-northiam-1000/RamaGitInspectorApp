@@ -58,6 +58,40 @@ async fn askpass_env_for_upstream(
     askpass_env_for_remote(state, repo, remote).await
 }
 
+pub(super) async fn askpass_env_for_submodules(
+    state: &AppContext,
+    repo: &std::path::Path,
+) -> CmdResult<Vec<(String, String)>> {
+    let parent_env = askpass_env_for_remote(state, repo, None).await?;
+    if !parent_env.is_empty() {
+        return Ok(parent_env);
+    }
+    let urls = state
+        .runner
+        .run_with(
+            repo,
+            &["config", "-f", ".gitmodules", "--get-regexp", "url"],
+            rama_core::runner::RunOptions {
+                allow_failure: true,
+                ..Default::default()
+            },
+        )
+        .await?;
+    if urls.exit_code != 0 {
+        return Ok(Vec::new());
+    }
+    for line in urls.stdout.lines() {
+        let Some((_, url)) = line.split_once(char::is_whitespace) else {
+            continue;
+        };
+        let env = github_auth::git_askpass_env_for_url(url.trim())?;
+        if !env.is_empty() {
+            return Ok(env);
+        }
+    }
+    Ok(Vec::new())
+}
+
 fn progress_sink(app: &AppHandle, op_id: String) -> impl Fn(&str) + Send + Sync + '_ {
     move |line: &str| events::progress(app, &op_id, line)
 }
