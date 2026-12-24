@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-shell";
 import { useSelectionStore } from "../../stores/selectionStore";
 import { useDialogStore } from "../../stores/dialogStore";
 import { useCommand } from "../../hooks/useCommand";
@@ -92,8 +91,9 @@ export function GitHubManagementPanel() {
     queryKey: ["github", "workspace", repo],
     queryFn: () => invoke<GitHubWorkspaceState>("gh_workspace_state", { repo: repo! }),
     enabled: Boolean(repo),
-    staleTime: 30_000,
-    refetchInterval: 60_000,
+    staleTime: 10_000,
+    refetchInterval: 20_000,
+    refetchOnWindowFocus: true,
   });
 
   const refreshState = () => {
@@ -107,9 +107,7 @@ export function GitHubManagementPanel() {
   const handleOpenTerminal = async () => {
     if (!repo) return;
     try {
-      // On macOS, use open command to open the folder
-      // This will open the folder in Finder, and user can then open Terminal from there
-      await open(repo);
+      await invoke("gh_open_terminal", { repo });
     } catch (error) {
       console.error("Failed to open folder:", error);
       setMessage("Failed to open folder");
@@ -151,13 +149,19 @@ export function GitHubManagementPanel() {
 
   const handleSync = async () => {
     if (!repo) return;
-    await handleFetch();
-    const state = workspaceState.data;
-    if (state?.behind_count && state.behind_count > 0) {
-      await handlePull();
-    }
-    if (state?.ahead_count && state.ahead_count > 0) {
-      await handlePush();
+    try {
+      await invoke("fetch_remote", { repo, remote: null, prune: true, opId: `fetch-${Date.now()}` });
+      const refreshed = await invoke<GitHubWorkspaceState>("gh_workspace_state", { repo });
+      if (refreshed.behind_count && refreshed.behind_count > 0) {
+        await invoke("pull_branch", { repo, strategy: "fast_forward_only", opId: `pull-${Date.now()}` });
+      }
+      if (refreshed.ahead_count && refreshed.ahead_count > 0) {
+        await invoke("push_branch", { repo, remote: "origin", refspec: null, set_upstream: false, opId: `push-${Date.now()}` });
+      }
+      setMessage("Sync completed using the local Git authentication configuration.");
+      refreshState();
+    } catch (error) {
+      setMessage(`Sync failed: ${error}`);
     }
   };
 
@@ -253,7 +257,7 @@ export function GitHubManagementPanel() {
         </div>
         <div className="panel-actions">
           <button onClick={handleOpenTerminal} title="Open folder in Finder">
-            Open in Finder
+            Open Terminal
           </button>
           <button onClick={refreshState} title="Refresh">
             Refresh
@@ -405,6 +409,7 @@ function SyncSection({
       ) : (
         <p className="muted">No upstream configured or unable to determine status</p>
       )}
+      <p className="muted">Push and fetch are executed by local Git. SSH keys and the configured Git credential helper determine transport access; the CLI permission shown above describes the GitHub CLI account only.</p>
       <div className="action-grid">
         <button onClick={onFetch} disabled={!state.has_remote}>
           Fetch

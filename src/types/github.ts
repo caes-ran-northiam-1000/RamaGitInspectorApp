@@ -11,21 +11,6 @@ export interface Owner {
   kind: "user" | "organization";
 }
 
-export interface DeviceCode {
-  device_code: string;
-  user_code: string;
-  verification_uri: string;
-  expires_in: number;
-  interval: number;
-}
-
-export type SignInStatus =
-  | { status: "pending" }
-  | { status: "slow_down"; interval: number }
-  | { status: "expired" }
-  | { status: "denied" }
-  | { status: "signed_in"; user: GitHubUser };
-
 export type RemoteStrategy =
   | { kind: "replace_origin" }
   | { kind: "add_named"; name: string }

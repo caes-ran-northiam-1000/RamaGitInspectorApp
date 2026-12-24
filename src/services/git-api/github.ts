@@ -3,7 +3,6 @@ import type {
   CreatedIssue,
   CreatedPullRequest,
   CreatedRepo,
-  DeviceCode,
   GitHubIssue,
   GitHubPullRequest,
   GitHubRepositorySummary,
@@ -12,7 +11,6 @@ import type {
   Owner,
   RemoteStrategy,
   RepoResponse,
-  SignInStatus,
   VerifyReport,
 } from "../../types/github";
 
@@ -22,10 +20,7 @@ export interface MigrationTargetArgs {
   use_ssh: boolean;
 }
 
-export const signInStart = () => call<DeviceCode>("github_sign_in_start");
-export const signInPoll = (deviceCode: string) => call<SignInStatus>("github_sign_in_poll", { deviceCode });
 export const githubAccount = () => call<GitHubUser | null>("github_account");
-export const signOut = () => call<void>("github_sign_out");
 export const githubOwners = () => call<{ user: GitHubUser; owners: Owner[] }>("github_owners");
 export const createRepository = (owner: string, ownerIsOrg: boolean, name: string, isPrivate: boolean, description: string | null) =>
   call<RepoResponse>("github_create_repository", { owner, ownerIsOrg, name, private: isPrivate, description });
@@ -65,3 +60,5 @@ export const getCurrentBranch = (repo: string) => call<string>("git_get_current_
 export const setUpstream = (repo: string, remote: string, branch: string) => call<void>("git_set_upstream", { repo, remote, branch });
 export const parseRemoteUrl = (url: string) => call<{ owner: string; repo: string } | null>("gh_parse_remote_url", { url });
 
+
+export const openGitHubTerminal = (repo: string) => call<void>("gh_open_terminal", { repo });
