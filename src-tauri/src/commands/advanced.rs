@@ -403,7 +403,7 @@ pub async fn lfs_pull(
     let _guard = state.locks.acquire(&repo_path).await;
     let env = match remote.as_deref() {
         Some(name) => askpass_env_for_remote(&state, &repo_path, Some(name)).await?,
-        None => askpass_env_for_remote(&state, &repo_path, None).await?,
+        None => askpass_env_for_upstream(&state, &repo_path).await?,
     };
     let result = lfs::pull(&state.runner, &repo_path, remote.as_deref(), env).await;
     events::repo_changed(&app, &repo);
