@@ -1,4 +1,4 @@
-use super::sync::askpass_env_for_push_remote;
+use super::sync::{askpass_env_for_push_remote, askpass_env_for_remote};
 use super::CmdResult;
 use crate::events;
 use crate::state::AppContext;
@@ -74,7 +74,7 @@ pub async fn delete_remote_tag(
 ) -> CmdResult<()> {
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
-    let env = askpass_env_for_remote(&state, &path, Some(&remote)).await?;
+    let env = askpass_env_for_push_remote(&state, &path, &remote).await?;
     let result = tags::delete_remote(&state.runner, &path, &remote, &name, env).await;
     events::repo_changed(&app, &repo);
     result
