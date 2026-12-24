@@ -309,15 +309,30 @@ async fn partial_hunk_stash_preserves_the_index_and_unselected_hunks() {
         .unwrap();
 
     let staged_diff = git(r, &["diff", "--cached", "--", "work.txt"]);
-    assert!(staged_diff.contains("+STAGED02"), "staged diff: {staged_diff}");
+    assert!(
+        staged_diff.contains("+STAGED02"),
+        "staged diff: {staged_diff}"
+    );
     let working_diff = git(r, &["diff", "--", "work.txt"]);
-    assert!(working_diff.contains("+WORK16"), "working diff: {working_diff}");
-    assert!(!working_diff.contains("+WORK01"), "selected hunk remained: {working_diff}");
+    assert!(
+        working_diff.contains("+WORK16"),
+        "working diff: {working_diff}"
+    );
+    assert!(
+        !working_diff.contains("+WORK01"),
+        "selected hunk remained: {working_diff}"
+    );
     assert!(read(r, "work.txt").starts_with("line01\nSTAGED02\n"));
 
     let stash_patch = git(r, &["stash", "show", "-p", &stash_oid]);
-    assert!(stash_patch.contains("+WORK01"), "stash patch: {stash_patch}");
-    assert!(!stash_patch.contains("+WORK16"), "unselected hunk leaked: {stash_patch}");
+    assert!(
+        stash_patch.contains("+WORK01"),
+        "stash patch: {stash_patch}"
+    );
+    assert!(
+        !stash_patch.contains("+WORK16"),
+        "unselected hunk leaked: {stash_patch}"
+    );
 
     // Applying the saved object with --index restores staged and unstaged
     // changes to their original layers, without restoring the other hunk.
@@ -325,9 +340,15 @@ async fn partial_hunk_stash_preserves_the_index_and_unselected_hunks() {
     git(r, &["stash", "apply", "--index", &stash_oid]);
     let restored_staged = git(r, &["diff", "--cached", "--", "work.txt"]);
     let restored_working = git(r, &["diff", "--", "work.txt"]);
-    assert!(restored_staged.contains("+STAGED02"), "restored index: {restored_staged}");
+    assert!(
+        restored_staged.contains("+STAGED02"),
+        "restored index: {restored_staged}"
+    );
     assert!(!restored_staged.contains("WORK01"));
-    assert!(restored_working.contains("+WORK01"), "restored working tree: {restored_working}");
+    assert!(
+        restored_working.contains("+WORK01"),
+        "restored working tree: {restored_working}"
+    );
     assert!(!restored_working.contains("WORK16"));
 }
 
