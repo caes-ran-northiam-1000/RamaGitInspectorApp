@@ -10,7 +10,7 @@ Git operations run through the Git CLI with argument arrays, never through a she
 - Node.js 22.13+ (recommended), 24.x or 26.x (the repository's `.nvmrc` selects Node 22).
 - Stable Rust toolchain 1.91 or newer with `rustfmt` and `clippy`.
 - Xcode Command Line Tools / macOS SDK.
-- GitHub CLI (`gh`) is optional and is used for GitHub account, repository, issue and pull-request features.
+- GitHub OAuth Device Flow is built into the app. GitHub CLI (`gh`) is optional and remains only for legacy terminal-oriented compatibility commands.
 
 Windows and Linux desktop builds are not targets. The Rust engine and frontend tests can be run separately on other platforms, but the full app build is macOS-only.
 
@@ -40,22 +40,19 @@ npm run tauri dev
 
 ## Git and GitHub authentication
 
-Rama does not register or require a Rama-owned GitHub OAuth application, client ID or client secret.
+The primary GitHub workspace connects through GitHub OAuth Device Flow. The OAuth Client ID is a public application identifier; the desktop app does not embed a client secret. Enable **Device Flow** in the OAuth App settings before connecting an account.
 
-All repository transport operations use the local Git executable. Fetch, pull, push, clone, tags, LFS and migration therefore use the user's existing SSH agent, Git credential helper, or other local Git authentication configuration. On macOS, Git's configured credential helper can use Keychain.
+Rama requests these scopes:
+- `repo` for repository access the signed-in account already has.
+- `read:user` for the public account profile.
+- `workflow` for workflow-related repository capabilities.
+- `offline_access` to opt into expiring access tokens and refresh-token rotation; this adds no repository-data permission.
 
-For GitHub account, repository, issue and pull-request features, install the official GitHub CLI and authenticate it from Terminal:
+The Rust backend stores access and refresh tokens only in the macOS Keychain under service `com.rama.git-inspector`. The React webview never receives raw tokens, and tokens are not written to browser storage, Git configuration, remote URLs, command arguments or the operation journal. Disconnect removes both credentials from Keychain.
 
-```sh
-brew install gh
-gh auth login
-gh auth setup-git
-gh auth status
-```
+All Git repository transport remains local through the Git executable. For GitHub HTTPS remotes only, Rama supplies a per-process askpass invocation that retrieves the current token directly from Keychain after validating/refreshing the session. The helper checks Git's actual credential prompt host before returning a token. SSH remotes continue to use the user's SSH agent; non-GitHub hosts continue to use the user's configured Git credential helper or other local authentication. Fetch/pull use a remote's fetch URL, while push/tag/LFS-upload operations honor a configured push URL.
 
-Rama invokes the local `gh` executable for GitHub API operations. It does not collect, store, display or transmit the CLI's authentication token itself. Sign-in, sign-out, account switching and credential storage remain under the user's control in GitHub CLI and the OS credential store. Organization access and write permissions are determined by the authenticated account and GitHub's own authorization checks.
-
-If GitHub CLI is absent or unauthenticated, all local Git features remain available. Use the GitHub Management workspace to inspect detected CLI status and open the selected repository in Terminal.
+GitHub still controls account, organization, SSO, repository and branch-protection permissions. OAuth scopes do not grant rights the signed-in user does not possess. GitHub CLI is not required for the primary OAuth workspace; it remains optional for legacy compatibility commands.
 
 ## Scripts
 
@@ -75,7 +72,7 @@ If GitHub CLI is absent or unauthenticated, all local Git features remain availa
 
 ## Privacy and security
 
-- GitHub authentication is delegated to the user's local Git and GitHub CLI credential helpers; Rama does not keep a separate GitHub OAuth token.
+- GitHub access tokens are stored only in macOS Keychain by the Rust backend; the frontend never receives them. Git transport uses a host-checked askpass helper only for GitHub HTTPS remotes.
 - The journal is stored locally and redacts URL credentials and token-shaped strings.
 - No telemetry. See `PRIVACY.md`.
 - Force push is not offered in the ordinary push workflow. Destructive history rewrites require explicit confirmation and a recovery backup.
