@@ -146,10 +146,7 @@ async fn choosing_a_deleted_side_stages_the_file_deletion() {
     let fixture = repo_with_commit();
     write(&fixture.repo, "delete-me.txt", "base content\n");
     git(&fixture.repo, &["add", "delete-me.txt"]);
-    git(
-        &fixture.repo,
-        &["commit", "-q", "-m", "Add file to delete"],
-    );
+    git(&fixture.repo, &["commit", "-q", "-m", "Add file to delete"]);
 
     git(
         &fixture.repo,
@@ -173,7 +170,10 @@ async fn choosing_a_deleted_side_stages_the_file_deletion() {
         .args(["merge", "--no-edit", "feature/delete-file"])
         .output()
         .unwrap();
-    assert!(!merge.status.success(), "the fixture must create a modify/delete conflict");
+    assert!(
+        !merge.status.success(),
+        "the fixture must create a modify/delete conflict"
+    );
 
     rama_core::conflicts::take_side(&fixture.runner, &fixture.repo, "delete-me.txt", "theirs")
         .await
@@ -194,10 +194,7 @@ async fn choosing_a_deleted_side_stages_the_file_deletion() {
 #[tokio::test]
 async fn choosing_base_when_both_branches_added_a_file_stages_deletion() {
     let fixture = repo_with_commit();
-    git(
-        &fixture.repo,
-        &["checkout", "-q", "-b", "feature/add-file"],
-    );
+    git(&fixture.repo, &["checkout", "-q", "-b", "feature/add-file"]);
     write(&fixture.repo, "new-file.txt", "feature content\n");
     git(&fixture.repo, &["add", "new-file.txt"]);
     git(
@@ -208,16 +205,16 @@ async fn choosing_base_when_both_branches_added_a_file_stages_deletion() {
     git(&fixture.repo, &["checkout", "-q", "main"]);
     write(&fixture.repo, "new-file.txt", "main content\n");
     git(&fixture.repo, &["add", "new-file.txt"]);
-    git(
-        &fixture.repo,
-        &["commit", "-q", "-m", "Add file on main"],
-    );
+    git(&fixture.repo, &["commit", "-q", "-m", "Add file on main"]);
     let merge = Command::new("git")
         .current_dir(&fixture.repo)
         .args(["merge", "--no-edit", "feature/add-file"])
         .output()
         .unwrap();
-    assert!(!merge.status.success(), "the fixture must create an add/add conflict");
+    assert!(
+        !merge.status.success(),
+        "the fixture must create an add/add conflict"
+    );
 
     rama_core::conflicts::take_side(&fixture.runner, &fixture.repo, "new-file.txt", "base")
         .await
@@ -229,5 +226,8 @@ async fn choosing_base_when_both_branches_added_a_file_stages_deletion() {
         status.lines().any(|line| line.contains("D  new-file.txt")),
         "choosing absent base must stage deletion: {status}"
     );
-    assert!(!status.contains("AA"), "the add/add conflict must be resolved: {status}");
+    assert!(
+        !status.contains("AA"),
+        "the add/add conflict must be resolved: {status}"
+    );
 }
