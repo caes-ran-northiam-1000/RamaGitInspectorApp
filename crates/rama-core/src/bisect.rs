@@ -3,7 +3,7 @@ use crate::branches::reject_option_like;
 use crate::error::{CoreError, CoreResult, ErrorKind};
 use crate::runner::{GitRunner, RunOptions};
 use serde::Serialize;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct BisectStatus {
@@ -18,18 +18,15 @@ async fn command(runner: &GitRunner, repo: &Path, args: &[&str]) -> CoreResult<S
 }
 
 pub async fn status(runner: &GitRunner, repo: &Path) -> CoreResult<BisectStatus> {
-    let active = runner
-        .run_with(
-            repo,
-            &["rev-parse", "--verify", "BISECT_HEAD"],
-            RunOptions {
-                allow_failure: true,
-                ..Default::default()
-            },
-        )
-        .await?
-        .exit_code
-        == 0;
+    let bisect_start =
+        command(runner, repo, &["rev-parse", "--git-path", "BISECT_START"]).await?;
+    let bisect_start = PathBuf::from(bisect_start);
+    let bisect_start = if bisect_start.is_absolute() {
+        bisect_start
+    } else {
+        repo.join(bisect_start)
+    };
+    let active = bisect_start.is_file();
     let current_commit = if active {
         Some(command(runner, repo, &["rev-parse", "--verify", "HEAD"]).await?)
     } else {
