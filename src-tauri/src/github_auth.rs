@@ -176,7 +176,7 @@ fn askpass_prompt_is_github(prompt: &str) -> bool {
         return false;
     };
     let authority = lower[start..]
-        .split(|character| matches!(character, '/' | '\'' | '"' | ' ' | '\\'))
+        .split(['/', '\'', '"', ' ', '\\'])
         .next()
         .unwrap_or("");
     let host_and_port = authority.rsplit('@').next().unwrap_or("");
