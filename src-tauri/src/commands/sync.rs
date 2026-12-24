@@ -40,7 +40,7 @@ pub(super) async fn askpass_env_for_push_remote(
         return Ok(Vec::new());
     };
     let url = remote.push_url.as_deref().unwrap_or(&remote.fetch_url);
-    crate::github_oauth_service::git_askpass_env_for_url(url).await?
+    crate::github_oauth_service::git_askpass_env_for_url(url).await
 }
 
 pub(super) async fn askpass_env_for_upstream(
