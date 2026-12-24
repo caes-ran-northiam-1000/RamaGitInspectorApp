@@ -154,18 +154,31 @@ pub fn git_askpass_env_for_url(url: &str) -> CoreResult<Vec<(String, String)>> {
     ])
 }
 
+fn askpass_prompt_is_github(prompt: &str) -> bool {
+    let lower = prompt.to_ascii_lowercase();
+    let Some(start) = lower.find("https://").map(|index| index + "https://".len()) else {
+        return false;
+    };
+    let authority = lower[start..]
+        .split(|character| matches!(character, '/' | '\'' | '"' | ' ' | '\\'))
+        .next()
+        .unwrap_or("");
+    let host_and_port = authority.rsplit('@').next().unwrap_or("");
+    let host = host_and_port.split(':').next().unwrap_or("");
+    host == "github.com"
+}
+
 /// Called only by the short-lived child process launched by Git as GIT_ASKPASS.
 /// Git may invoke askpass for multiple hosts during "fetch --all"; never return
-/// the GitHub token unless the actual prompt explicitly identifies github.com.
+/// the GitHub token unless the parsed prompt authority is exactly github.com.
 pub fn askpass_response(prompt: &str) -> CoreResult<String> {
-    let lower = prompt.to_ascii_lowercase();
-    if !lower.contains("github.com") {
+    if !askpass_prompt_is_github(prompt) {
         return Err(CoreError::new(
             ErrorKind::NotAllowed,
             "The GitHub askpass helper only serves github.com credentials.",
         ));
     }
-    if lower.contains("username") {
+    if prompt.to_ascii_lowercase().contains("username") {
         return Ok("x-access-token".to_string());
     }
     access_token()?.ok_or_else(|| {
@@ -195,9 +208,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn refuses_to_answer_prompts_for_other_hosts() {
-        assert!(askpass_response("Password for 'https://gitlab.com':").is_err());
-        assert!(askpass_response("Username for 'https://github.com':").is_ok());
+    fn only_answers_prompts_for_the_exact_github_host() {
+        assert!(!askpass_prompt_is_github("Password for 'https://gitlab.com':"));
+        assert!(!askpass_prompt_is_github("Password for 'https://github.com@evil.invalid':"));
+        assert!(!askpass_prompt_is_github("Password for 'https://github.com.evil.invalid':"));
+        assert!(askpass_prompt_is_github("Username for 'https://github.com':"));
+        assert!(askpass_prompt_is_github("Password for 'https://x-access-token@github.com:443':"));
     }
 
     #[test]
