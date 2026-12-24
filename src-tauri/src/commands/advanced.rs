@@ -14,7 +14,7 @@ use tauri::{AppHandle, State};
 
 use super::sync::{
     askpass_env_for_push_remote, askpass_env_for_remote, askpass_env_for_submodules,
-    progress_sink_for,
+    askpass_env_for_upstream, progress_sink_for,
 };
 
 #[tauri::command]
