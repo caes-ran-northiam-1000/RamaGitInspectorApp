@@ -1,4 +1,4 @@
-use super::sync::{askpass_env_for_push_remote, askpass_env_for_remote};
+use super::sync::askpass_env_for_push_remote;
 use super::CmdResult;
 use crate::events;
 use crate::state::AppContext;
