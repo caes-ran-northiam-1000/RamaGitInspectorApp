@@ -18,7 +18,7 @@ export function useOperation() {
       const { start, appendLine, finish } = useOperationStore.getState();
       const opId = newOpId();
       start(opId, label);
-      let unlisten = () => undefined;
+      let unlisten: () => void = () => {};
       let succeeded = false;
       try {
         unlisten = await onProgress((event) => {

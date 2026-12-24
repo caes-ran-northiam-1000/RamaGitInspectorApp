@@ -85,7 +85,7 @@ function RecoveryWorkspace() {
           {(patches.data ?? []).map((patch) => (
             <article className="recovery-record" key={patch.path}>
               <div className="recovery-record-copy"><strong>{patch.file_name}</strong><code>{patch.path}</code><span>{humanBytes(patch.size_bytes)}</span></div>
-              <div className="recovery-record-actions"><button disabled={!repo} onClick={async () => { await run(() => applyRecoveryPatch(repo!, patch.path)); setMessage("Recovery patch command completed. Review the Changes workspace before committing."); }}>Apply to current repository</button></div>
+              <div className="recovery-record-actions"><button disabled={!repo} onClick={async () => { await run(() => applyRecoveryPatch(repo!, patch.path)); setMessage("Review the Changes workspace for the restored files before committing."); }}>Apply to current repository</button></div>
             </article>
           ))}
         </div>

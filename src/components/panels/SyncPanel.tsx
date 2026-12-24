@@ -48,7 +48,7 @@ export function SyncPanel() {
     const targetRemote = selectedRemote || remoteName;
     const targetBranch = selectedBranch || branch?.head || null;
     await operation(`Push to ${targetRemote}`, (opId) =>
-      pushBranch(repo, targetRemote, targetBranch, !hasUpstream || setUpstream, opId)
+      pushBranch(repo, targetRemote, targetBranch, !hasUpstream, opId)
     );
   };
 

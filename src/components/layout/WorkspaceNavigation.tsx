@@ -51,6 +51,7 @@ export function WorkspaceNavigation({ mode, hasRepository }: { mode: Mode; hasRe
                     key={item.id}
                     className={`workspace-nav-item ${selected ? "active" : ""}`}
                     aria-current={selected ? "page" : undefined}
+                    aria-label={item.label}
                     disabled={needsRepo && !hasRepository}
                     onClick={() => setMode(item.id)}
                     title={item.hint ? `${item.label} · ${item.hint}` : item.label}
