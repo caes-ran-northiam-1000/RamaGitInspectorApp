@@ -209,11 +209,21 @@ mod tests {
 
     #[test]
     fn only_answers_prompts_for_the_exact_github_host() {
-        assert!(!askpass_prompt_is_github("Password for 'https://gitlab.com':"));
-        assert!(!askpass_prompt_is_github("Password for 'https://github.com@evil.invalid':"));
-        assert!(!askpass_prompt_is_github("Password for 'https://github.com.evil.invalid':"));
-        assert!(askpass_prompt_is_github("Username for 'https://github.com':"));
-        assert!(askpass_prompt_is_github("Password for 'https://x-access-token@github.com:443':"));
+        assert!(!askpass_prompt_is_github(
+            "Password for 'https://gitlab.com':"
+        ));
+        assert!(!askpass_prompt_is_github(
+            "Password for 'https://github.com@evil.invalid':"
+        ));
+        assert!(!askpass_prompt_is_github(
+            "Password for 'https://github.com.evil.invalid':"
+        ));
+        assert!(askpass_prompt_is_github(
+            "Username for 'https://github.com':"
+        ));
+        assert!(askpass_prompt_is_github(
+            "Password for 'https://x-access-token@github.com:443':"
+        ));
     }
 
     #[test]
