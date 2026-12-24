@@ -20,6 +20,11 @@ export function installMockBackend(): void {
     calls: [] as { cmd: string; args: unknown }[],
     unhandled: [] as string[],
     githubAuthUser: { login: "octo", id: 1, name: "Octo User", avatar_url: null } as null | { login: string; id: number; name: string; avatar_url: null },
+    bisect: { active: false, current_commit: null as string | null, log: "", bad_commit_anchor: null as string | null },
+    tasks: [] as {
+      id: string; title: string; branch: string; worktree_path: string; issue_url: string | null;
+      status: "active" | "review" | "done"; created_at: number; updated_at: number;
+    }[],
   };
   const status = () => ({
     branch: { oid: "abc1234", head: "main", upstream: null, ahead: 0, behind: 0 },
@@ -92,8 +97,70 @@ export function installMockBackend(): void {
     },
     unstage_paths: () => null,
     discard_file: ({ path }: { path: string }) => { state.unstaged = state.unstaged.filter((x) => x.path !== path); return "backup"; },
+    conflicts_list: () => ["src/app.ts"],
+    conflict_sides: () => ({
+      base: "const count = 1;\n",
+      ours: "const count = 2;\n",
+      theirs: "const count = 3;\n",
+      is_binary: false,
+      has_markers: true,
+    }),
+    conflict_take_side: () => null,
+    conflict_save_resolution: () => null,
+    conflict_mark_resolved: () => null,
     create_commit: () => { state.staged = []; return "def5678"; },
     repository_health: () => ({ branch: "main", commit_count: 1, local_branches: 1, remote_branches: 0, remote_count: 0, tag_count: 0, tracked_files: 1, staged_files: 0, unstaged_files: 1, untracked_files: 0, conflicted_files: 0, shallow: false, object_store_bytes: 1024, scan_incomplete: false, findings: [] }),
+    repository_quality: () => ({
+      score: 87, manifest_count: 2, lockfile_count: 2, workflow_count: 1,
+      findings: [{
+        severity: "warning", code: "workflow-write-all",
+        title: "Workflow grants broad write permissions",
+        path: ".github/workflows/ci.yml",
+        detail: "A workflow declares permissions: write-all.",
+        recommendation: "Grant only the permissions required by each job.",
+      }],
+    }),
+    bisect_status: () => state.bisect,
+    bisect_start: ({ bad, good }: { bad: string; good: string }) => {
+      state.bisect = {
+        active: true, current_commit: bad,
+        log: `git bisect start ${bad} ${good}`,
+        bad_commit_anchor: bad,
+      };
+      return null;
+    },
+    bisect_mark: ({ result }: { result: "good" | "bad" | "skip" }) => {
+      state.bisect = { ...state.bisect, log: state.bisect.log + `\ngit bisect ${result}` };
+      return null;
+    },
+    bisect_reset: () => {
+      state.bisect = { active: false, current_commit: null, log: "", bad_commit_anchor: null };
+      return null;
+    },
+    worktree_tasks_list: () => state.tasks,
+    worktree_task_create: ({ title, branch, worktreePath, issueUrl }: {
+      title: string; branch: string; worktreePath: string; issueUrl: string | null;
+    }) => {
+      const timestamp = Date.now();
+      const task = {
+        id: `task-${timestamp}`, title, branch, worktree_path: worktreePath,
+        issue_url: issueUrl, status: "active" as const,
+        created_at: timestamp, updated_at: timestamp,
+      };
+      state.tasks.push(task);
+      return task;
+    },
+    worktree_task_set_status: ({ id, status }: { id: string; status: "active" | "review" | "done" }) => {
+      const task = state.tasks.find((item) => item.id === id);
+      if (!task) return null;
+      task.status = status;
+      task.updated_at = Date.now();
+      return task;
+    },
+    worktree_task_remove: ({ id }: { id: string }) => {
+      state.tasks = state.tasks.filter((task) => task.id !== id);
+      return null;
+    },
     github_check_auth: () => state.githubAuthUser,
     github_list_repos: () => [{
       name: "demo", full_name: "octo/demo", owner: "octo", private: false,
@@ -108,11 +175,36 @@ export function installMockBackend(): void {
     }),
     github_list_prs: () => [{
       number: 8, title: "Example pull request", state: "open",
-      html_url: "https://github.com/octo/demo/pull/8", body: null,
+      html_url: "https://github.com/octo/demo/pull/8", body: "A focused test change.",
       user: { login: "octo", avatar_url: null },
       head: { ref: "feature/test", sha: "abc123" }, base: { ref: "main", sha: "def456" },
       draft: false, merged: false, created_at: "2026-12-20T10:00:00Z",
     }],
+    github_pr_files: () => [{
+      filename: "src/app.ts", status: "modified", additions: 2, deletions: 1, changes: 3,
+      patch: "@@ -1,1 +1,2 @@\n-const count = 1;\n+const count = 2;\n+export { count };",
+    }],
+    github_pr_reviews: () => [{
+      id: 44, user: { login: "reviewer", avatar_url: null }, state: "COMMENTED",
+      body: "Please add a small regression test.", submitted_at: "2026-12-24T10:00:00Z",
+      html_url: "https://github.com/octo/demo/pull/8#pullrequestreview-44",
+    }],
+    github_pr_review_comments: () => [{
+      id: 45, user: { login: "reviewer", avatar_url: null }, path: "src/app.ts",
+      line: 2, original_line: 2, body: "Could we cover the zero value too?",
+      created_at: "2026-12-24T10:05:00Z",
+      html_url: "https://github.com/octo/demo/pull/8#discussion_r45",
+    }],
+    github_submit_pr_review: ({ prNumber, event, body, comments }: {
+      prNumber: number; event: string; body: string; comments: unknown[];
+    }) => ({
+      id: 100, user: { login: "octo", avatar_url: null },
+      state: event === "APPROVE" ? "APPROVED" : event === "REQUEST_CHANGES" ? "CHANGES_REQUESTED" : "COMMENTED",
+      body, submitted_at: "2026-12-24T10:10:00Z",
+      html_url: `https://github.com/octo/demo/pull/${prNumber}#pullrequestreview-100`,
+      comments,
+    }),
+    github_request_pr_reviewers: () => null,
     github_create_pr: ({ title, body, head, base, draft }: { title: string; body: string; head: string; base: string; draft: boolean }) => ({
       number: 10, title, state: "open", html_url: "https://github.com/octo/demo/pull/10", body,
       user: { login: "octo", avatar_url: null }, head: { ref: head, sha: "abc123" },
@@ -134,12 +226,36 @@ export function installMockBackend(): void {
       state: "open",
       html_url: "https://github.com/octo/demo/issues/11",
     }),
-    github_list_workflow_runs: () => [{
-      id: 1, name: "CI", display_title: "CI workflow", head_branch: "main",
-      event: "push", status: "completed", conclusion: "success",
-      html_url: "https://github.com/octo/demo/actions/runs/1",
-      created_at: "2026-12-24T09:00:00Z", updated_at: "2026-12-24T09:05:00Z", run_number: 1,
+    github_list_workflows: () => [{
+      id: 10, name: "CI workflow", path: ".github/workflows/ci.yml", state: "active",
+      html_url: "https://github.com/octo/demo/actions/workflows/ci.yml",
     }],
+    github_list_workflow_jobs: () => [{
+      id: 20, name: "Build application", status: "completed", conclusion: "success",
+      started_at: "2026-12-24T09:00:00Z", completed_at: "2026-12-24T09:04:00Z",
+      html_url: "https://github.com/octo/demo/actions/runs/1/job/20",
+      steps: [
+        { name: "Checkout", status: "completed", conclusion: "success", number: 1, started_at: null, completed_at: null },
+        { name: "Run tests", status: "completed", conclusion: "success", number: 2, started_at: null, completed_at: null },
+      ],
+    }],
+    github_dispatch_workflow: () => null,
+    github_rerun_workflow: () => null,
+    github_cancel_workflow: () => null,
+    github_list_workflow_runs: () => [
+      {
+        id: 1, name: "CI", display_title: "CI workflow", head_branch: "main",
+        event: "push", status: "completed", conclusion: "failure",
+        html_url: "https://github.com/octo/demo/actions/runs/1",
+        created_at: "2026-12-24T09:00:00Z", updated_at: "2026-12-24T09:05:00Z", run_number: 1,
+      },
+      {
+        id: 2, name: "Release", display_title: "Release workflow", head_branch: "main",
+        event: "workflow_dispatch", status: "in_progress", conclusion: null,
+        html_url: "https://github.com/octo/demo/actions/runs/2",
+        created_at: "2026-12-24T09:10:00Z", updated_at: "2026-12-24T09:10:00Z", run_number: 2,
+      },
+    ],
     github_logout: () => { state.githubAuthUser = null; return null; },
     github_start_device_flow: () => ({
       device_code: "abcdefghijklmnopqrstuvwxyz1234567890",

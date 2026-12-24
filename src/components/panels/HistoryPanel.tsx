@@ -13,6 +13,7 @@ import { relativeTime } from "../../utils/format";
 import { layoutLanes } from "../../utils/graphLanes";
 import { VirtualList } from "../common/VirtualList";
 import { FileHistoryPanel } from "./FileHistoryPanel";
+import { BisectPanel } from "./BisectPanel";
 
 const PAGE = 100;
 const LANE_WIDTH = 12;
@@ -45,10 +46,19 @@ function LaneCell({ lane, passing, parentLanes, width }: { lane: number; passing
 export function HistoryPanel() {
   const repo = useSelectionStore((state) => state.repoPath);
   const historyPath = useSelectionStore((state) => state.historyPath);
+  const [view, setView] = useState<"history" | "bisect">("history");
+  useEffect(() => setView("history"), [repo, historyPath]);
   if (!repo) return null;
-  return historyPath
-    ? <FileHistoryPanel repo={repo} path={historyPath} />
-    : <CommitHistoryPanel repo={repo} />;
+  if (historyPath) return <FileHistoryPanel repo={repo} path={historyPath} />;
+  return (
+    <div className="history-workspace">
+      <nav className="inspect-panel-nav" aria-label="History workspace">
+        <button className={view === "history" ? "active" : ""} aria-pressed={view === "history"} onClick={() => setView("history")}>Commit History</button>
+        <button className={view === "bisect" ? "active" : ""} aria-pressed={view === "bisect"} onClick={() => setView("bisect")}>Regression Bisect</button>
+      </nav>
+      {view === "history" ? <CommitHistoryPanel repo={repo} /> : <BisectPanel repo={repo} />}
+    </div>
+  );
 }
 
 function CommitHistoryPanel({ repo }: { repo: string }) {

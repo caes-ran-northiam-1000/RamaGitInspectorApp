@@ -158,12 +158,14 @@ pub async fn pull_branch(
     let result = sync::pull(
         &state.runner,
         &path,
-        strategy,
-        remote.as_deref(),
-        branch.as_deref(),
-        Some(op_id),
-        Some(&sink),
-        env,
+        sync::PullOptions {
+            strategy,
+            remote: remote.as_deref(),
+            branch: branch.as_deref(),
+            op_id: Some(op_id),
+            progress: Some(&sink),
+            env,
+        },
     )
     .await;
     events::repo_changed(&app, &repo);

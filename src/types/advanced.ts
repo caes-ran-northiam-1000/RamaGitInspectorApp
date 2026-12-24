@@ -38,3 +38,20 @@ export interface GitCheck {
   minimum: string;
   message: string;
 }
+
+export interface BisectStatus {
+  active: boolean;
+  current_commit: string | null;
+  log: string;
+  bad_commit_anchor: string | null;
+}
+export interface WorktreeTask {
+  id: string;
+  title: string;
+  branch: string;
+  worktree_path: string;
+  issue_url: string | null;
+  status: "active" | "review" | "done";
+  created_at: number;
+  updated_at: number;
+}

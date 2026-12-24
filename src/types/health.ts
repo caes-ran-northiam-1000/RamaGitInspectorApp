@@ -24,3 +24,19 @@ export interface RepositoryHealth {
   scan_incomplete: boolean;
   findings: SecurityFinding[];
 }
+
+export interface QualityFinding {
+  severity: "critical" | "warning" | "info";
+  code: string;
+  title: string;
+  path: string | null;
+  detail: string;
+  recommendation: string;
+}
+export interface RepositoryQuality {
+  score: number;
+  manifest_count: number;
+  lockfile_count: number;
+  workflow_count: number;
+  findings: QualityFinding[];
+}

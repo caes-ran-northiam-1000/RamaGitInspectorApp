@@ -11,3 +11,12 @@ pub async fn repository_health(
     let path = state.authorize(&repo)?;
     rama_core::health::inspect(&state.runner, &path).await
 }
+
+#[tauri::command]
+pub async fn repository_quality(
+    state: State<'_, AppContext>,
+    repo: String,
+) -> CmdResult<rama_core::quality::RepositoryQuality> {
+    let path = state.authorize(&repo)?;
+    rama_core::quality::inspect(&state.runner, &path).await
+}

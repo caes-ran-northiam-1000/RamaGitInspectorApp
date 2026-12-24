@@ -83,16 +83,24 @@ pub async fn fetch(
     Ok(())
 }
 
-pub async fn pull(
-    runner: &GitRunner,
-    repo: &Path,
-    strategy: PullStrategy,
-    remote: Option<&str>,
-    branch: Option<&str>,
-    op_id: Option<String>,
-    progress: Option<ProgressFn<'_>>,
-    env: Vec<(String, String)>,
-) -> CoreResult<()> {
+pub struct PullOptions<'a> {
+    pub strategy: PullStrategy,
+    pub remote: Option<&'a str>,
+    pub branch: Option<&'a str>,
+    pub op_id: Option<String>,
+    pub progress: Option<ProgressFn<'a>>,
+    pub env: Vec<(String, String)>,
+}
+
+pub async fn pull(runner: &GitRunner, repo: &Path, options: PullOptions<'_>) -> CoreResult<()> {
+    let PullOptions {
+        strategy,
+        remote,
+        branch,
+        op_id,
+        progress,
+        env,
+    } = options;
     let strategy_flag = match strategy {
         PullStrategy::FastForwardOnly => "--ff-only",
         PullStrategy::Merge => "--no-rebase",

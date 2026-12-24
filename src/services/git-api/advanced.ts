@@ -6,7 +6,7 @@ export const conflictSides = (repo: string, path: string) =>
   call<ConflictSides>("conflict_sides", { repo, path });
 export const conflictMarkResolved = (repo: string, path: string, force: boolean) =>
   call<void>("conflict_mark_resolved", { repo, path, force });
-export const conflictTakeSide = (repo: string, path: string, side: "ours" | "theirs") =>
+export const conflictTakeSide = (repo: string, path: string, side: "base" | "ours" | "theirs") =>
   call<void>("conflict_take_side", { repo, path, side });
 export const conflictSaveResolution = (repo: string, path: string, contents: string) =>
   call<void>("conflict_save_resolution", { repo, path, contents });
@@ -63,3 +63,20 @@ export const operationStatus = (repo: string) => call<OperationStatus>("operatio
 export const operationContinue = (repo: string) => call<void>("operation_continue", { repo });
 export const operationSkip = (repo: string) => call<void>("operation_skip", { repo });
 export const stashFiles = (repo: string, index: number) => call<string[]>("stash_files", { repo, index });
+
+import type { BisectStatus, WorktreeTask } from "../../types/advanced";
+
+export const bisectStatus = (repo: string) => call<BisectStatus>("bisect_status", { repo });
+export const bisectStart = (repo: string, bad: string, good: string) =>
+  call<void>("bisect_start", { repo, bad, good });
+export const bisectMark = (repo: string, result: "good" | "bad" | "skip") =>
+  call<void>("bisect_mark", { repo, result });
+export const bisectReset = (repo: string) => call<void>("bisect_reset", { repo });
+
+export const worktreeTasksList = (repo: string) => call<WorktreeTask[]>("worktree_tasks_list", { repo });
+export const worktreeTaskCreate = (repo: string, title: string, branch: string, worktreePath: string, issueUrl: string | null) =>
+  call<WorktreeTask>("worktree_task_create", { repo, title, branch, worktreePath, issueUrl });
+export const worktreeTaskSetStatus = (repo: string, id: string, status: WorktreeTask["status"]) =>
+  call<WorktreeTask>("worktree_task_set_status", { repo, id, status });
+export const worktreeTaskRemove = (repo: string, id: string) =>
+  call<void>("worktree_task_remove", { repo, id });

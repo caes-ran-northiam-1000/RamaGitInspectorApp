@@ -114,8 +114,50 @@ pub async fn mark_resolved(
     Ok(())
 }
 
-/// Writes an edited resolution beneath the repository root, rejects symlink
-/// escapes, and stages the resolved file only after the contents are persisted.
+fn safe_write_conflict_file(repo: &Path, path: &str, contents: &str) -> CoreResult<()> {
+    let root = std::fs::canonicalize(repo).map_err(CoreError::from)?;
+    let requested = PathBuf::from(path);
+    let parent = requested
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let parent = std::fs::canonicalize(root.join(parent)).map_err(|error| {
+        CoreError::new(
+            ErrorKind::Io,
+            format!("Could not resolve the parent folder for {path}."),
+        )
+        .with_details(error.to_string())
+    })?;
+    if !parent.starts_with(&root) {
+        return Err(CoreError::invalid(
+            "The conflict path escapes the repository.",
+        ));
+    }
+    let name = requested
+        .file_name()
+        .ok_or_else(|| CoreError::invalid("Choose a file path."))?;
+    let target = parent.join(name);
+    match std::fs::symlink_metadata(&target) {
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() || !metadata.is_file() {
+                return Err(CoreError::invalid(
+                    "The conflict path must be a regular file.",
+                ));
+            }
+            let resolved = std::fs::canonicalize(&target).map_err(CoreError::from)?;
+            if !resolved.starts_with(&root) {
+                return Err(CoreError::invalid(
+                    "The conflict path escapes the repository.",
+                ));
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(CoreError::from(error)),
+    }
+    std::fs::write(&target, contents).map_err(CoreError::from)
+}
+
+/// Writes an edited resolution beneath the repository root, rejects symlink escapes, and stages it.
 pub async fn save_resolution(
     runner: &GitRunner,
     repo: &Path,
@@ -140,64 +182,40 @@ pub async fn save_resolution(
             "A conflict resolution cannot exceed 8 MB.",
         ));
     }
-    let root = std::fs::canonicalize(repo).map_err(CoreError::from)?;
-    let requested = PathBuf::from(path);
-    let parent = requested
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let parent = std::fs::canonicalize(root.join(parent)).map_err(|error| {
-        CoreError::new(
-            ErrorKind::Io,
-            format!("Could not resolve the parent folder for {path}."),
-        )
-        .with_details(error.to_string())
-    })?;
-    if !parent.starts_with(&root) {
-        return Err(CoreError::invalid(
-            "The resolution path escapes the repository.",
-        ));
-    }
-    let name = requested
-        .file_name()
-        .ok_or_else(|| CoreError::invalid("Choose a file path."))?;
-    let target = parent.join(name);
-    match std::fs::symlink_metadata(&target) {
-        Ok(metadata) => {
-            if metadata.file_type().is_symlink() || !metadata.is_file() {
-                return Err(CoreError::invalid(
-                    "The conflict path must be a regular file, not a symbolic link or directory.",
-                ));
-            }
-            let resolved = std::fs::canonicalize(&target).map_err(CoreError::from)?;
-            if !resolved.starts_with(&root) {
-                return Err(CoreError::invalid(
-                    "The conflict path escapes the repository.",
-                ));
-            }
-        }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(CoreError::from(error)),
-    }
-    std::fs::write(&target, contents).map_err(|error| {
-        CoreError::new(
-            ErrorKind::Io,
-            format!("Could not save the resolution for {path}."),
-        )
-        .with_details(error.to_string())
-    })?;
+    safe_write_conflict_file(repo, path, contents)
+        .map_err(|error| error.with_details(format!("Could not save the resolution for {path}")))?;
     mark_resolved(runner, repo, path, false).await?;
     Ok(())
 }
 
-/// Takes one whole side for a path, then stages it. `side` is "ours" or "theirs".
+/// Takes one index side for a path and stages it. Base is available when stage 1 exists.
 pub async fn take_side(runner: &GitRunner, repo: &Path, path: &str, side: &str) -> CoreResult<()> {
     validate_repo_path(path)?;
-    let flag = match side {
-        "ours" => "--ours",
-        "theirs" => "--theirs",
-        _ => return Err(CoreError::invalid("Choose ours or theirs.")),
+    if side == "base" {
+        let Some(contents) = stage(runner, repo, 1, path).await? else {
+            runner.run(repo, &["rm", "--force", "--", path]).await?;
+            return Ok(());
+        };
+        if contents.contains('\0') {
+            return Err(CoreError::invalid(
+                "Binary base versions cannot be selected as text.",
+            ));
+        }
+        safe_write_conflict_file(repo, path, &contents)?;
+        runner.run(repo, &["add", "--", path]).await?;
+        return Ok(());
+    }
+    let (flag, stage_number) = match side {
+        "ours" => ("--ours", 2),
+        "theirs" => ("--theirs", 3),
+        _ => return Err(CoreError::invalid("Choose base, ours or theirs.")),
     };
+    if stage(runner, repo, stage_number, path).await?.is_none() {
+        // The chosen side deleted this path. Stage that deletion instead of
+        // asking checkout to restore a blob that does not exist in that stage.
+        runner.run(repo, &["rm", "--force", "--", path]).await?;
+        return Ok(());
+    }
     runner.run(repo, &["checkout", flag, "--", path]).await?;
     runner.run(repo, &["add", "--", path]).await?;
     Ok(())

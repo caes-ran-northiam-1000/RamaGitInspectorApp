@@ -76,10 +76,14 @@ async fn clone_fetch_and_push_against_local_bare_remote() {
     sync::pull(
         &fx.runner,
         &fx.repo,
-        sync::PullStrategy::FastForwardOnly,
-        None,
-        None,
-        vec![],
+        sync::PullOptions {
+            strategy: sync::PullStrategy::FastForwardOnly,
+            remote: None,
+            branch: None,
+            op_id: None,
+            progress: None,
+            env: vec![],
+        },
     )
     .await
     .unwrap();

@@ -8,6 +8,7 @@
 //! read that gates a mutation go through the Git CLI via `GitRunner`. Machine
 //! formats only (`--porcelain=v2 -z`, `--format` with explicit separators).
 
+pub mod bisect;
 pub mod branches;
 pub mod commits;
 pub mod config;
@@ -25,6 +26,7 @@ pub mod migration;
 pub mod operations;
 pub mod parse;
 pub mod partial;
+pub mod quality;
 pub mod rebase;
 pub mod recent;
 pub mod redact;
@@ -37,6 +39,7 @@ pub mod status;
 pub mod submodules;
 pub mod sync;
 pub mod tags;
+pub mod tasks;
 pub mod version;
 pub mod watch;
 pub mod worktrees;
