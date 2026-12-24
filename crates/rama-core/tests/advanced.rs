@@ -190,7 +190,7 @@ async fn force_with_lease_overwrites_only_when_expectation_matches() {
     git(r, &["add", "mine.txt"]);
     git(r, &["commit", "-q", "-m", "mine"]);
     let stale =
-        sync::push_force_with_lease(&f.runner, r, "origin", "main", "main", &first, None, None)
+        sync::push_force_with_lease(&f.runner, r, "origin", "main", "main", &first, None, None, vec![])
             .await;
     assert!(stale.is_err(), "stale lease must be refused");
     assert!(git(&bare, &["rev-parse", "main"]).trim() != sha(r, "HEAD"));
@@ -199,7 +199,7 @@ async fn force_with_lease_overwrites_only_when_expectation_matches() {
     git(r, &["fetch", "-q", "origin"]);
     let tip = sha(r, "origin/main");
     let backup =
-        sync::push_force_with_lease(&f.runner, r, "origin", "main", "main", &tip, None, None)
+        sync::push_force_with_lease(&f.runner, r, "origin", "main", "main", &tip, None, None, vec![])
             .await
             .unwrap();
     assert_eq!(git(&bare, &["rev-parse", "main"]).trim(), sha(r, "HEAD"));
@@ -219,6 +219,7 @@ async fn force_with_lease_refuses_unknown_expectation() {
         "0123456789012345678901234567890123456789",
         None,
         None,
+        vec![],
     )
     .await
     .unwrap_err();
