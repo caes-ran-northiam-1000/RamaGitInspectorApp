@@ -1,6 +1,7 @@
 mod common;
 
-use common::{git, repo_with_commit, write};
+use common::{git, read, repo_with_commit, write};
+use std::process::Command;
 
 #[tokio::test]
 async fn native_bisect_can_start_and_reset() {
@@ -84,4 +85,46 @@ async fn worktree_task_registry_is_shared_and_lifecycle_is_consistent() {
         .await
         .unwrap()
         .is_empty());
+}
+
+
+#[tokio::test]
+async fn choosing_base_restores_and_stages_the_common_ancestor_version() {
+    let fixture = repo_with_commit();
+
+    write(&fixture.repo, "merge.txt", "common ancestor\n");
+    git(&fixture.repo, &["add", "merge.txt"]);
+    git(&fixture.repo, &["commit", "-q", "-m", "Add common ancestor file"]);
+
+    git(&fixture.repo, &["checkout", "-q", "-b", "feature/base-version"]);
+    write(&fixture.repo, "merge.txt", "feature version\n");
+    git(&fixture.repo, &["add", "merge.txt"]);
+    git(&fixture.repo, &["commit", "-q", "-m", "Feature version"]);
+
+    git(&fixture.repo, &["checkout", "-q", "main"]);
+    write(&fixture.repo, "merge.txt", "main version\n");
+    git(&fixture.repo, &["add", "merge.txt"]);
+    git(&fixture.repo, &["commit", "-q", "-m", "Main version"]);
+
+    let merge = Command::new("git")
+        .current_dir(&fixture.repo)
+        .args(["merge", "--no-edit", "feature/base-version"])
+        .output()
+        .unwrap();
+    assert!(!merge.status.success(), "the fixture must create a merge conflict");
+
+    rama_core::conflicts::take_side(
+        &fixture.runner,
+        &fixture.repo,
+        "merge.txt",
+        "base",
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(read(&fixture.repo, "merge.txt"), "common ancestor\n");
+    assert_eq!(git(&fixture.repo, &["show", ":merge.txt"]), "common ancestor\n");
+    let status = git(&fixture.repo, &["status", "--porcelain"]);
+    assert!(status.starts_with("M "), "base version must be staged: {status}");
+    assert!(!status.contains("UU"), "the conflict must be resolved: {status}");
 }
