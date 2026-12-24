@@ -1003,7 +1003,7 @@ function ConflictWorkbench({ repo }: { repo: string }) {
           <div className="management-card">
             <h5>Choose a complete index version</h5>
             <div className="form-row">
-              <button disabled={sides.data.is_binary} onClick={() => void run(() => advanced.conflictTakeSide(repo, path, "base"))}>Take base</button>
+              <button disabled={!sides.data || sides.data.is_binary} onClick={() => void run(() => advanced.conflictTakeSide(repo, path, "base"))}>Take base</button>
               <button onClick={() => void run(() => advanced.conflictTakeSide(repo, path, "ours"))}>Take ours</button>
               <button onClick={() => void run(() => advanced.conflictTakeSide(repo, path, "theirs"))}>Take theirs</button>
             </div>

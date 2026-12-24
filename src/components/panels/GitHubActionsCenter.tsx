@@ -148,7 +148,7 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
                 <details className="github-action-job" key={job.id}>
                   <summary><strong>{job.name}</strong><span className={job.conclusion === "success" ? "badge ok" : job.conclusion === "failure" ? "badge warn" : "badge"}>{job.conclusion ?? job.status}</span></summary>
                   {(job.steps ?? []).map((step) => <div className="github-action-step" key={step.number}><span>{step.number}. {step.name}</span><span className="muted small">{step.conclusion ?? step.status}</span></div>)}
-                  <button onClick={() => void open(active.html_url)}>View job logs on GitHub</button>
+                  <button onClick={() => void open(job.html_url)}>View job logs on GitHub</button>
                 </details>
               ))}
               {jobs.data?.length === 0 && <p className="muted">No jobs were returned for this run.</p>}

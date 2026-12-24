@@ -146,7 +146,9 @@ fn safe_write_conflict_file(repo: &Path, path: &str, contents: &str) -> CoreResu
             }
             let resolved = std::fs::canonicalize(&target).map_err(CoreError::from)?;
             if !resolved.starts_with(&root) {
-                return Err(CoreError::invalid("The conflict path escapes the repository."));
+                return Err(CoreError::invalid(
+                    "The conflict path escapes the repository.",
+                ));
             }
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -180,7 +182,8 @@ pub async fn save_resolution(
             "A conflict resolution cannot exceed 8 MB.",
         ));
     }
-    safe_write_conflict_file(repo, path, contents).map_err(|error| error.with_details(format!("Could not save the resolution for {path}")))?;
+    safe_write_conflict_file(repo, path, contents)
+        .map_err(|error| error.with_details(format!("Could not save the resolution for {path}")))?;
     mark_resolved(runner, repo, path, false).await?;
     Ok(())
 }
