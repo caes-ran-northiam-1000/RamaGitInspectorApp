@@ -299,7 +299,7 @@ export function GitHubManagementPanel() {
           />
         )}
         {section === "accounts" && (
-          <AccountsSection state={state} />
+          <AccountsSection state={state} onOpenTerminal={handleOpenTerminal} />
         )}
         {section === "repository" && (
           <RepositorySection state={state} show={show} onOpenOnGitHub={handleOpenOnGitHub} />
@@ -434,7 +434,7 @@ function SyncSection({
   );
 }
 
-function AccountsSection({ state }: { state: GitHubWorkspaceState }) {
+function AccountsSection({ state, onOpenTerminal }: { state: GitHubWorkspaceState; onOpenTerminal: () => void }) {
   return (
     <div className="section-content">
       <div className="account-list">
@@ -446,16 +446,14 @@ function AccountsSection({ state }: { state: GitHubWorkspaceState }) {
             </div>
           ))
         ) : (
-          <p className="muted">No authenticated accounts</p>
+          <p className="muted">No authenticated GitHub CLI account was detected.</p>
         )}
       </div>
+      <p className="muted">Account login, switching and sign-out are managed locally by GitHub CLI. Rama does not collect a token or maintain a separate GitHub session.</p>
+      <pre><code>gh auth status{"\\n"}gh auth switch{"\\n"}gh auth logout</code></pre>
       <div className="action-grid">
-        <button onClick={() => window.open("https://cli.github.com/", "_blank")}>
-          Install GitHub CLI
-        </button>
-        <button onClick={() => window.open("https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens", "_blank")}>
-          Setup Auth Token
-        </button>
+        <button onClick={onOpenTerminal}>Open Terminal</button>
+        <button onClick={() => window.open("https://cli.github.com/", "_blank")}>Install GitHub CLI</button>
       </div>
     </div>
   );

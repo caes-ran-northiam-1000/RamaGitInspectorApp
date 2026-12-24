@@ -156,10 +156,10 @@ pub async fn get_auth_status() -> CoreResult<AuthStatus> {
                         .unwrap_or("")
                         .trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '.' && c != '-')
                         .to_string();
-                    let username = lower_line
+                    let username = line
                         .split_once(" account ")
                         .map(|(_, rest)| rest.split_whitespace().next().unwrap_or(""))
-                        .or_else(|| lower_line.split_once(" as ").map(|(_, rest)| rest.split_whitespace().next().unwrap_or("")))
+                        .or_else(|| line.split_once(" as ").map(|(_, rest)| rest.split_whitespace().next().unwrap_or("")))
                         .unwrap_or("")
                         .trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_')
                         .to_string();
