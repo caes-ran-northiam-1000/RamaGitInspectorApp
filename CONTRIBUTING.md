@@ -1,14 +1,16 @@
 # Contributing
 
-Rama Git Inspector is a macOS-first, local-first Git client. Keep repository operations inside `crates/rama-core` and the existing Tauri command boundary.
+Rama Git Inspector is a macOS-first, local-first Git client. Keep repository operations in `crates/rama-core` and keep Tauri handlers as a thin authorization, locking and event boundary.
 
 ## Architecture rules
 
 - Keep Git command construction in the Rust engine and invoke Git using argument arrays via `GitRunner`; never construct shell command strings from user input.
-- Tauri handlers authorize repository paths, acquire the repository lock for mutations, emit repository-changed events, and contain no Git business logic.
-- Frontend data access goes through the typed services under `src/services/git-api`.
-- Keep credentials out of command arguments, config files, journal entries, UI state and test fixtures.
-- Destructive operations must have explicit user confirmation and use recovery backups when the underlying operation supports them.
+- GitHub remote operations must use the local Git executable and its configured authentication (SSH agent or Git credential helper).
+- GitHub API/collaboration features must use the locally installed GitHub CLI (`gh`); do not add a Rama-owned GitHub OAuth App, client ID or token store.
+- Tauri handlers authorize repository paths, acquire appropriate locks for mutations, emit repository-changed events and contain no Git business logic.
+- Frontend data access goes through typed services under `src/services/git-api`.
+- Never log credentials, tokens, authorization headers or credential-bearing remote URLs.
+- Destructive operations require explicit user confirmation and recovery backups where the operation supports them.
 - Keep UI sections accessible by keyboard and screen reader; include accessible names and visible focus.
 
 ## Local checks
@@ -36,6 +38,8 @@ Build the Tauri app on Apple Silicon macOS:
 npm run tauri build -- --bundles app
 ```
 
+For GitHub collaboration, install and authenticate GitHub CLI from Terminal with `gh auth login` and `gh auth setup-git`.
+
 ## Tests
 
 - Rust integration tests use temporary real Git repositories and must not depend on user repositories, keychains or network services.
@@ -45,4 +49,4 @@ npm run tauri build -- --bundles app
 
 ## Pull requests
 
-Describe user-visible changes, architectural effects and safety implications. Include test commands and actual results. Do not state checks passed unless you ran them or can link to successful CI results.
+Target `main` unless the PR is explicitly part of a different release train. Describe user-visible changes, architectural effects and safety implications. Include test commands and actual results. Do not state checks passed unless you ran them or can link to successful CI results.

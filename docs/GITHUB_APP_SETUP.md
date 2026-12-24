@@ -1,39 +1,40 @@
-# GitHub App setup for Rama Git Inspector
+# GitHub integration through the local CLI
 
-GitHub integration is optional. Local Git workflows do not require a GitHub account, App registration or network access.
+Rama Git Inspector does **not** register or require a Rama-owned GitHub App, OAuth application, client ID or client secret.
 
-## Configure the GitHub App
+GitHub integration is delegated to the GitHub CLI (`gh`) and the user's existing local Git authentication configuration. This keeps authentication under the user's control and avoids embedding an application identity or maintaining a second credential store.
 
-Create a GitHub App owned by the account or organization that will authorize Rama.
+## Install and authenticate
 
-1. Enable **Device Flow** in the app's general settings.
-2. Configure user permissions:
-   - **Metadata:** read-only.
-   - **Issues:** read and write.
-   - **Pull requests:** read and write.
-   - **Contents:** read and write only when using the existing repository migration/push workflow.
-3. Enable access to the repositories the user should be able to manage. Organization policies may require an organization owner to approve the app.
-4. Copy the App's **Client ID**. It is a public identifier, not a client secret.
-
-Set `RAMA_GITHUB_CLIENT_ID` before launching the app:
+On macOS:
 
 ```sh
-export RAMA_GITHUB_CLIENT_ID="your-github-app-client-id"
-npm run tauri dev
+brew install gh
+gh auth login
+gh auth setup-git
+gh auth status
 ```
 
-For GitHub Actions, configure the repository variable `RAMA_GITHUB_CLIENT_ID`. A missing variable disables device-flow sign-in but does not disable local Git or the rest of the build.
+Choose the GitHub host and authentication method in the interactive CLI. The CLI manages its credentials using its configured secure storage. Do not paste tokens into Rama, repository files, Git remote URLs or command-line flags.
 
-## Token handling
+## How Rama uses authentication
 
-The user authorization token is stored in the operating-system keychain. The Tauri command layer reads it when making GitHub API requests; the token is never returned to React, written to the remote URL, or included in the operation journal.
+- **Git transport:** `git fetch`, `pull`, `push`, `clone`, remote tag operations, Git LFS and migration are executed by the local Git executable. SSH keys, ssh-agent and the configured Git credential helper determine access.
+- **GitHub collaboration:** repository metadata, issues, pull requests and repository creation use the local `gh` executable and its authenticated API client.
+- **Permissions:** GitHub enforces the authenticated user's access. Rama displays the repository permission reported by GitHub CLI when available, and Git remains the authority for remote push/fetch success.
+- **Account lifecycle:** use `gh auth login`, `gh auth switch`, `gh auth logout` and `gh auth status` in Terminal. Rama refreshes the detected state; it does not silently sign out, switch accounts or store a parallel token.
 
-## Permissions and errors
+## Troubleshooting
 
-The collaboration workspace reads the user's repositories and their issues and pull requests, and can create issues and pull requests. GitHub may reject a request when:
-- the App does not have the corresponding user permission;
-- an organization has not approved the App;
-- the signed-in user cannot access the selected repository;
-- the requested head branch has not been pushed to GitHub.
+Check local authentication:
 
-Rama reports these as GitHub API permission or not-found errors. Push your branch before creating a pull request.
+```sh
+gh auth status
+git remote -v
+git config --show-origin --get-regexp 'credential|url\..*\.insteadof'
+ssh-add -l
+```
+
+Run `gh auth setup-git` after choosing the account you want Git to use. For SSH remotes, ensure the relevant key is loaded in ssh-agent and registered with the remote host. For HTTPS remotes, configure Git Credential Manager or the credential helper recommended for your platform.
+
+An authenticated GitHub CLI account does not automatically grant repository access. Organization policy, SSO authorization and repository permissions remain enforced by GitHub.

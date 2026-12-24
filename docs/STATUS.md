@@ -1,50 +1,26 @@
 # Implementation status
 
-## Current verification state — 2026-12-16
+## Stage 1 stabilization — branch `1000`
 
-Waves A–D are implemented on caes. The current branch also includes follow-up integration and maintenance work:
+This branch is the Stage 1 implementation line created directly from `main`. The canonical integration/release branch remains `main`.
 
-- Fixed the Rust Clippy path-comparison and test-allocation findings without suppressing lint rules.
-- Corrected the macOS worktree test to compare canonical filesystem paths.
-- Fixed frontend TypeScript integration errors in management, renamed-file metadata and command-palette handler fixtures.
-- Made the interactive rebase planner reachable from the History workspace and command palette; added Playwright coverage for its commit ordering.
-- Added a DiffViewer unit test for selected-line staging.
-- Upgraded GitHub Actions to current major releases for checkout, Node setup, artifact upload and draft release publication.
-- Updated React Query to 5.108.7 and Tauri CLI to 2.13.1 with a committed matching npm lockfile.
-- Updated the filesystem watcher to notify 9.0.0 and raised the declared Rust MSRV to 1.91 to match the crate's published requirement.
+Stage 1 acceptance is based on verified results, not planned work. The required gates are:
+- reproducible npm installation and a compatible ESLint toolchain;
+- a consolidated Rust HTTP dependency graph with current security advisories addressed;
+- strict TypeScript checks, including test sources;
+- consistent branch, contribution and security documentation;
+- independent frontend, portable Rust, E2E, security and native macOS CI checks.
 
-**Dependency security:** the latest hosted security workflow on this branch passed both jobs. npm audit reported zero vulnerabilities, and cargo audit passed.
+GitHub integration is intentionally based on local tools. Rama does not require a Rama-owned GitHub App or OAuth client ID. Git transport runs through local Git authentication; GitHub API collaboration uses the user's local GitHub CLI session. Actual account access and repository permission are reported by the local CLI/GitHub rather than inferred from application registration.
 
-**Build and test verification:** the latest Apple Silicon CI run is queued and has not completed yet. Earlier runs exposed and fixed Clippy, worktree-path, and TypeScript integration failures. The new line-staging and interactive-rebase tests, the notify 9 migration, frontend suite and macOS app bundle must all pass in the current run before Waves A–D can be called release-verified. The historical table below is strictly the pre-Wave-A baseline and is not evidence for the current implementation.
+### Verification status
 
-CI and local verification use the committed lockfiles without rewriting source. The local verification sequence is:
+The repository was inspected before implementation. The December 24 main-branch CI run failed during dependency installation because ESLint 9.13.0 conflicted with `@eslint/js` 10.0.1. The dependency security run separately reported `h2` RUSTSEC-2026-0258 and an unmaintained `rustls-pemfile` version. These findings are the starting baseline, not proof that the branch changes have passed.
 
-```sh
-git switch caes
-git pull --ff-only origin caes
-nvm install 22
-nvm use 22
-npm run doctor:macos
-npm run verify:local
-npm run build:macos
-```
+Do not mark a workstream release-verified until the corresponding branch `1000` Actions jobs complete successfully and their results are reviewed. Any failure must be fixed without weakening tests or audit thresholds.
 
-verify:local performs a clean npm install and audit, Rust formatting/Clippy/tests, TypeScript and ESLint, Vitest, Playwright, production frontend build, bundle budgets and Git CLI benchmark. build:macos runs those gates before building, signing ad hoc when no Developer ID identity is configured, and creating the app archive plus SHA-256 checksum.
+## Current implementation inventory
 
-Historical pre-Wave-A baseline (not verification of Waves A–D), last run: 2026-12-15 on macOS, with Node 22 and stable Rust.
-
-| Check | Command | Result |
-| --- | --- | --- |
-| Rust format | `cargo fmt --all -- --check` | clean |
-| Rust lints (whole workspace, including the Tauri shell) | `cargo clippy --workspace --all-targets -- -D warnings` | clean |
-| Engine tests | `cargo test -p rama-core` | 100 tests pass (unit, advanced, operations, network, safety, commits, status, partial, fuzz) |
-| Frontend types | `npm run typecheck` | clean |
-| Frontend lint | `npm run lint` | clean |
-| Frontend unit and component | `npm test` | 50 tests pass (includes axe-core and contrast checks) |
-| Production build | `npm run build` | succeeds |
-| End to end | `npm run e2e` | 11 specs pass in Chromium (backend mocked) |
-| Keychain round trip | `cargo test -p rama-core --test keychain -- --ignored` | 1 test passes on macOS |
-| macOS app bundle | `npm run tauri build -- --bundles app` | built successfully; ad hoc signature applied |
 
 ## Implemented
 - **Git engine (`crates/rama-core`):** runner with cancellation and redacted journal; status; diff;
@@ -152,3 +128,4 @@ Wave D has been implemented on `caes`:
 - **CI and release engineering:** added macOS Apple-Silicon CI on the current `macos-26` runner, full Rust/TypeScript/unit/E2E/build checks, npm and Cargo advisory audits, and tag-triggered draft release packaging with SHA-256 checksums. Unsigned archives are explicitly labeled; Developer ID signing/notarization runs only when credentials are supplied.
 
 **Verification note:** Use the current verification state at the top of this file for the combined Wave A–D results. The historical baseline table does not verify these changes.
+

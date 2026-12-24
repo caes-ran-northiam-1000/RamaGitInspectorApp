@@ -2,9 +2,9 @@ name: Dependency security audit
 
 on:
   push:
-    branches: [caes, main]
+    branches: [1000, main]
   pull_request:
-    branches: [caes, main]
+    branches: [1000, main]
   schedule:
     - cron: "23 8 * * 1"
   workflow_dispatch:
@@ -33,6 +33,7 @@ jobs:
         run: npm ci
       - name: Audit complete npm dependency tree
         run: npm audit --audit-level=low
+
   cargo-audit:
     name: Audit Rust dependencies
     runs-on: ubuntu-latest

@@ -2,32 +2,32 @@
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on pushes and pull requests targeting `caes` or `main`. It uses GitHub's `macos-26` standard hosted runner and asserts `uname -m` is `arm64`. The dependency audit runs separately on `ubuntu-latest` because it needs no Apple-specific toolchain. Rust compilation is limited to two concurrent jobs to keep memory pressure predictable on the standard M1 runner. It installs the committed npm lockfile with `npm ci`, verifies Rust formatting without rewriting source, then runs Clippy and workspace tests; TypeScript checks and lint; Vitest; Playwright; the production frontend build; asset budgets; a reproducible Git CLI benchmark; and a Tauri macOS app-bundle build. CI is read-only with respect to repository contents and never auto-commits formatter or lockfile changes. The unsigned app archive and benchmark JSON are uploaded as a short-lived artifact.
+The CI workflow runs independent frontend, portable Rust engine, Chromium journey and Apple Silicon application jobs. The frontend job performs clean `npm ci`, strict TypeScript checking, lint, Vitest, production build and bundle budgets. The Linux Rust job tests the portable `rama-core` crate. The Chromium job exercises the frontend with the scripted Tauri bridge. The macOS job runs full-workspace formatting, Clippy and Rust tests, the Git CLI performance baseline, and the native Tauri app build.
 
-`.github/workflows/security.yml` audits the complete npm dependency tree (including development and test tooling) and runs Cargo advisory scanning as an independent job on pushes, pull requests, manual dispatch, and a weekly schedule.
+The dependency security workflow independently audits the complete npm dependency tree and Cargo lockfile on pushes, pull requests, manual dispatch and a weekly schedule. A failing audit must be triaged and fixed; do not silence it by raising the threshold without review.
 
-The workflow's `RAMA_GITHUB_CLIENT_ID` is an optional repository variable. If it is absent, local Git functionality still builds and tests; GitHub device-flow sign-in reports that it is not configured.
+GitHub authentication is not configured in CI. Rama does not require a registered GitHub App or OAuth client ID. The GitHub CLI is a local, optional integration for end-user sessions; remote Git operations use the host's configured Git credential helper or SSH agent.
 
 ## Local Apple Silicon setup
 
-Use Node.js 22.13 or newer, Rust 1.91 or newer, Git 2.31 or newer, and Xcode Command Line Tools. From a checkout of `caes`, run:
+Use Node.js 22.13 or newer, Rust 1.91 or newer, Git 2.31 or newer and Xcode Command Line Tools. From a checkout of the current topic branch, run:
 
 ```sh
-git switch caes
-git pull --ff-only origin caes
 nvm install 22
 nvm use 22
+npm ci
+npm run verify:local
 npm run build:macos
 ```
 
-The verification script performs a clean `npm ci`, Rust formatting/Clippy/tests, TypeScript/lint/Vitest/Playwright, frontend build, size budgets and the Git benchmark. The build script then creates and verifies the Apple Silicon app archive. See the repository README for the shorter development run path.
+The verification script performs a clean npm install, Rust formatting/Clippy/tests, TypeScript/lint/Vitest/Playwright, frontend build, size budgets and the Git benchmark. The build script then creates and verifies the Apple Silicon app archive.
 
 ## First-run setup
 
 1. Enable GitHub Actions for the repository.
-2. Confirm the default branch and `caes` branch are the intended CI targets.
-3. Configure repository variable `RAMA_GITHUB_CLIENT_ID` only after creating and configuring the GitHub App described in [GITHUB_APP_SETUP.md](GITHUB_APP_SETUP.md).
-4. Review the first CI and security-audit runs. A failing audit should be triaged, not silenced by raising the threshold without review.
+2. Keep `main` as the canonical integration and release branch.
+3. Require the frontend, Rust engine, E2E, security and macOS app checks before merging.
+4. Configure Apple signing secrets only when a signed release is ready to be produced.
 
 ## Release workflow
 
@@ -52,14 +52,14 @@ Configure these GitHub Actions secrets:
 
 The workflow signs with hardened runtime and timestamp, submits a zipped app bundle to Apple's notary service, staples the returned ticket to the app, validates the ticket and app signature, then packages the signed application. Never store certificate private keys or app-specific passwords in the repository.
 
-The release workflow imports the PKCS#12 certificate into an ephemeral macOS keychain at job runtime, configures codesign access, and removes the temporary keychain and certificate file at the end of the job. Store the base64-encoded certificate and its password only in GitHub Actions secrets; never commit them or print them in logs. The certificate must contain a valid Developer ID Application identity, and `APPLE_SIGNING_IDENTITY` must match the identity name shown by `security find-identity`.
+The release workflow imports the PKCS#12 certificate into an ephemeral macOS keychain at job runtime, configures codesign access, and removes the temporary keychain and certificate file at the end of the job. Store the base64-encoded certificate and its password only in GitHub Actions secrets; never commit them or print them in logs.
 
 ## Artifact integrity
 
 Every ZIP archive has a sibling `.sha256` file. Verify it after download:
 
 ```sh
-shasum -a 256 -c Rama-Git-Inspector-App-<version>-macos-arm64-<signed|unsigned>.zip.sha256
+shasum -a 256 -c Rama-Git-Inspector-App-<version>-macos-arm64.zip.sha256
 ```
 
 ## Performance budgets
