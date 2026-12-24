@@ -1,40 +1,42 @@
-# GitHub integration through the local CLI
+# GitHub OAuth integration
 
-Rama Git Inspector does **not** register or require a Rama-owned GitHub App, OAuth application, client ID or client secret.
+Rama Git Inspector uses a GitHub OAuth App with Device Flow. The OAuth Client ID is a public application identifier; a client secret is not needed or embedded for this public-client flow.
 
-GitHub integration is delegated to the GitHub CLI (`gh`) and the user's existing local Git authentication configuration. This keeps authentication under the user's control and avoids embedding an application identity or maintaining a second credential store.
+## OAuth App settings
 
-## Install and authenticate
+In the GitHub OAuth App settings for the application whose Client ID is configured in the Rust GitHub service:
 
-On macOS:
+1. Enable Device Flow.
+2. The desktop flow does not redirect to a local callback URL.
+3. Rama requests these scopes when the user chooses Connect GitHub Account:
+   - repo: repository access, including private repositories the signed-in user can already access.
+   - read:user: read the user's profile.
+   - workflow: access workflow-related capabilities as permitted by GitHub.
+4. GitHub still enforces account, organization, SSO, repository and branch-protection policy. OAuth scopes do not grant rights the signed-in account does not possess.
 
-```sh
-brew install gh
-gh auth login
-gh auth setup-git
-gh auth status
-```
+## Device Flow and token handling
 
-Choose the GitHub host and authentication method in the interactive CLI. The CLI manages its credentials using its configured secure storage. Do not paste tokens into Rama, repository files, Git remote URLs or command-line flags.
+The Rust backend starts Device Flow with GitHub, returns the one-time device code and user code to the UI, and polls GitHub at the interval supplied by GitHub. The user enters the displayed code at GitHub's device verification page.
 
-## How Rama uses authentication
+The access token is stored only in the macOS Keychain:
 
-- **Git transport:** `git fetch`, `pull`, `push`, `clone`, remote tag operations, Git LFS and migration are executed by the local Git executable. SSH keys, ssh-agent and the configured Git credential helper determine access.
-- **GitHub collaboration:** repository metadata, issues, pull requests and repository creation use the local `gh` executable and its authenticated API client.
-- **Permissions:** GitHub enforces the authenticated user's access. Rama displays the repository permission reported by GitHub CLI when available, and Git remains the authority for remote push/fetch success.
-- **Account lifecycle:** use `gh auth login`, `gh auth switch`, `gh auth logout` and `gh auth status` in Terminal. Rama refreshes the detected state; it does not silently sign out, switch accounts or store a parallel token.
+- Service: com.rama.git-inspector
+- Account: github_oauth_token
+
+A refresh token, when GitHub returns one, is stored separately as github_oauth_refresh_token. The React frontend receives only the public user profile and temporary device-flow information. Tokens are not written to browser storage, the Git repository, Git config, command arguments or the operation journal.
+
+Disconnect removes the saved access and refresh token credentials from Keychain.
+
+## Cloud operations in the GitHub tab
+
+After connecting, the GitHub tab uses authenticated GitHub REST API requests from Rust for repository listing and creation, pull requests, branch listing, issue listing and Actions workflow runs. The UI never calls GitHub's authenticated API directly from the webview.
+
+## Local Git transport
+
+Git remains the local Git executable. For GitHub HTTPS remotes only, Rama passes a per-process GIT_ASKPASS configuration that points back to the app executable. Git invokes that helper for username/password prompts; the helper reads the token directly from Keychain. The token is never placed in the remote URL, Git config, process arguments or journal.
+
+SSH remotes continue using the user's local ssh-agent and keys. Non-GitHub hosts continue using the user's configured local Git credential helper or SSH configuration. OAuth credentials are not applied to other hosts.
 
 ## Troubleshooting
 
-Check local authentication:
-
-```sh
-gh auth status
-git remote -v
-git config --show-origin --get-regexp 'credential|url\..*\.insteadof'
-ssh-add -l
-```
-
-Run `gh auth setup-git` after choosing the account you want Git to use. For SSH remotes, ensure the relevant key is loaded in ssh-agent and registered with the remote host. For HTTPS remotes, configure Git Credential Manager or the credential helper recommended for your platform.
-
-An authenticated GitHub CLI account does not automatically grant repository access. Organization policy, SSO authorization and repository permissions remain enforced by GitHub.
+If Device Flow cannot begin or GitHub returns device_flow_disabled, enable Device Flow in the OAuth App settings and try again. If authorization completes but repository data cannot be loaded, review the account's repository access, organization OAuth restrictions and SSO authorization. For Git transport issues, inspect the repository remote URL and confirm the local Git installation is available.
