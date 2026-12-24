@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DiffViewer } from "../../components/diff/DiffViewer";
 import type { FileDiff } from "../../types/diff";
@@ -30,11 +30,11 @@ const files: FileDiff[] = [{
 describe("DiffViewer layouts", () => {
   it("switches between unified and aligned side-by-side views", () => {
     render(<DiffViewer files={files} expandedFiles={new Set(["src/example.ts"])} expandedHunks={new Set(["src/example.ts:0"])} />);
-    expect(screen.getByText("const value = 2;")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Diff for src/example.ts" })).toHaveTextContent("const value = 2;");
     fireEvent.click(screen.getByRole("button", { name: "Side by side" }));
     expect(screen.getByText("Previous")).toBeInTheDocument();
     expect(screen.getByText("Working")).toBeInTheDocument();
-    expect(screen.getByText("const value = 3;")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Diff for src/example.ts" })).toHaveTextContent("const value = 3;");
   });
 });
 
@@ -46,7 +46,9 @@ describe("DiffViewer line staging", () => {
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Select removed line const value = 2;" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select added line const value = 3;" }));
-    fireEvent.click(screen.getByRole("button", { name: "Stage selected lines (2)" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Stage selected lines (2)" }));
+    });
 
     expect(onApply).toHaveBeenCalledWith("src/example.ts", 0, [1, 2]);
   });
