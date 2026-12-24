@@ -46,6 +46,19 @@ pub fn store_tokens(access_token: &str, refresh_token: Option<&str>) -> CoreResu
                     )
                     .with_details(error.to_string())
                 })?;
+        } else {
+            // A newly issued access token without a refresh token must not be
+            // paired with a refresh token left by an older account session.
+            match keychain_entry(REFRESH_TOKEN_ACCOUNT)?.delete_credential() {
+                Ok(()) | Err(keyring::Error::NoEntry) => {}
+                Err(error) => {
+                    return Err(CoreError::new(
+                        ErrorKind::Io,
+                        "Could not clear an older GitHub refresh token from macOS Keychain.",
+                    )
+                    .with_details(error.to_string()));
+                }
+            }
         }
         Ok(())
     }

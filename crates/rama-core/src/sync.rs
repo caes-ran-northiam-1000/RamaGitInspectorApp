@@ -209,9 +209,9 @@ pub async fn clone_repo(
             parent,
             &args,
             RunOptions {
-                op_id,
-                progress,
-                env,
+                op_id: options.op_id,
+                progress: options.progress,
+                env: options.env,
                 ..Default::default()
             },
         )
