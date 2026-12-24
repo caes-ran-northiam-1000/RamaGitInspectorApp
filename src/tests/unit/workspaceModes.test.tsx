@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/dom";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ModeSwitcher } from "../../components/layout/ModeSwitcher";
 import { useLayoutStore } from "../../stores/layoutStore";

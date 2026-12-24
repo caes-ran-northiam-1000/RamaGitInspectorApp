@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render } from "@testing-library/react";
+import { screen } from "@testing-library/dom";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GitHubPanel } from "../../components/panels/GitHubPanel";

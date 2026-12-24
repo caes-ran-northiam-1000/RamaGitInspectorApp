@@ -1563,6 +1563,27 @@
   gap: 8px;
 }
 
+.bring-over-checkbox {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--border);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: bold;
+  color: var(--bg);
+  background: var(--bg);
+  transition: all 0.2s ease;
+}
+
+.bring-over-branch-item.selected .bring-over-checkbox {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+
 .bring-over-branch-info strong {
   font-size: 15px;
   font-weight: 600;

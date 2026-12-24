@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/dom";
 import { describe, expect, it, vi } from "vitest";
 import { DiffViewer } from "../../components/diff/DiffViewer";
 import type { FileDiff } from "../../types/diff";
