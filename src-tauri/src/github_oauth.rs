@@ -575,7 +575,7 @@ pub async fn create_repository(
         private: bool,
         auto_init: bool,
     }
-    let token = authenticated_token()?;
+    let token = authenticated_token().await?;
     let client = http_client()?;
     let response = client
         .post(format!("{API_BASE}/user/repos"))
@@ -684,7 +684,7 @@ pub async fn list_pull_requests(
             "Choose open, closed or all for pull-request state.",
         ));
     }
-    let token = authenticated_token()?;
+    let token = authenticated_token().await?;
     let client = http_client()?;
     let rows: Vec<PullRequestWire> = api_get_pages(
         &client,
@@ -726,7 +726,7 @@ pub async fn create_pull_request(
         base: &'a str,
         draft: bool,
     }
-    let token = authenticated_token()?;
+    let token = authenticated_token().await?;
     let client = http_client()?;
     let response = client
         .post(format!("{API_BASE}/repos/{owner}/{repo}/pulls"))
@@ -784,7 +784,7 @@ pub async fn merge_pull_request(
         merged: bool,
         message: String,
     }
-    let token = authenticated_token()?;
+    let token = authenticated_token().await?;
     let client = http_client()?;
     let response = client
         .put(format!(
@@ -836,7 +836,7 @@ struct CommitWire {
 
 pub async fn list_branches(owner: &str, repo: &str) -> CoreResult<Vec<GitHubBranch>> {
     validate_owner_repo(owner, repo)?;
-    let token = authenticated_token()?;
+    let token = authenticated_token().await?;
     let client = http_client()?;
     let rows: Vec<BranchWire> = api_get_pages(
         &client,
@@ -917,7 +917,7 @@ impl From<IssueWire> for GitHubIssue {
 
 pub async fn list_issues(owner: &str, repo: &str) -> CoreResult<Vec<GitHubIssue>> {
     validate_owner_repo(owner, repo)?;
-    let token = authenticated_token()?;
+    let token = authenticated_token().await?;
     let client = http_client()?;
     let rows: Vec<IssueWire> = api_get_pages(
         &client,
@@ -970,7 +970,7 @@ struct WorkflowRunWire {
 
 pub async fn list_workflow_runs(owner: &str, repo: &str) -> CoreResult<Vec<GitHubWorkflowRun>> {
     validate_owner_repo(owner, repo)?;
-    let token = authenticated_token()?;
+    let token = authenticated_token().await?;
     let client = http_client()?;
     let response = api_get(
         &client,
