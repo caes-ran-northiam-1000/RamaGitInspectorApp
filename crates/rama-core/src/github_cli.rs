@@ -703,8 +703,8 @@ pub async fn create_github_pull_request(
         || head.trim().is_empty()
         || base.trim().is_empty()
         || head.trim() == base.trim()
-        || head.contains(['\n', '\r', '\0'])
-        || base.contains(['\n', '\r', '\0'])
+        || head.chars().any(|character| matches!(character, '\n' | '\r' | '\0'))
+        || base.chars().any(|character| matches!(character, '\n' | '\r' | '\0'))
         || body.len() > 65_536
         || body.contains('\0')
     {

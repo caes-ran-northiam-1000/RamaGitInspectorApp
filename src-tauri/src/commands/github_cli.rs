@@ -83,14 +83,14 @@ pub async fn gh_set_git_config(
     };
 
     if let Some(name) = request.name {
-        if name.trim().is_empty() || name.len() > 256 || name.contains(['\0', '\n', '\r']) {
+        if name.trim().is_empty() || name.len() > 256 || name.chars().any(|character| matches!(character, '\0' | '\n' | '\r')) {
             return Err(rama_core::CoreError::invalid("Enter a valid Git author name."));
         }
         state.runner.run(&path, &["config", scope_flag, "user.name", &name]).await?;
     }
 
     if let Some(email) = request.email {
-        if email.trim().is_empty() || email.len() > 320 || email.contains(['\0', '\n', '\r']) {
+        if email.trim().is_empty() || email.len() > 320 || email.chars().any(|character| matches!(character, '\0' | '\n' | '\r')) {
             return Err(rama_core::CoreError::invalid("Enter a valid Git author email."));
         }
         state.runner.run(&path, &["config", scope_flag, "user.email", &email]).await?;
@@ -142,7 +142,7 @@ pub async fn git_create_gitignore(
     if template.is_empty() {
         return Ok(());
     }
-    if template.len() > 80 || !template.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.')) {
+    if template.len() > 80 || !template.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')) {
         return Err(rama_core::CoreError::invalid("Choose a supported .gitignore template name."));
     }
 
@@ -173,11 +173,17 @@ pub async fn git_create_gitignore(
     if response.content_length().is_some_and(|size| size > 512 * 1024) {
         return Err(rama_core::CoreError::invalid("The downloaded template exceeds the 512 KiB safety limit."));
     }
+    let advertised_size = response.content_length().ok_or_else(|| {
+        rama_core::CoreError::new(rama_core::ErrorKind::Network, "The template server did not provide a bounded content length.")
+    })?;
+    if advertised_size > 512 * 1024 {
+        return Err(rama_core::CoreError::invalid("The downloaded template exceeds the 512 KiB safety limit."));
+    }
     let bytes = response.bytes().await.map_err(|_| {
         rama_core::CoreError::new(rama_core::ErrorKind::Network, "Could not read the downloaded .gitignore template.")
     })?;
-    if bytes.len() > 512 * 1024 {
-        return Err(rama_core::CoreError::invalid("The downloaded template exceeds the 512 KiB safety limit."));
+    if bytes.len() > 512 * 1024 || bytes.len() as u64 != advertised_size {
+        return Err(rama_core::CoreError::invalid("The downloaded template did not match its advertised size limit."));
     }
     let content = String::from_utf8(bytes.to_vec()).map_err(|_| {
         rama_core::CoreError::invalid("The downloaded .gitignore template is not valid UTF-8.")
@@ -205,7 +211,7 @@ pub async fn git_create_readme(
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
 
-    if name.trim().is_empty() || name.len() > 256 || name.contains(['\0', '\n', '\r']) || description.len() > 32_768 || description.contains('\0') {
+    if name.trim().is_empty() || name.len() > 256 || name.chars().any(|character| matches!(character, '\0' | '\n' | '\r')) || description.len() > 32_768 || description.contains('\0') {
         return Err(rama_core::CoreError::invalid("Enter a valid project name and README description."));
     }
     let readme_path = path.join("README.md");
