@@ -511,7 +511,7 @@ function StashManager({ repo }: { repo: string }) {
             <div className="management-card-item-actions">
               <button onClick={() => confirm({
                 title: `Apply stash@{stash.index}?`,
-                description: "This applies the stashed changes to your working tree. The stash is kept by default.",
+                description: "This restores the stashed changes and the original staged/unstaged split. The stash is kept by default.",
                 confirmLabel: "Apply",
                 onConfirm: async () => { await run(() => refs.applyStash(repo, stash.index, false)); },
               })}>Apply</button>
