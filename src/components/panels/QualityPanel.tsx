@@ -8,7 +8,7 @@ import { EmptyState } from "../common/EmptyState";
 export function QualityPanel() {
   const repo = useSelectionStore((state) => state.repoPath);
   const query = useQuery({
-    queryKey: repoKey(repo ?? "", "quality-audit"),
+    queryKey: repoKey(repo ?? "", "quality"),
     queryFn: () => repositoryQuality(repo!),
     enabled: Boolean(repo),
     staleTime: 30_000,
