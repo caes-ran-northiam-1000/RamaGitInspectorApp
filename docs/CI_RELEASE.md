@@ -6,7 +6,9 @@ The CI workflow runs independent frontend, portable Rust engine, Chromium journe
 
 The dependency security workflow independently audits the complete npm dependency tree and Cargo lockfile on pushes, pull requests, manual dispatch and a weekly schedule. A failing audit must be triaged and fixed; do not silence it by raising the threshold without review.
 
-GitHub authentication is not configured in CI. Rama does not require a registered GitHub App or OAuth client ID. The GitHub CLI is a local, optional integration for end-user sessions; remote Git operations use the host's configured Git credential helper or SSH agent.
+GitHub OAuth credentials are never configured in CI. The OAuth Client ID is a public desktop-application identifier configured at runtime; CI uses scripted authentication for frontend and integration tests and does not authorize against a real GitHub account. Device Flow, macOS Keychain persistence and the real GitHub HTTPS askpass round-trip require a manual smoke test on a Mac with a dedicated test account and repository.
+
+The app uses OAuth Device Flow for GitHub cloud collaboration. This is not a GitHub App installation flow and does not use a client secret. All repository transport remains local through the Git executable: GitHub HTTPS remotes may use the host-checked Keychain-backed askpass helper, SSH remotes use the user's SSH agent, and other hosts use their configured local credential helper or SSH setup. No GitHub API token is injected into Git URLs or command arguments.
 
 ## Local Apple Silicon setup
 
@@ -20,14 +22,15 @@ npm run verify:local
 npm run build:macos
 ```
 
-The verification script performs a clean npm install, Rust formatting/Clippy/tests, TypeScript/lint/Vitest/Playwright, frontend build, size budgets and the Git benchmark. The build script then creates and verifies the Apple Silicon app archive.
+The verification script performs a clean npm install, Rust formatting/Clippy/tests, TypeScript/lint/Vitest/Playwright, frontend build, size budgets and the Git benchmark. The security workflow additionally runs npm and Cargo advisory audits.
 
 ## First-run setup
 
 1. Enable GitHub Actions for the repository.
 2. Keep `main` as the canonical integration and release branch; develop on topic branches and open pull requests.
 3. In GitHub repository Settings, protect `main` and require the frontend, Rust engine, E2E, security and macOS app checks before merging. Workflow files and CODEOWNERS do not themselves enforce branch protection.
-4. Configure Apple signing secrets only when a signed release is ready to be produced.
+4. Enable Device Flow in the OAuth App settings used by the desktop application. Configure its public Client ID in the runtime configuration; do not create or distribute a client secret.
+5. Configure Apple signing secrets only when a signed release is ready to be produced.
 
 ## Release workflow
 
