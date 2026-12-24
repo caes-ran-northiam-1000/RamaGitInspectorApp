@@ -12,7 +12,8 @@ In the GitHub OAuth App settings for the application whose Client ID is configur
    - repo: repository access, including private repositories the signed-in user can already access.
    - read:user: read the user's profile.
    - workflow: access workflow-related capabilities as permitted by GitHub.
-4. GitHub still enforces account, organization, SSO, repository and branch-protection policy. OAuth scopes do not grant rights the signed-in account does not possess.
+   - offline_access: request an expiring access token and refresh token so the app can renew the session without asking the user to reconnect. This does not grant access to additional repository data.
+4. GitHub still enforces account, organization, SSO, repository and branch-protection policy. OAuth scopes do not grant rights the signed-in account does not possess. GitHub documents that expiring OAuth tokens are short-lived and can be renewed with rotating refresh tokens; the app stores both tokens in Keychain and never exposes them to the webview.
 
 ## Device Flow and token handling
 
@@ -23,7 +24,7 @@ The access token is stored only in the macOS Keychain:
 - Service: com.rama.git-inspector
 - Account: github_oauth_token
 
-A refresh token, when GitHub returns one, is stored separately as github_oauth_refresh_token. The React frontend receives only the public user profile and temporary device-flow information. Tokens are not written to browser storage, the Git repository, Git config, command arguments or the operation journal.
+Rama requests offline_access so GitHub can issue an expiring access token and rotating refresh token. The refresh token is stored separately as github_oauth_refresh_token. The React frontend receives only the public user profile and temporary device-flow information. Tokens are not written to browser storage, the Git repository, Git config, command arguments or the operation journal.
 
 Disconnect removes the saved access and refresh token credentials from Keychain.
 
