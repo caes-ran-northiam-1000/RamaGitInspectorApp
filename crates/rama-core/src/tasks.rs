@@ -85,7 +85,7 @@ fn unique_id() -> String {
 pub async fn list(runner: &GitRunner, repo: &Path) -> CoreResult<Vec<WorktreeTask>> {
     let common = common_dir(runner, repo).await?;
     let mut rows = read_tasks(&store_path(&common))?;
-    rows.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+    rows.sort_by_key(|row| std::cmp::Reverse(row.updated_at));
     Ok(rows)
 }
 
