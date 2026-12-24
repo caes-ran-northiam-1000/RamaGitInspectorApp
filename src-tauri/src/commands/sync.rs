@@ -6,7 +6,7 @@ use crate::events;
 use crate::github_auth;
 use crate::state::AppContext;
 use rama_core::remotes;
-use rama_core::sync::{self, PullStrategy};
+use rama_core::sync::{self, CloneOptions, PullStrategy};
 use std::path::PathBuf;
 use tauri::{AppHandle, State};
 
@@ -169,10 +169,12 @@ pub async fn clone_repository(
         &url,
         &parent_path,
         &name,
-        depth,
-        Some(op_id),
-        Some(&sink),
-        env,
+        CloneOptions {
+            depth,
+            op_id: Some(op_id),
+            progress: Some(&sink),
+            env,
+        },
     )
     .await?;
     Ok(dest.to_string_lossy().into_owned())

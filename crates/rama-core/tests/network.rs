@@ -34,10 +34,7 @@ async fn clone_fetch_and_push_against_local_bare_remote() {
         bare.to_str().unwrap(),
         &clone_parent,
         "copy",
-        None,
-        None,
-        None,
-        vec![],
+        sync::CloneOptions::default(),
     )
     .await
     .unwrap();
@@ -159,10 +156,7 @@ async fn clone_into_existing_folder_is_refused() {
         "/nonexistent/x.git",
         fx.root.path(),
         "exists",
-        None,
-        None,
-        None,
-        vec![],
+        sync::CloneOptions::default(),
     )
     .await
     .unwrap_err();

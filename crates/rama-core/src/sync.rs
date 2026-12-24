@@ -73,9 +73,9 @@ pub async fn fetch(
             repo,
             &args,
             RunOptions {
-                op_id,
-                progress,
-                env,
+                op_id: options.op_id,
+                progress: options.progress,
+                env: options.env,
                 ..Default::default()
             },
         )
@@ -158,6 +158,15 @@ pub async fn push(
     Ok(())
 }
 
+/// Optional depth, cancellation, progress and per-process environment for clone.
+#[derive(Default)]
+pub struct CloneOptions<'a> {
+    pub depth: Option<u32>,
+    pub op_id: Option<String>,
+    pub progress: Option<ProgressFn<'a>>,
+    pub env: Vec<(String, String)>,
+}
+
 /// Clones into `parent/<name>`. If the operation is cancelled, the partial
 /// directory is removed, so a cancelled clone leaves nothing behind.
 pub async fn clone_repo(
@@ -165,10 +174,7 @@ pub async fn clone_repo(
     url: &str,
     parent: &Path,
     name: &str,
-    depth: Option<u32>,
-    op_id: Option<String>,
-    progress: Option<ProgressFn<'_>>,
-    env: Vec<(String, String)>,
+    options: CloneOptions<'_>,
 ) -> CoreResult<PathBuf> {
     validate_remote_url(url)?;
     if name.is_empty() || name.contains('/') || name == "." || name == ".." || name.starts_with('-')
@@ -189,7 +195,7 @@ pub async fn clone_repo(
         );
     }
 
-    let depth_arg = depth.filter(|d| *d > 0).map(|d| format!("--depth={d}"));
+    let depth_arg = options.depth.filter(|d| *d > 0).map(|d| format!("--depth={d}"));
     let mut args: Vec<&str> = vec!["clone", "--progress"];
     if let Some(d) = depth_arg.as_deref() {
         args.push(d);

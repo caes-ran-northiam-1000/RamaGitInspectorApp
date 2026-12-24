@@ -128,18 +128,16 @@ pub fn parse_remote_url(url: &str) -> Option<RemoteUrlInfo> {
         let rest = rest.strip_prefix("git@").unwrap_or(rest);
         let (host, path) = rest.split_once('/')?;
         (host.split('@').next_back().unwrap_or(host), path, true)
-    } else if let Some(rest) = url
-        .strip_prefix("https://")
-        .or_else(|| url.strip_prefix("http://"))
-    {
+    } else {
+        let rest = url
+            .strip_prefix("https://")
+            .or_else(|| url.strip_prefix("http://"))?;
         let (host, path) = rest.split_once('/')?;
         (host.rsplit('@').next().unwrap_or(host), path, false)
-    } else {
-        return None;
     };
 
     let path = path
-        .split(|character| character == '?' || character == '#')
+        .split(['?', '#'])
         .next()
         .unwrap_or(path);
     let path = path.trim_end_matches('/');
@@ -405,7 +403,7 @@ pub async fn get_ahead_behind(
         )
         .await?;
 
-    let counts: Vec<&str> = count_result.stdout.trim().split_whitespace().collect();
+    let counts: Vec<&str> = count_result.stdout.split_whitespace().collect();
     if counts.len() == 2 {
         let behind = counts[0].parse::<usize>().ok();
         let ahead = counts[1].parse::<usize>().ok();
@@ -510,15 +508,14 @@ pub async fn get_workspace_state(
         )
         .await
         .ok()
-        .map(|r| {
+        .and_then(|r| {
             let branch = r.stdout.trim();
             if branch == "HEAD" {
                 None
             } else {
                 Some(branch.to_string())
             }
-        })
-        .flatten();
+        });
 
     // Get upstream branch
     let upstream_branch = if let Some(ref branch) = current_branch {

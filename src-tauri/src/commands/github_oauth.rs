@@ -5,7 +5,7 @@ use crate::commands::sync::progress_sink_for;
 use crate::github_auth;
 use crate::github_oauth_service as service;
 use crate::state::AppContext;
-use rama_core::sync;
+use rama_core::sync::{self, CloneOptions};
 use std::path::PathBuf;
 use tauri::{AppHandle, State};
 
@@ -138,10 +138,12 @@ pub async fn github_clone_repo(
         &clone_url,
         &parent,
         &name,
-        depth,
-        Some(op_id),
-        Some(&sink),
-        env,
+        CloneOptions {
+            depth,
+            op_id: Some(op_id),
+            progress: Some(&sink),
+            env,
+        },
     )
     .await?;
     Ok(destination.to_string_lossy().into_owned())
