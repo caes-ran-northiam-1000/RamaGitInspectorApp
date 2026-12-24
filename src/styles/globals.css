@@ -419,6 +419,16 @@ textarea {
   color: var(--success);
 }
 
+.badge-muted {
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
+.badge-accent {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 .two-pane {
   display: grid;
   grid-template-columns: minmax(240px, 340px) 1fr;

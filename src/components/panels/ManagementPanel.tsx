@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBranches, useRemotes, useStashes, useWorktrees, useStatus, repoKey } from "../../hooks/useRepository";
 import { useSelectionStore } from "../../stores/selectionStore";
 import { useCommand } from "../../hooks/useCommand";
@@ -68,6 +68,7 @@ function BranchManager({ repo }: { repo: string }) {
   const run = useCommand();
   const confirm = useDestructiveAction();
   const operation = useOperation();
+  const queryClient = useQueryClient();
   const [newName, setNewName] = useState("");
   const [start, setStart] = useState("HEAD");
   const [checkout, setCheckout] = useState(true);
@@ -79,6 +80,9 @@ function BranchManager({ repo }: { repo: string }) {
   const [mergeSource, setMergeSource] = useState<string | null>(null);
   const [mergeTarget, setMergeTarget] = useState<string>("");
   const [mergeStrategy, setMergeStrategy] = useState<"merge" | "squash" | "rebase">("merge");
+  const [bringOpen, setBringOpen] = useState(false);
+  const [bringTarget, setBringTarget] = useState<string | null>(null);
+  const [bringSource, setBringSource] = useState<string | null>(null);
 
   const local = branches.data?.filter((branch) => !branch.is_remote) ?? [];
   const remoteBranches = branches.data?.filter((branch) => branch.is_remote) ?? [];
@@ -205,15 +209,98 @@ function BranchManager({ repo }: { repo: string }) {
   };
 
   const handleMergeBranch = async (source: string) => {
+    const targetBranchName = mergeTarget || currentBranch?.name || "current branch";
+    const targetBranch = branches.data?.find((b) => b.name === targetBranchName);
+    
     confirm({
-      title: `Merge ${source} into ${mergeTarget || currentBranch?.name || "current branch"}?`,
+      title: `Merge ${source} into ${targetBranchName}?`,
       description: `Strategy: ${mergeStrategy}. This will ${mergeStrategy === "rebase" ? "replay commits on top of" : mergeStrategy === "squash" ? "squash all commits into one on" : "create a merge commit on"} the target branch.`,
       confirmLabel: "Merge",
       destructive: mergeStrategy === "rebase",
       onConfirm: async () => {
-        await run(() => refs.mergeBranch(repo, source, mergeTarget || undefined));
+        // Switch to target branch if not current
+        const wasCurrent = targetBranch?.is_current;
+        if (!wasCurrent) {
+          if (isDirty) {
+            confirm({
+              title: "Uncommitted changes",
+              description: "You have uncommitted changes. Choose an option:",
+              confirmLabel: "Stash and switch",
+              destructive: false,
+              onConfirm: async () => {
+                await run(() => refs.saveStash(repo, "Auto-stash before merge", true));
+                await run(() => refs.checkoutBranch(repo, targetBranchName, false));
+                await run(() => refs.mergeBranch(repo, source, undefined));
+                await queryClient.invalidateQueries({ queryKey: repoKey(repo, "branches") });
+                setMergeSource(null);
+                setMergeTarget("");
+              },
+            });
+            return;
+          }
+          await run(() => refs.checkoutBranch(repo, targetBranchName, false));
+        }
+        
+        await run(() => refs.mergeBranch(repo, source, undefined));
+        await queryClient.invalidateQueries({ queryKey: repoKey(repo, "branches") });
         setMergeSource(null);
         setMergeTarget("");
+      },
+    });
+  };
+
+  const handleBring = async (source: string, target: string) => {
+    const sourceBranch = branches.data?.find((b) => b.full_name === source || b.name === source);
+    const targetBranch = branches.data?.find((b) => b.full_name === target || b.name === target);
+    if (!sourceBranch || !targetBranch) return;
+    
+    // If source is a remote branch, we need to fetch it first
+    if (sourceBranch.is_remote) {
+      const remoteName = sourceBranch.full_name.split('/')[2];
+      await operation("Fetch", (opId) => fetchRemote(repo, remoteName, false, opId));
+    }
+    
+    confirm({
+      title: `Bring changes from ${sourceBranch.name} to ${targetBranch.name}?`,
+      description: `This will switch to ${targetBranch.name} and merge ${sourceBranch.name} into it. The full history will be preserved.`,
+      confirmLabel: "Bring Changes",
+      destructive: false,
+      onConfirm: async () => {
+        // Switch to target branch first
+        const wasCurrent = targetBranch.is_current;
+        if (!wasCurrent) {
+          if (isDirty) {
+            confirm({
+              title: "Uncommitted changes",
+              description: "You have uncommitted changes. Choose an option:",
+              confirmLabel: "Stash and switch",
+              destructive: false,
+              onConfirm: async () => {
+                await run(() => refs.saveStash(repo, "Auto-stash before bring", true));
+                await run(() => refs.checkoutBranch(repo, targetBranch.name, false));
+                const branchToMerge = sourceBranch.is_remote 
+                  ? sourceBranch.full_name.replace("refs/remotes/", "")
+                  : sourceBranch.name;
+                await run(() => refs.mergeBranch(repo, branchToMerge, undefined));
+                await queryClient.invalidateQueries({ queryKey: repoKey(repo, "branches") });
+                setBringOpen(false);
+                setBringTarget(null);
+                setBringSource(null);
+              },
+            });
+            return;
+          }
+          await run(() => refs.checkoutBranch(repo, targetBranch.name, false));
+        }
+        
+        const branchToMerge = sourceBranch.is_remote 
+          ? sourceBranch.full_name.replace("refs/remotes/", "")
+          : sourceBranch.name;
+        await run(() => refs.mergeBranch(repo, branchToMerge, undefined));
+        await queryClient.invalidateQueries({ queryKey: repoKey(repo, "branches") });
+        setBringOpen(false);
+        setBringTarget(null);
+        setBringSource(null);
       },
     });
   };
@@ -235,6 +322,7 @@ function BranchManager({ repo }: { repo: string }) {
         </div>
         <div className="management-header-actions">
           <span className="badge">{local.length} local · {remoteBranches.length} remote</span>
+
           <button onClick={handleFetch}>Fetch All</button>
           {(currentBranch?.behind ?? 0) > 0 && <button onClick={() => handlePull("fast_forward_only")}>Pull</button>}
           {(currentBranch?.ahead ?? 0) > 0 && <button onClick={handlePush}>Push</button>}
@@ -307,6 +395,7 @@ function BranchManager({ repo }: { repo: string }) {
                 {branch.upstream && <button onClick={() => handlePushBranch(branch.name)}>Push to upstream</button>}
                 {branch.upstream && <button onClick={() => handlePullBranch(branch.name)}>Pull from upstream</button>}
                 <button onClick={() => { setMergeSource(branch.name); setMergeTarget(currentBranch?.name || ""); }}>Merge</button>
+                <button className="bring-card-button" onClick={() => { setBringOpen(true); setBringTarget(branch.full_name); }}>Bring</button>
                 {!branch.is_current && <button className="danger" onClick={() => handleDeleteBranch(branch.name)}>Delete</button>}
               </div>
 
@@ -382,12 +471,20 @@ function BranchManager({ repo }: { repo: string }) {
 
       {mergeSource && (
         <div className="management-dialog-overlay">
-          <div className="management-dialog">
-            <h4>Merge {mergeSource} into {mergeTarget || currentBranch?.name || "current branch"}</h4>
-            <div className="form-row">
-              <label className="form-field">
-                <span>Target branch</span>
+          <div className="management-dialog merge-dialog">
+            <div className="merge-dialog-header">
+              <div className="merge-icon">⤥</div>
+              <div>
+                <h4>Merge Branch</h4>
+                <p className="muted">Merge <strong>{mergeSource}</strong> into <strong>{mergeTarget || currentBranch?.name || "current branch"}</strong></p>
+              </div>
+            </div>
+            
+            <div className="merge-dialog-section">
+              <label className="merge-field-label">Target Branch</label>
+              <div className="merge-select-wrapper">
                 <select 
+                  className="merge-select"
                   value={mergeTarget || currentBranch?.name || ""} 
                   onChange={(e) => setMergeTarget(e.target.value)}
                 >
@@ -397,34 +494,102 @@ function BranchManager({ repo }: { repo: string }) {
                     </option>
                   ))}
                 </select>
-              </label>
+              </div>
             </div>
-            <div className="merge-strategy-options">
-              <label className={`radio-option ${mergeStrategy === "merge" ? "selected" : ""}`}>
-                <input type="radio" name="merge-strategy" value="merge" checked={mergeStrategy === "merge"} onChange={(e) => setMergeStrategy(e.target.value as any)} />
-                <div>
-                  <strong>Merge commit</strong>
-                  <span className="muted">Preserves full history</span>
-                </div>
-              </label>
-              <label className={`radio-option ${mergeStrategy === "squash" ? "selected" : ""}`}>
-                <input type="radio" name="merge-strategy" value="squash" checked={mergeStrategy === "squash"} onChange={(e) => setMergeStrategy(e.target.value as any)} />
-                <div>
-                  <strong>Squash merge</strong>
-                  <span className="muted">Single commit on target</span>
-                </div>
-              </label>
-              <label className={`radio-option ${mergeStrategy === "rebase" ? "selected" : ""}`}>
-                <input type="radio" name="merge-strategy" value="rebase" checked={mergeStrategy === "rebase"} onChange={(e) => setMergeStrategy(e.target.value as any)} />
-                <div>
-                  <strong>Rebase</strong>
-                  <span className="muted">Replays commits (rewrites history)</span>
-                </div>
-              </label>
+
+            <div className="merge-dialog-section">
+              <label className="merge-field-label">Merge Strategy</label>
+              <div className="merge-strategy-grid">
+                <button 
+                  className={`merge-strategy-card ${mergeStrategy === "merge" ? "active" : ""}`}
+                  onClick={() => setMergeStrategy("merge")}
+                >
+                  <div className="merge-strategy-icon">🔀</div>
+                  <div className="merge-strategy-content">
+                    <strong>Merge Commit</strong>
+                    <span className="muted">Preserves full history with merge commits</span>
+                  </div>
+                </button>
+                <button 
+                  className={`merge-strategy-card ${mergeStrategy === "squash" ? "active" : ""}`}
+                  onClick={() => setMergeStrategy("squash")}
+                >
+                  <div className="merge-strategy-icon">📦</div>
+                  <div className="merge-strategy-content">
+                    <strong>Squash Merge</strong>
+                    <span className="muted">Combines all commits into one</span>
+                  </div>
+                </button>
+                <button 
+                  className={`merge-strategy-card ${mergeStrategy === "rebase" ? "active" : ""}`}
+                  onClick={() => setMergeStrategy("rebase")}
+                >
+                  <div className="merge-strategy-icon">🔄</div>
+                  <div className="merge-strategy-content">
+                    <strong>Rebase</strong>
+                    <span className="muted">Replays commits on target (rewrites history)</span>
+                  </div>
+                </button>
+              </div>
             </div>
-            <div className="management-dialog-actions">
-              <button onClick={() => { setMergeSource(null); setMergeTarget(""); }}>Cancel</button>
-              <button className="primary merge-action-button" onClick={() => handleMergeBranch(mergeSource)}>Merge</button>
+
+            <div className="merge-dialog-actions">
+              <button className="merge-cancel-button" onClick={() => { setMergeSource(null); setMergeTarget(""); }}>Cancel</button>
+              <button className="merge-confirm-button" onClick={() => handleMergeBranch(mergeSource)}>
+                <span>Merge</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {bringOpen && (
+        <div className="management-dialog-overlay">
+          <div className="management-dialog bring-over-dialog">
+            <div className="merge-dialog-header">
+              <div className="merge-icon">⤥</div>
+              <div>
+                <h4>Bring Changes</h4>
+                <p className="muted">Select a branch to bring changes from into <strong>{bringTarget ? branches.data?.find(b => b.full_name === bringTarget)?.name : "selected branch"}</strong></p>
+              </div>
+            </div>
+
+            <div className="bring-over-section">
+              <label className="merge-field-label">Source Branch (bring changes from)</label>
+              <div className="bring-over-branch-list">
+                {branches.data?.filter((b) => b.full_name !== bringTarget).length === 0 && (
+                  <p className="muted">No other branches available.</p>
+                )}
+                {branches.data?.filter((b) => b.full_name !== bringTarget).map((branch) => (
+                  <button
+                    key={branch.full_name}
+                    className={`bring-over-branch-item ${bringSource === branch.full_name ? "selected" : ""}`}
+                    onClick={() => setBringSource(branch.full_name)}
+                  >
+                    <div className="bring-over-branch-info">
+                      <strong>{branch.name}</strong>
+                      <span className={`badge ${branch.is_remote ? "badge-muted" : "badge-accent"}`}>
+                        {branch.is_remote ? "Remote" : "Local"}
+                      </span>
+                    </div>
+                    {branch.subject && <span className="muted small">{branch.subject}</span>}
+                  </button>
+                ))}
+              </div>
+              <p className="muted small" style={{ marginTop: "12px" }}>
+                Target: <strong>{bringTarget ? branches.data?.find(b => b.full_name === bringTarget)?.name : "None"}</strong> · Source: <strong>{bringSource ? branches.data?.find(b => b.full_name === bringSource)?.name : "None"}</strong>
+              </p>
+            </div>
+
+            <div className="merge-dialog-actions">
+              <button className="merge-cancel-button" onClick={() => { setBringOpen(false); setBringTarget(null); setBringSource(null); }}>Cancel</button>
+              <button 
+                className="merge-confirm-button" 
+                onClick={() => bringSource && bringTarget && handleBring(bringSource, bringTarget)}
+                disabled={!bringSource || !bringTarget}
+              >
+                <span>Bring Changes</span>
+              </button>
             </div>
           </div>
         </div>
