@@ -225,7 +225,7 @@ async fn migration_plans_configures_pushes_and_verifies() {
         "https://example.com/old.git"
     );
 
-    let plan = migration::plan(&fx.runner, &fx.repo, &url, &strategy, &[], None)
+    let plan = migration::plan(&fx.runner, &fx.repo, &url, &strategy, &[], vec![])
         .await
         .unwrap();
     let pushed = migration::push_refs(&fx.runner, &fx.repo, "origin", &plan, None, None, vec![])
@@ -299,7 +299,7 @@ async fn migration_blocks_when_destination_has_content() {
         "divergent destination must block the migration"
     );
 
-    let err = migration::push_refs(&fx.runner, &fx.repo, "origin", &plan, None, None, None)
+    let err = migration::push_refs(&fx.runner, &fx.repo, "origin", &plan, None, None, vec![])
         .await
         .unwrap_err();
     assert_eq!(err.kind, ErrorKind::DivergedHistory);
