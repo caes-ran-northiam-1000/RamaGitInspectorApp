@@ -14,10 +14,10 @@ const GROUPS: { title: string; items: { id: Mode; label: string; glyph: string; 
     { id: "inspect", label: "Insights", glyph: "◈", hint: "⌘5" },
   ]},
   { title: "Collaboration", items: [
-    { id: "github", label: "GitHub", glyph: "⌘" },
+    { id: "github", label: "GitHub", glyph: "⌘", hint: "⌘7" },
   ]},
   { title: "Safety & activity", items: [
-    { id: "recovery", label: "Recovery", glyph: "↶" },
+    { id: "recovery", label: "Recovery", glyph: "↶", hint: "⌘6" },
     { id: "activity", label: "Activity Journal", glyph: "≋" },
   ]},
 ];

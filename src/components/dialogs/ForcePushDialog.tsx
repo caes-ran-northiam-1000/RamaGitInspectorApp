@@ -21,10 +21,11 @@ export function ForcePushDialog() {
   const remotes = useRemotes(repo);
   const branches = useQuery({ queryKey: repoKey(repo ?? "", "branches"), queryFn: () => listBranches(repo!), enabled: Boolean(repo) });
   const [typed, setTyped] = useState("");
+  const [selectedRemote, setSelectedRemote] = useState("");
   const [backup, setBackup] = useState<string | null>(null);
 
   const branch = status.data?.branch.head ?? null;
-  const remote = remotes.data?.[0]?.name ?? "origin";
+  const remote = selectedRemote || remotes.data?.[0]?.name || "origin";
   const tracking = branches.data?.find((b) => b.is_remote && b.full_name === `refs/remotes/${remote}/${branch}`);
   const ready = Boolean(branch && tracking && typed === branch);
 
@@ -63,8 +64,14 @@ export function ForcePushDialog() {
             This replaces <strong>{remote}/{branch}</strong> with your local <strong>{branch}</strong>. Other people's commits on the remote will be removed from that branch.
           </p>
           <p className="muted" style={{ margin: 0 }}>
-            The push is refused if the remote changed since you last fetched it. The current remote commit is saved as a backup first.
+            The push is refused if the selected remote branch changed since you last fetched it. The current remote commit is saved as a backup first.
           </p>
+          <label>
+            Push to remote
+            <select aria-label="Force-push remote" value={remote} onChange={(event) => setSelectedRemote(event.target.value)}>
+              {(remotes.data ?? []).map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
+            </select>
+          </label>
           <label>
             Type <span className="mono">{branch}</span> to confirm
             <input aria-label="Confirm branch name" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />

@@ -77,7 +77,7 @@ export default function App() {
   const commits = useLog(repo, 300);
   const files = useRepositoryFiles(repo);
 
-  const isLoading = branches.isLoading || tags.isLoading || stashes.isLoading || commits.isLoading || files.isLoading || isInitializing;
+  const isLoading = isInitializing;
 
   useEffect(() => {
     if (!repo) return;
@@ -176,7 +176,7 @@ export default function App() {
   useShortcut("mod+3", () => setMode("compare"));
   useShortcut("mod+4", () => setMode("manage"));
   useShortcut("mod+5", () => setMode("inspect"));
-  useShortcut("mod+6", () => setMode("review"));
+  useShortcut("mod+6", () => setMode("recovery"));
   useShortcut("mod+7", () => setMode("github"));
   useShortcut("mod+i", () => toggleInspector());
   useShortcut("mod+b", () => toggleSidebar());

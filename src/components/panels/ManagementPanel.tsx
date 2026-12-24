@@ -877,56 +877,60 @@ function LfsManager({ repo }: { repo: string }) {
   const operation = useOperation();
   const [pattern, setPattern] = useState("");
   const [lfsRemote, setLfsRemote] = useState("");
-
   const status = query.data;
+
+  const track = async () => {
+    const value = pattern.trim();
+    if (!value) return;
+    await run(() => advanced.lfsTrack(repo, value));
+    setPattern("");
+    await query.refetch();
+  };
+  const untrack = async (value: string) => {
+    await run(() => advanced.lfsUntrack(repo, value));
+    await query.refetch();
+  };
 
   return (
     <div className="management-section-content">
       <div className="management-section-header">
-        <div>
-          <h3>Git LFS</h3>
-          <p className="muted">Manage large file storage</p>
-        </div>
+        <div><h3>Git LFS</h3><p className="muted">Manage Git Large File Storage patterns and transfer objects.</p></div>
       </div>
-
       <div className="management-info-grid">
         <div><span className="muted">Version</span><strong>{status?.version ?? "Not detected"}</strong></div>
-        <div><span className="muted">Status</span><span className={`badge ${status?.installed ? "ok" : "warn"}`}>{status?.installed ? "Installed" : "Not detected"}</span></div>
+        <div><span className="muted">Status</span><span className={"badge " + (status?.installed ? "ok" : "warn")}>{status?.installed ? "Installed" : "Not detected"}</span></div>
+        <div><span className="muted">Tracked files</span><strong>{status?.tracked_files ?? "Unknown"}</strong></div>
       </div>
-
       <div className="management-card">
-        <h4>Track files</h4>
-        <form className="management-compact-form" onSubmit={(event) => {
-          event.preventDefault();
-          if (pattern.trim()) void run(() => advanced.lfsTrack(repo, pattern.trim()));
-        }}>
-          <label className="form-field">
-            <span>File pattern</span>
-            <input value={pattern} onChange={(event) => setPattern(event.target.value)} placeholder="*.psd, *.zip" />
-          </label>
+        <h4>Track a pattern</h4>
+        <form className="management-compact-form" onSubmit={(event) => { event.preventDefault(); void track(); }}>
+          <label className="form-field"><span>File pattern</span><input value={pattern} onChange={(event) => setPattern(event.target.value)} placeholder="*.psd, *.zip" /></label>
           <button className="primary" disabled={!pattern.trim()}>Track</button>
         </form>
       </div>
-
+      <div className="management-card">
+        <h4>Tracked patterns</h4>
+        {(status?.patterns ?? []).length === 0 && <p className="muted">No LFS patterns are configured.</p>}
+        <div className="management-card-list">
+          {(status?.patterns ?? []).map((item) => (
+            <div className="management-card-item" key={item}>
+              <div className="management-card-item-main"><strong className="mono">{item}</strong></div>
+              <div className="management-card-item-actions"><button className="danger" onClick={() => void untrack(item)}>Untrack</button></div>
+            </div>
+          ))}
+        </div>
+      </div>
       <div className="management-card">
         <h4>Transfer LFS objects</h4>
-        <form className="management-compact-form" onSubmit={(event) => {
-          event.preventDefault();
-          void operation("Pull LFS", () => advanced.lfsPull(repo, lfsRemote || null));
-        }}>
-          <div className="form-row">
-            <label className="form-field">
-              <span>Remote (optional)</span>
-              <input value={lfsRemote} onChange={(event) => setLfsRemote(event.target.value)} placeholder="origin" />
-            </label>
-            <button>Pull LFS objects</button>
-          </div>
-        </form>
+        <label className="form-field"><span>Remote</span><input value={lfsRemote} onChange={(event) => setLfsRemote(event.target.value)} placeholder="origin" /></label>
+        <div className="form-row">
+          <button onClick={() => void operation("Pull LFS objects", () => advanced.lfsPull(repo, lfsRemote.trim() || null))}>Pull LFS objects</button>
+          <button onClick={() => void operation("Push LFS objects", () => advanced.lfsPushAll(repo, lfsRemote.trim() || "origin"))}>Push all LFS objects</button>
+        </div>
       </div>
-
       <div className="management-card">
         <h4>Install LFS locally</h4>
-        <p className="muted">Installs the Git LFS filter configuration in this repository.</p>
+        <p className="muted">Installs Git LFS filter configuration in this repository.</p>
         <button onClick={() => void operation("Install LFS", () => advanced.lfsInstallLocal(repo))}>Install LFS</button>
       </div>
     </div>

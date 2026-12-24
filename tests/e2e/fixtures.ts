@@ -14,7 +14,8 @@ export { expect };
 /** Opens the mock repository through the Welcome screen, the same path a user takes. */
 export async function openDemoRepo(page: Page) {
   await page.getByRole("button", { name: "Open repository…" }).click();
-  await expect(page.getByText("src/app.ts")).toBeVisible();
+  await page.getByRole("button", { name: "Changes" }).click();
+  await expect(page.getByRole("button", { name: "src/app.ts" })).toBeVisible();
 }
 
 export async function mockCalls(page: Page, cmd: string) {
