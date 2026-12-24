@@ -136,10 +136,7 @@ pub fn parse_remote_url(url: &str) -> Option<RemoteUrlInfo> {
         (host.rsplit('@').next().unwrap_or(host), path, false)
     };
 
-    let path = path
-        .split(['?', '#'])
-        .next()
-        .unwrap_or(path);
+    let path = path.split(['?', '#']).next().unwrap_or(path);
     let path = path.trim_end_matches('/');
     let path = path.strip_suffix(".git").unwrap_or(path);
     let (owner, repo_name) = path.split_once('/')?;

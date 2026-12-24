@@ -930,9 +930,7 @@ pub async fn create_issue(
         || body.len() > 65_536
         || labels.len() > 20
         || labels.iter().any(|label| {
-            label.trim().is_empty()
-                || label.len() > 50
-                || label.chars().any(char::is_control)
+            label.trim().is_empty() || label.len() > 50 || label.chars().any(char::is_control)
         })
     {
         return Err(CoreError::invalid(
@@ -952,7 +950,11 @@ pub async fn create_issue(
         .bearer_auth(token)
         .header(ACCEPT, "application/vnd.github+json")
         .header("X-GitHub-Api-Version", API_VERSION)
-        .json(&Request { title, body, labels })
+        .json(&Request {
+            title,
+            body,
+            labels,
+        })
         .send()
         .await
         .map_err(|error| {

@@ -195,7 +195,10 @@ pub async fn clone_repo(
         );
     }
 
-    let depth_arg = options.depth.filter(|d| *d > 0).map(|d| format!("--depth={d}"));
+    let depth_arg = options
+        .depth
+        .filter(|d| *d > 0)
+        .map(|d| format!("--depth={d}"));
     let mut args: Vec<&str> = vec!["clone", "--progress"];
     if let Some(d) = depth_arg.as_deref() {
         args.push(d);
