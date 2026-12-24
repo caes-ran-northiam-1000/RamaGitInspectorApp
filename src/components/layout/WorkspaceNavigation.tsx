@@ -81,11 +81,6 @@ export function WorkspaceNavigation({ mode, hasRepository }: { mode: Mode; hasRe
           <span className="workspace-nav-label">Keyboard shortcuts</span>
           <kbd>⌘/</kbd>
         </button>
-        <button type="button" className="workspace-nav-item" onClick={() => show("settings")}>
-          <span className="workspace-nav-glyph" aria-hidden="true">⚙</span>
-          <span className="workspace-nav-label">Settings</span>
-          <kbd>⌘,</kbd>
-        </button>
       </div>
     </aside>
   );
