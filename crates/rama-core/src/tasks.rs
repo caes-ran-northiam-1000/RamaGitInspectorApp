@@ -42,7 +42,7 @@ fn git_compatible_path(path: &Path) -> String {
         if let Some(rest) = value.strip_prefix(r"\\?\UNC\") {
             return format!(r"\\{rest}");
         }
-        return value.strip_prefix(r"\\?\").unwrap_or(&value).to_string();
+        value.strip_prefix(r"\\?\").unwrap_or(&value).to_string()
     }
     #[cfg(not(windows))]
     {
