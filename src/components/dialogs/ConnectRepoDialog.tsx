@@ -4,7 +4,6 @@ import { useDialogStore } from "../../stores/dialogStore";
 import { useCommand } from "../../hooks/useCommand";
 import { useQueryClient } from "@tanstack/react-query";
 import { Modal } from "../common/Modal";
-import { EmptyState } from "../common/EmptyState";
 import * as gh from "../../services/git-api/github";
 
 export function ConnectRepoDialog() {
@@ -15,7 +14,6 @@ export function ConnectRepoDialog() {
 
   const [repoUrl, setRepoUrl] = useState("");
   const [remoteName, setRemoteName] = useState("origin");
-  const [remoteType, setRemoteType] = useState<"https" | "ssh">("https");
   const [setUpstream, setSetUpstream] = useState(true);
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +84,6 @@ export function ConnectRepoDialog() {
     setTimeout(() => {
       setRepoUrl("");
       setRemoteName("origin");
-      setRemoteType("https");
       setSetUpstream(true);
       setError(null);
       setSuccess(false);

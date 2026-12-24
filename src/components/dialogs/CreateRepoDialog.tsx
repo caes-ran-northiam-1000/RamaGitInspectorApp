@@ -128,6 +128,9 @@ export function CreateRepoDialog() {
         isPrivate,
         description.trim() || null,
       ));
+      if (!createResult) {
+        throw new Error("GitHub repository creation was not confirmed. Check the local GitHub CLI session and try again.");
+      }
 
       // Step 3: Create .gitignore if selected
       if (selectedGitIgnore) {

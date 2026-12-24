@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useSelectionStore } from "../../stores/selectionStore";
 import { useBranches, useStatus, useStashes } from "../../hooks/useRepository";
 import { useDialogStore } from "../../stores/dialogStore";
-import { type PaletteCommand, buildCommands, matchesQuery } from "./CommandRegistry";
+import { type PaletteCommand, buildCommands } from "./CommandRegistry";
 
 interface SuggestedAction {
   id: string;
@@ -71,21 +71,25 @@ export function useEnhancedCommands(handlers: any) {
       });
     }
 
-    if (currentBranch?.ahead > 0) {
+    const ahead = currentBranch?.ahead ?? 0;
+    const behind = currentBranch?.behind ?? 0;
+    const conflictedCount = status.data?.conflicted?.length ?? 0;
+
+    if (ahead > 0) {
       suggestions.push({
         id: "suggest-push",
         label: "Push current branch",
-        reason: `You have ${currentBranch.ahead} unpushed commit${currentBranch.ahead > 1 ? "s" : ""}`,
+        reason: `You have ${ahead} unpushed commit${ahead > 1 ? "s" : ""}`,
         run: () => handlers.push?.(),
         shortcut: "⌘P",
       });
     }
 
-    if (currentBranch?.behind > 0) {
+    if (behind > 0) {
       suggestions.push({
         id: "suggest-pull",
         label: "Pull changes",
-        reason: `You are ${currentBranch.behind} commit${currentBranch.behind > 1 ? "s" : ""} behind`,
+        reason: `You are ${behind} commit${behind > 1 ? "s" : ""} behind`,
         run: () => handlers.pull?.(),
       });
     }
@@ -99,11 +103,11 @@ export function useEnhancedCommands(handlers: any) {
       });
     }
 
-    if (status.data?.conflicted?.length > 0) {
+    if (conflictedCount > 0) {
       suggestions.push({
         id: "suggest-resolve",
         label: "Resolve conflicts",
-        reason: `You have ${status.data.conflicted.length} conflicted file${status.data.conflicted.length > 1 ? "s" : ""}`,
+        reason: `You have ${conflictedCount} conflicted file${conflictedCount > 1 ? "s" : ""}`,
         run: () => { close(); },
       });
     }
@@ -137,7 +141,6 @@ export function useEnhancedCommands(handlers: any) {
 export function highlightMatch(text: string, query: string): JSX.Element {
   if (!query) return <>{text}</>;
 
-  const lowerText = text.toLowerCase();
   const lowerQuery = query.toLowerCase();
   const indices: number[] = [];
 
