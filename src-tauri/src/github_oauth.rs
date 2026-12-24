@@ -575,7 +575,7 @@ struct RepositoryWire {
     open_issues_count: u64,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct ActorWire {
     login: String,
     #[serde(default)]
