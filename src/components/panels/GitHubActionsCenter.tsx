@@ -78,7 +78,7 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
       await gh.githubRerunWorkflow(owner, repo, selectedRun, failedOnly);
       return true;
     });
-    if (result !== null) {
+    if (result) {
       setNotice(failedOnly ? "Failed jobs queued for rerun." : "Workflow queued for rerun.");
       await refresh();
     }
@@ -89,7 +89,7 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
       await gh.githubCancelWorkflow(owner, repo, selectedRun);
       return true;
     });
-    if (result !== null) {
+    if (result) {
       setNotice("Workflow cancellation requested.");
       await refresh();
     }

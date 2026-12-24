@@ -94,7 +94,7 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
       await gh.githubRequestPrReviewers(owner, repo, selectedPr.number, names);
       return true;
     });
-    if (result !== null) {
+    if (result) {
       setReviewers("");
       setNotice("Reviewers requested.");
       await client.invalidateQueries({ queryKey: [...key, "reviews"] });
