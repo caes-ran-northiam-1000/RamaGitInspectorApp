@@ -78,8 +78,8 @@ export function installMockBackend(): void {
       }
       return null;
     },
-    stash_hunks: ({ repo, path, hunkIndices, message }: {
-      repo: string; path: string; hunkIndices: number[]; message: string | null;
+    stash_hunks: ({ path, hunkIndices, message }: {
+      path: string; hunkIndices: number[]; message: string | null;
     }) => {
       state.stashes.unshift({
         index: 0,
