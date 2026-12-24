@@ -78,6 +78,18 @@ export function installMockBackend(): void {
       }
       return null;
     },
+    stash_hunks: ({ repo, path, hunkIndices, message }: {
+      repo: string; path: string; hunkIndices: number[]; message: string | null;
+    }) => {
+      state.stashes.unshift({
+        index: 0,
+        name: "stash@{0}",
+        subject: message ?? `Selected hunks from ${path}`,
+      });
+      state.stashes = state.stashes.map((entry, index) => ({ ...entry, index, name: `stash@{${index}}` }));
+      if (hunkIndices.length > 0) state.unstaged = state.unstaged.filter((entry) => entry.path !== path);
+      return "def5678";
+    },
     unstage_paths: () => null,
     discard_file: ({ path }: { path: string }) => { state.unstaged = state.unstaged.filter((x) => x.path !== path); return "backup"; },
     create_commit: () => { state.staged = []; return "def5678"; },
