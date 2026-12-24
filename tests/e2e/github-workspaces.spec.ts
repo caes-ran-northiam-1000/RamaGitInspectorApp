@@ -6,7 +6,7 @@ test("Pull Request Review Studio loads discussion and submits reviews safely", a
   await app.getByRole("button", { name: "Review Studio", exact: true }).click();
 
   await expect(app.getByRole("heading", { name: "Pull Request Review Studio" })).toBeVisible();
-  await expect(app.getByText("src/app.ts", { exact: true })).toBeVisible();
+  await expect(app.locator(".github-review-file summary").getByText("src/app.ts", { exact: true })).toBeVisible();
   await expect(app.getByText("Please add a small regression test.")).toBeVisible();
   await expect(app.getByText("Could we cover the zero value too?")).toBeVisible();
 
@@ -60,8 +60,10 @@ test("GitHub Actions Control Center dispatches, inspects, reruns and cancels wor
     inputs: { version: "1.0" },
   }]);
 
-  await expect(app.getByText("Build application", { exact: true })).toBeVisible();
-  await expect(app.getByText("Run tests", { exact: true })).toBeVisible();
+  const buildJob = app.locator(".github-action-job").filter({ hasText: "Build application" });
+  await expect(buildJob.locator("summary")).toBeVisible();
+  await buildJob.locator("summary").click();
+  await expect(buildJob.getByText("Run tests", { exact: true })).toBeVisible();
   await app.locator(".github-action-run").filter({ hasText: "CI workflow" }).click();
   await app.getByRole("button", { name: "Rerun failed" }).click();
   expect(await mockCalls(app, "github_rerun_workflow")).toMatchObject([{

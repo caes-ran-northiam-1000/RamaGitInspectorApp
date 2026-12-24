@@ -46,7 +46,7 @@ test("worktree task orchestrator creates, updates and removes a task workspace",
   await app.locator(".management-panel-nav").getByRole("button", { name: "Tasks" }).click();
 
   await app.getByLabel("Task title").fill("Implement review dashboard");
-  await app.getByLabel("New branch").fill("feature/review-dashboard");
+  await app.locator(".worktree-task-manager").getByLabel("New branch").fill("feature/review-dashboard");
   await app.getByLabel("Worktree destination (absolute path)").fill("/mock/review-dashboard");
   await app.getByLabel("Related GitHub issue (optional)").fill("https://github.com/octo/demo/issues/7");
   await app.getByRole("button", { name: "Create task and worktree" }).click();
