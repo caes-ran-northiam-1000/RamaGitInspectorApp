@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useBranches, useRemotes, useStashes, useTags, useWorktrees, useStatus, repoKey } from "../../hooks/useRepository";
+import { useBranches, useRemotes, useStashes, useWorktrees, useStatus, repoKey } from "../../hooks/useRepository";
 import { useSelectionStore } from "../../stores/selectionStore";
 import { useCommand } from "../../hooks/useCommand";
 import { useDestructiveAction } from "../../hooks/useDestructiveAction";
@@ -64,7 +64,6 @@ export function ManagementPanel() {
 
 function BranchManager({ repo }: { repo: string }) {
   const branches = useBranches(repo);
-  const remotes = useRemotes(repo);
   const status = useStatus(repo);
   const run = useCommand();
   const confirm = useDestructiveAction();
@@ -198,8 +197,8 @@ function BranchManager({ repo }: { repo: string }) {
         <div className="management-header-actions">
           <span className="badge">{local.length} local · {remoteBranches.length} remote</span>
           <button onClick={handleFetch}>Fetch All</button>
-          {currentBranch?.behind > 0 && <button onClick={() => handlePull("fast_forward_only")}>Pull</button>}
-          {currentBranch?.ahead > 0 && <button onClick={handlePush}>Push</button>}
+          {(currentBranch?.behind ?? 0) > 0 && <button onClick={() => handlePull("fast_forward_only")}>Pull</button>}
+          {(currentBranch?.ahead ?? 0) > 0 && <button onClick={handlePush}>Push</button>}
         </div>
       </div>
 
@@ -380,14 +379,10 @@ function BranchManager({ repo }: { repo: string }) {
 
 function RemoteTagManager({ repo }: { repo: string }) {
   const remotes = useRemotes(repo);
-  const tags = useTags(repo);
   const run = useCommand();
   const confirm = useDestructiveAction();
   const [remoteName, setRemoteName] = useState("");
   const [remoteUrl, setRemoteUrl] = useState("");
-  const [tagName, setTagName] = useState("");
-  const [tagTarget, setTagTarget] = useState("HEAD");
-  const [tagMessage, setTagMessage] = useState("");
   const [tagRemote, setTagRemote] = useState("");
   const [editRemote, setEditRemote] = useState<string | null>(null);
   const [editUrl, setEditUrl] = useState("");
@@ -486,7 +481,6 @@ function StashManager({ repo }: { repo: string }) {
   const run = useCommand();
   const confirm = useDestructiveAction();
   const [selectedStash, setSelectedStash] = useState<number | null>(null);
-  const [filesForStash, setFilesForStash] = useState<number | null>(null);
 
   const files = useQuery({
     queryKey: repoKey(repo, "stash-files", selectedStash?.toString() ?? ""),
@@ -612,7 +606,6 @@ function SubmoduleManager({ repo }: { repo: string }) {
     queryKey: repoKey(repo, "submodules"),
     queryFn: () => advanced.submodulesList(repo),
   });
-  const run = useCommand();
   const operation = useOperation();
 
   const entries = query.data ?? [];
@@ -643,7 +636,7 @@ function SubmoduleManager({ repo }: { repo: string }) {
               <span className="mono muted management-card-item-subtitle">{entry.sha.slice(0, 8)}</span>
             </div>
             <div className="management-card-item-actions">
-              <button onClick={() => void operation("Update submodule", (opId) => advanced.submoduleUpdate(repo, entry.path))}>Update</button>
+              <button onClick={() => void operation("Update submodule", () => advanced.submoduleUpdate(repo, entry.path))}>Update</button>
             </div>
           </div>
         ))}
@@ -696,7 +689,7 @@ function LfsManager({ repo }: { repo: string }) {
         <h4>Transfer LFS objects</h4>
         <form className="management-compact-form" onSubmit={(event) => {
           event.preventDefault();
-          void operation("Pull LFS", (opId) => advanced.lfsPull(repo, lfsRemote || null));
+          void operation("Pull LFS", () => advanced.lfsPull(repo, lfsRemote || null));
         }}>
           <div className="form-row">
             <label className="form-field">
@@ -711,7 +704,7 @@ function LfsManager({ repo }: { repo: string }) {
       <div className="management-card">
         <h4>Install LFS locally</h4>
         <p className="muted">Installs the Git LFS filter configuration in this repository.</p>
-        <button onClick={() => void operation("Install LFS", (opId) => advanced.lfsInstallLocal(repo))}>Install LFS</button>
+        <button onClick={() => void operation("Install LFS", () => advanced.lfsInstallLocal(repo))}>Install LFS</button>
       </div>
     </div>
   );

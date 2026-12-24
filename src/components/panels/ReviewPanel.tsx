@@ -1,7 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useSelectionStore } from "../../stores/selectionStore";
-import { useStatus, useDiff } from "../../hooks/useRepository";
-import { useCommand } from "../../hooks/useCommand";
+import { useDiff } from "../../hooks/useRepository";
 import { useToast } from "../common/ToastNotification";
 import { DiffViewer } from "../diff/DiffViewer";
 import { EmptyState } from "../common/EmptyState";
@@ -21,8 +20,6 @@ const REVIEW_STORAGE_KEY = "rama.review-sessions.v1";
 
 export function ReviewPanel() {
   const repo = useSelectionStore((state) => state.repoPath);
-  const status = useStatus(repo);
-  const run = useCommand();
   const toast = useToast();
 
   const [scope, setScope] = useState<ReviewScope>("working");
@@ -95,23 +92,6 @@ export function ReviewPanel() {
     } catch {
       toast.error("Failed to save review session");
     }
-  };
-
-  const toggleHunk = (path: string, hunkIndex: number) => {
-    setSelectedHunks((prev) => {
-      const current = prev[path] ?? [];
-      const next = current.includes(hunkIndex) ? current.filter((i) => i !== hunkIndex) : [...current, hunkIndex];
-      return { ...prev, [path]: next.sort((a, b) => a - b) };
-    });
-  };
-
-  const toggleLine = (path: string, hunkIndex: number, lineIndex: number) => {
-    setSelectedLines((prev) => {
-      const key = path;
-      const current = prev[key]?.lines ?? [];
-      const next = current.includes(lineIndex) ? current.filter((i) => i !== lineIndex) : [...current, lineIndex];
-      return { ...prev, [key]: { hunk: hunkIndex, lines: next.sort((a, b) => a - b) } };
-    });
   };
 
   const handleStageSelected = async () => {
