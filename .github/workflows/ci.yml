@@ -66,6 +66,28 @@ jobs:
       - name: Test portable engine
         run: cargo test -p rama-core --all-targets
 
+  rust-core-windows:
+    name: Portable Rust engine — Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+      - name: Verify formatting
+        run: cargo fmt --all -- --check
+      - name: Lint portable engine
+        run: cargo clippy -p rama-core --all-targets -- -D warnings
+      - name: Test portable engine
+        run: cargo test -p rama-core --all-targets
+
   e2e:
     name: Frontend journeys — Chromium
     runs-on: ubuntu-latest
@@ -98,7 +120,7 @@ jobs:
   macos-app:
     name: Apple Silicon — workspace verification and app bundle
     runs-on: macos-26
-    needs: [frontend, rust-core, e2e]
+    needs: [frontend, rust-core, rust-core-windows, e2e]
     timeout-minutes: 90
     env:
       CARGO_TERM_COLOR: always
