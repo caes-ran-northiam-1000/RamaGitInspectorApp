@@ -1,10 +1,9 @@
-//! GitHub collaboration commands backed by the user's local GitHub CLI session.
-//! Git transport and migration continue to use the local Git executable and its
-//! configured credential helper or SSH agent. Rama owns no GitHub OAuth client.
+//! Legacy CLI-backed GitHub collaboration commands retained for compatibility.
+//! The primary GitHub workspace uses the Keychain-backed OAuth service. Git
+//! transport and migration continue through the local Git executable.
 
 use super::CmdResult;
 use crate::events;
-use crate::github_auth;
 use crate::state::AppContext;
 use rama_core::github::collaboration::{
     CreatedIssue, CreatedPullRequest, GitHubIssue, GitHubPullRequest, GitHubRepository,
