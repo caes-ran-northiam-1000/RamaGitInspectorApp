@@ -14,7 +14,7 @@ const GROUPS: { title: string; items: { id: Mode; label: string; glyph: string; 
     { id: "inspect", label: "Insights", glyph: "◈", hint: "⌘5" },
   ]},
   { title: "Collaboration", items: [
-    { id: "github", label: "GitHub", glyph: "⌘", hint: "⌘7" },
+    { id: "github", label: "GitHub", glyph: "GH", hint: "⌘7" },
   ]},
   { title: "Safety & activity", items: [
     { id: "recovery", label: "Recovery", glyph: "↶", hint: "⌘6" },
@@ -35,7 +35,7 @@ export function WorkspaceNavigation({ mode, hasRepository }: { mode: Mode; hasRe
           <strong>RAMA</strong>
           <span>GIT INSPECTOR</span>
         </div>
-        <span className="workspace-brand-version">1000</span>
+        <span className="workspace-brand-version">DESKTOP</span>
       </div>
       <div className="workspace-nav-scroll">
         {GROUPS.map((group) => (

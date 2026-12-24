@@ -253,7 +253,7 @@ function PushContent({ branch, remotes, localBranches, selectedRemote, setSelect
       </div>
       <div className="sync-section-title">Push destination</div>
       <div className="sync-item-group">
-        <label className="form-field"><span>Remote</span><select className="sync-select" value={selectedRemote} onChange={(event) => setSelectedRemote(event.target.value)}>{remotes.map((remote: any) => <option key={remote.name} value={remote.name}>{remote.name}</option>)}</select></label>
+        <label className="form-field"><span>Remote</span><select className="sync-select" value={selectedRemote || remotes[0]?.name || ""} onChange={(event) => setSelectedRemote(event.target.value)}>{remotes.map((remote: any) => <option key={remote.name} value={remote.name}>{remote.name}</option>)}</select></label>
         <label className="form-field"><span>Branch</span><select className="sync-select" value={selectedBranch} onChange={(event) => setSelectedBranch(event.target.value)}><option value="">Current branch ({branch?.head})</option>{localBranches.map((item: any) => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
       </div>
       {!hasUpstream && <div className="sync-warning-card"><div className="sync-warning-content"><div className="sync-warning-title">First push</div><div className="sync-warning-text">Rama configures an upstream as part of the first push.</div></div></div>}

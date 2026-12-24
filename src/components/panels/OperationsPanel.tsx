@@ -69,7 +69,7 @@ function RecoveryWorkspace() {
               <div className="recovery-record-actions">
                 <input aria-label={"New branch name for " + backup.label} placeholder="Restore as branch" value={restoreNames[backup.ref_name] ?? ""} onChange={(event) => setRestoreNames((state) => ({ ...state, [backup.ref_name]: event.target.value }))} />
                 <button className="primary" disabled={!repo || !(restoreNames[backup.ref_name] ?? "").trim()} onClick={async () => { await run(() => restoreBackup(repo!, backup.ref_name, restoreNames[backup.ref_name].trim())); refresh(); }}>Restore branch</button>
-                <button className="danger" onClick={() => confirm({ title: "Delete this backup?", description: "This backup can no longer be restored after deletion.", confirmLabel: "Delete backup", onConfirm: async () => { await run(() => deleteBackup(repo!, backup.ref_name)); refresh(); } })}>Delete</button>
+                <button className="danger" onClick={() => confirm({ title: "Delete this backup?", description: "This backup can no longer be restored after deletion.", confirmLabel: "Delete backup", typeToConfirm: "DELETE", onConfirm: async () => { await run(() => deleteBackup(repo!, backup.ref_name)); refresh(); } })}>Delete</button>
               </div>
             </article>
           ))}

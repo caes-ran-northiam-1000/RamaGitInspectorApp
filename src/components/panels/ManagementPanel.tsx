@@ -898,7 +898,6 @@ function LfsManager({ repo }: { repo: string }) {
     queryFn: () => advanced.lfsStatus(repo),
   });
   const run = useCommand();
-  const operation = useOperation();
   const [pattern, setPattern] = useState("");
   const [lfsRemote, setLfsRemote] = useState("");
   const status = query.data;
@@ -948,14 +947,14 @@ function LfsManager({ repo }: { repo: string }) {
         <h4>Transfer LFS objects</h4>
         <label className="form-field"><span>Remote</span><input value={lfsRemote} onChange={(event) => setLfsRemote(event.target.value)} placeholder="origin" /></label>
         <div className="form-row">
-          <button onClick={() => void operation("Pull LFS objects", () => advanced.lfsPull(repo, lfsRemote.trim() || null))}>Pull LFS objects</button>
-          <button onClick={() => void operation("Push LFS objects", () => advanced.lfsPushAll(repo, lfsRemote.trim() || "origin"))}>Push all LFS objects</button>
+          <button onClick={() => void run(() => advanced.lfsPull(repo, lfsRemote.trim() || null))}>Pull LFS objects</button>
+          <button onClick={() => void run(() => advanced.lfsPushAll(repo, lfsRemote.trim() || "origin"))}>Push all LFS objects</button>
         </div>
       </div>
       <div className="management-card">
         <h4>Install LFS locally</h4>
         <p className="muted">Installs Git LFS filter configuration in this repository.</p>
-        <button onClick={() => void operation("Install LFS", () => advanced.lfsInstallLocal(repo))}>Install LFS</button>
+        <button onClick={() => void run(() => advanced.lfsInstallLocal(repo))}>Install LFS</button>
       </div>
     </div>
   );
