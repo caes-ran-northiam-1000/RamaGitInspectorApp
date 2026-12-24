@@ -96,7 +96,7 @@ pub async fn github_list_branches(
 }
 
 #[tauri::command]
-pub async fn github_create_issue(
+pub async fn github_oauth_create_issue(
     owner: String,
     repo: String,
     title: String,

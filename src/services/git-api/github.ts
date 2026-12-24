@@ -105,4 +105,4 @@ export const githubCreateIssue = (
   title: string,
   body: string,
   labels: string[] = [],
-) => call<OAuthGitHubCreatedIssue>("github_create_issue", { owner, repo, title, body, labels });
+) => call<OAuthGitHubCreatedIssue>("github_oauth_create_issue", { owner, repo, title, body, labels });
