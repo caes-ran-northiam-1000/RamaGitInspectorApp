@@ -20,7 +20,7 @@ pub(super) async fn askpass_env_for_remote(
         if remote_name.is_some_and(|name| name != remote.name) {
             continue;
         }
-        let env = github_auth::git_askpass_env_for_url(&remote.fetch_url)?;
+        let env = crate::github_oauth_service::git_askpass_env_for_url(&remote.fetch_url).await?;
         if !env.is_empty() {
             return Ok(env);
         }
@@ -94,7 +94,7 @@ pub(super) async fn askpass_env_for_submodules(
         let Some((_, url)) = line.split_once(char::is_whitespace) else {
             continue;
         };
-        let env = github_auth::git_askpass_env_for_url(url.trim())?;
+        let env = crate::github_oauth_service::git_askpass_env_for_url(url.trim()).await?;
         if !env.is_empty() {
             return Ok(env);
         }
@@ -206,7 +206,7 @@ pub async fn clone_repository(
     op_id: String,
 ) -> CmdResult<String> {
     let parent_path = PathBuf::from(&parent);
-    let env = github_auth::git_askpass_env_for_url(&url)?;
+    let env = crate::github_oauth_service::git_askpass_env_for_url(&url).await?;
     let sink = progress_sink(&app, op_id.clone());
     let dest = sync::clone_repo(
         &state.runner,

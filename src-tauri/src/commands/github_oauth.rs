@@ -142,7 +142,7 @@ pub async fn github_clone_repo(
             "Choose an existing destination folder before cloning.",
         ));
     }
-    let env = github_auth::git_askpass_env_for_url(&clone_url)?;
+    let env = crate::github_oauth_service::git_askpass_env_for_url(&clone_url).await?;
     let sink = progress_sink_for(&app, op_id.clone());
     let destination = sync::clone_repo(
         &state.runner,

@@ -492,6 +492,20 @@ pub async fn check_auth() -> CoreResult<Option<GitHubUser>> {
     }
 }
 
+/// Prepares the per-process Git askpass environment for a GitHub HTTPS URL.
+/// Validate and refresh the Keychain session before Git starts. The child helper
+/// still reads the token directly from Keychain and receives no token argument
+/// or environment variable.
+pub async fn git_askpass_env_for_url(url: &str) -> CoreResult<Vec<(String, String)>> {
+    if !github_auth::is_github_https_remote(url) || github_auth::access_token()?.is_none() {
+        return Ok(Vec::new());
+    }
+    if check_auth().await?.is_none() {
+        return Ok(Vec::new());
+    }
+    github_auth::git_askpass_env_for_url(url)
+}
+
 pub fn logout() -> CoreResult<()> {
     github_auth::logout()
 }

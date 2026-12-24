@@ -121,7 +121,7 @@ pub async fn github_migration_plan(
         &url,
         &strategy,
         &refs,
-        github_auth::git_askpass_env_for_url(&url)?,
+        crate::github_oauth_service::git_askpass_env_for_url(&url).await?,
     )
     .await
 }
@@ -159,7 +159,7 @@ pub async fn github_migrate(
         use_ssh: request.target.use_ssh,
     })?;
 
-    let env = github_auth::git_askpass_env_for_url(&url)?;
+    let env = crate::github_oauth_service::git_askpass_env_for_url(&url).await?;
     let remote = migration::configure_remote(
         &state.runner,
         &path,
