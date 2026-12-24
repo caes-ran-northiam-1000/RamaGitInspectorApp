@@ -277,6 +277,94 @@ async fn stash_paths_rejects_empty_and_escaping_input() {
 }
 
 #[tokio::test]
+async fn partial_hunk_stash_preserves_the_index_and_unselected_hunks() {
+    let f = repo_with_commit();
+    let r = &f.repo;
+    let base = (1..=20)
+        .map(|number| format!("line{number:02}"))
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n";
+    write(r, "work.txt", &base);
+    git(r, &["add", "work.txt"]);
+    git(r, &["commit", "-q", "-m", "twenty lines"]);
+
+    // Preserve a pre-existing staged edit.
+    let staged = base.replace("line02", "STAGED02");
+    write(r, "work.txt", &staged);
+    git(r, &["add", "work.txt"]);
+
+    // Two unstaged hunks remain separate with the engine's -U3 diff settings.
+    let working = staged
+        .replace("line01", "WORK01")
+        .replace("line16", "WORK16");
+    write(r, "work.txt", &working);
+    let diffs = rama_core::partial::diff_path(&f.runner, r, "work.txt", false)
+        .await
+        .unwrap();
+    assert_eq!(diffs[0].hunks.len(), 2);
+
+    let stash_oid = stashes::save_hunks(&f.runner, r, "work.txt", &[0], Some("first hunk"))
+        .await
+        .unwrap();
+
+    let staged_diff = git(r, &["diff", "--cached", "--", "work.txt"]);
+    assert!(staged_diff.contains("+STAGED02"), "staged diff: {staged_diff}");
+    let working_diff = git(r, &["diff", "--", "work.txt"]);
+    assert!(working_diff.contains("+WORK16"), "working diff: {working_diff}");
+    assert!(!working_diff.contains("+WORK01"), "selected hunk remained: {working_diff}");
+    assert!(read(r, "work.txt").starts_with("line01\nSTAGED02\n"));
+
+    let stash_patch = git(r, &["stash", "show", "-p", &stash_oid]);
+    assert!(stash_patch.contains("+WORK01"), "stash patch: {stash_patch}");
+    assert!(!stash_patch.contains("+WORK16"), "unselected hunk leaked: {stash_patch}");
+
+    // Applying the saved object with --index restores staged and unstaged
+    // changes to their original layers, without restoring the other hunk.
+    git(r, &["reset", "--hard", "HEAD"]);
+    git(r, &["stash", "apply", "--index", &stash_oid]);
+    let restored_staged = git(r, &["diff", "--cached", "--", "work.txt"]);
+    let restored_working = git(r, &["diff", "--", "work.txt"]);
+    assert!(restored_staged.contains("+STAGED02"), "restored index: {restored_staged}");
+    assert!(!restored_staged.contains("WORK01"));
+    assert!(restored_working.contains("+WORK01"), "restored working tree: {restored_working}");
+    assert!(!restored_working.contains("WORK16"));
+}
+
+#[tokio::test]
+async fn partial_hunk_stash_supports_a_new_file_and_rejects_invalid_selection() {
+    let f = repo_with_commit();
+    let r = &f.repo;
+    assert!(stashes::save_hunks(&f.runner, r, "README.md", &[], None)
+        .await
+        .is_err());
+    assert!(stashes::save_hunks(&f.runner, r, "../escape", &[0], None)
+        .await
+        .is_err());
+
+    let contents = (1..=12)
+        .map(|number| format!("new{number:02}"))
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n";
+    write(r, "new-file.txt", &contents);
+    let diffs = rama_core::partial::diff_path(&f.runner, r, "new-file.txt", false)
+        .await
+        .unwrap();
+    assert_eq!(diffs.len(), 1);
+    assert!(diffs[0].is_new);
+
+    let stash_oid = stashes::save_hunks(&f.runner, r, "new-file.txt", &[0], None)
+        .await
+        .unwrap();
+    assert!(!r.join("new-file.txt").exists());
+
+    git(r, &["stash", "apply", "--index", &stash_oid]);
+    assert_eq!(read(r, "new-file.txt"), contents);
+    assert!(git(r, &["diff", "--cached", "--", "new-file.txt"]).contains("new-file.txt"));
+}
+
+#[tokio::test]
 async fn submodule_status_reports_an_initialised_submodule() {
     let f = repo_with_commit();
     let root = f.root.path();
