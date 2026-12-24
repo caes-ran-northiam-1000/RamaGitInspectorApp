@@ -4,6 +4,7 @@
 //! lives in the `rama-core` crate; this crate only wires it to Tauri.
 
 mod commands;
+mod github_auth;
 mod events;
 mod state;
 
@@ -14,7 +15,7 @@ use commands::{
 use state::AppContext;
 use tauri::Manager;
 
-pub fn run() {
+pub fn github_askpass_main(prompt: &str) -> i32 {\n    github_auth::askpass_main(prompt)\n}\n\npub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())

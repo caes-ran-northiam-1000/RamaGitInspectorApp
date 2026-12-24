@@ -9,6 +9,7 @@ pub mod environment;
 pub mod files;
 pub mod github;
 pub mod github_cli;
+pub mod github_oauth;
 pub mod health;
 pub mod history;
 pub mod journal;
