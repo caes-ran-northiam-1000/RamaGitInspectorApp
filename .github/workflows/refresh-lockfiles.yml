@@ -1,0 +1,49 @@
+name: Refresh dependency lockfiles
+
+on:
+  push:
+    branches: ["1000"]
+    paths:
+      - "package.json"
+      - "Cargo.toml"
+      - "crates/**/Cargo.toml"
+      - "src-tauri/Cargo.toml"
+      - "scripts/refresh-lockfiles.sh"
+      - ".github/workflows/refresh-lockfiles.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: refresh-lockfiles-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    name: Resolve npm and Cargo lockfiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Resolve and verify lockfiles
+        run: npm run refresh:lockfiles
+      - name: Upload refreshed lockfiles for review
+        uses: actions/upload-artifact@v7
+        with:
+          name: rama-stage1-lockfiles
+          path: |
+            package-lock.json
+            Cargo.lock
+          if-no-files-found: error
+          retention-days: 7
