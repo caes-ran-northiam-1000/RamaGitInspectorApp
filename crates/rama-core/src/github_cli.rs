@@ -3,9 +3,10 @@
 //! This module provides functions to detect GitHub CLI, inspect authentication
 //! status, manage accounts, and inspect repository information using the GitHub CLI.
 
-use crate::error::CoreResult;
+use crate::error::{CoreError, CoreResult, ErrorKind};
+use crate::redact::redact;
 use crate::runner::{GitRunner, RunOptions};
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::path::Path;
 
 /// Result of checking GitHub CLI installation and version.
@@ -128,54 +129,57 @@ pub async fn check_gh_cli() -> CoreResult<GhCliInfo> {
     }
 }
 
-/// Gets the current GitHub authentication status.
+/// Gets the current GitHub authentication status. The CLI writes status details
+/// to stderr on some versions, so inspect both output streams.
 pub async fn get_auth_status() -> CoreResult<AuthStatus> {
-    let result = std::process::Command::new("gh")
+    let result = tokio::process::Command::new("gh")
         .args(["auth", "status"])
-        .output();
+        .output()
+        .await;
 
     match result {
         Ok(output) => {
             let stdout = String::from_utf8_lossy(&output.stdout);
             let stderr = String::from_utf8_lossy(&output.stderr);
+            let combined = format!("{stdout}\n{stderr}");
+            let lower = combined.to_ascii_lowercase();
 
             if output.status.success() {
-                // Parse the output to extract username and hostname
-                // Format: "Logged in to github.com as username (keyring)"
-                let username = stdout
+                let logged_line = combined
                     .lines()
-                    .find(|l| l.contains("Logged in"))
-                    .and_then(|l| {
-                        l.split(" as ")
-                            .nth(1)
-                            .and_then(|s| s.split_whitespace().next())
-                            .map(String::from)
-                    });
-
-                let hostname = stdout
-                    .lines()
-                    .find(|l| l.contains("Logged in"))
-                    .and_then(|l| {
-                        l.split(" to ")
-                            .nth(1)
-                            .and_then(|s| s.split_whitespace().next())
-                            .map(String::from)
-                    });
-
-                if let (Some(username), Some(hostname)) = (username, hostname) {
-                    Ok(AuthStatus::Authenticated { username, hostname })
-                } else {
-                    Ok(AuthStatus::Unknown)
+                    .find(|line| line.to_ascii_lowercase().contains("logged in to"));
+                if let Some(line) = logged_line {
+                    let lower_line = line.to_ascii_lowercase();
+                    let hostname = lower_line
+                        .split_once("logged in to ")
+                        .map(|(_, rest)| rest.split_whitespace().next().unwrap_or(""))
+                        .unwrap_or("")
+                        .trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '.' && c != '-')
+                        .to_string();
+                    let username = lower_line
+                        .split_once(" account ")
+                        .map(|(_, rest)| rest.split_whitespace().next().unwrap_or(""))
+                        .or_else(|| lower_line.split_once(" as ").map(|(_, rest)| rest.split_whitespace().next().unwrap_or("")))
+                        .unwrap_or("")
+                        .trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_')
+                        .to_string();
+                    if !username.is_empty() && !hostname.is_empty() {
+                        return Ok(AuthStatus::Authenticated { username, hostname });
+                    }
                 }
-            } else if stderr.contains("not logged in") {
+                Ok(AuthStatus::Unknown)
+            } else if lower.contains("not logged in") || lower.contains("not logged into") {
                 Ok(AuthStatus::NotAuthenticated)
-            } else if stderr.contains("expired") {
+            } else if lower.contains("token has expired") || lower.contains("authentication token has expired") {
                 Ok(AuthStatus::Expired)
-            } else {
+            } else if lower.contains("gh: command not found") {
                 Ok(AuthStatus::GhUnavailable)
+            } else {
+                Ok(AuthStatus::Unknown)
             }
         }
-        Err(_) => Ok(AuthStatus::GhUnavailable),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(AuthStatus::GhUnavailable),
+        Err(_) => Ok(AuthStatus::Unknown),
     }
 }
 
@@ -217,88 +221,59 @@ pub async fn list_accounts() -> CoreResult<Vec<GhAccount>> {
     }
 }
 
-/// Gets repository information for the current repository using GitHub CLI.
+/// Gets repository information for the current repository using the authenticated
+/// GitHub CLI. These field names are the ones supported by `gh repo view`.
 pub async fn get_repo_info(repo_path: &Path) -> CoreResult<Option<GhRepoInfo>> {
-    let result = std::process::Command::new("gh")
-        .args(["repo", "view", "--json", "owner,name,full_name,private,defaultBranch,description,htmlUrl,viewerPermission"])
+    let result = tokio::process::Command::new("gh")
+        .args(["repo", "view", "--json", "owner,name,nameWithOwner,visibility,defaultBranchRef,description,url,viewerPermission"])
         .current_dir(repo_path)
-        .output();
+        .output()
+        .await;
 
     match result {
-        Ok(output) => {
-            if output.status.success() {
-                let stdout = String::from_utf8_lossy(&output.stdout);
-                if let Ok(data) = serde_json::from_str::<serde_json::Value>(&stdout) {
-                    let owner = data["owner"]["login"].as_str().unwrap_or("").to_string();
-                    let name = data["name"].as_str().unwrap_or("").to_string();
-                    let full_name = data["full_name"].as_str().unwrap_or("").to_string();
-                    let private = data["private"].as_bool().unwrap_or(false);
-                    let default_branch = data["defaultBranch"].as_str().map(String::from);
-                    let description = data["description"].as_str().map(String::from);
-                    let html_url = data["htmlUrl"].as_str().unwrap_or("").to_string();
-                    let viewer_permission_str = data["viewerPermission"].as_str().unwrap_or("UNKNOWN");
-                    let viewer_permission = match viewer_permission_str.to_uppercase().as_str() {
-                        "ADMIN" => PermissionLevel::Admin,
-                        "MAINTAIN" => PermissionLevel::Maintain,
-                        "WRITE" => PermissionLevel::Write,
-                        "TRIAGE" => PermissionLevel::Triage,
-                        "READ" => PermissionLevel::Read,
-                        _ => PermissionLevel::Unknown,
-                    };
+        Ok(output) if output.status.success() => {
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let data: serde_json::Value = match serde_json::from_str(&stdout) {
+                Ok(value) => value,
+                Err(_) => return Ok(None),
+            };
+            let owner = data["owner"]["login"].as_str().unwrap_or("").to_string();
+            let name = data["name"].as_str().unwrap_or("").to_string();
+            let full_name = data["nameWithOwner"].as_str().unwrap_or("").to_string();
+            let visibility = data["visibility"].as_str().unwrap_or("PRIVATE");
+            let private = visibility.eq_ignore_ascii_case("private");
+            let default_branch = data["defaultBranchRef"]["name"].as_str().map(String::from);
+            let description = data["description"].as_str().map(String::from);
+            let html_url = data["url"].as_str().unwrap_or("").to_string();
+            let viewer_permission_str = data["viewerPermission"].as_str().unwrap_or("UNKNOWN");
+            let viewer_permission = match viewer_permission_str.to_uppercase().as_str() {
+                "ADMIN" => PermissionLevel::Admin,
+                "MAINTAIN" => PermissionLevel::Maintain,
+                "WRITE" => PermissionLevel::Write,
+                "TRIAGE" => PermissionLevel::Triage,
+                "READ" => PermissionLevel::Read,
+                _ => PermissionLevel::Unknown,
+            };
 
-                    if !owner.is_empty() && !name.is_empty() {
-                        return Ok(Some(GhRepoInfo {
-                            owner,
-                            name,
-                            full_name,
-                            private,
-                            default_branch,
-                            description,
-                            html_url,
-                            viewer_permission,
-                        }));
-                    }
-                }
+            if !owner.is_empty() && !name.is_empty() && !html_url.is_empty() {
+                Ok(Some(GhRepoInfo {
+                    owner,
+                    name,
+                    full_name,
+                    private,
+                    default_branch,
+                    description,
+                    html_url,
+                    viewer_permission,
+                }))
+            } else {
+                Ok(None)
             }
-            Ok(None)
         }
+        Ok(_) => Ok(None),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(_) => Ok(None),
     }
-}
-
-/// Parses a Git remote URL to extract GitHub repository information.
-pub fn parse_remote_url(url: &str) -> Option<RemoteUrlInfo> {
-    // Handle SSH format: git@github.com:owner/repo.git
-    if url.starts_with("git@") {
-        let rest = url.strip_prefix("git@")?;
-        let (hostname, path) = rest.split_once(':')?;
-        let path = path.strip_suffix(".git").unwrap_or(path);
-        let (owner, repo_name) = path.split_once('/')?;
-        return Some(RemoteUrlInfo {
-            hostname: hostname.to_string(),
-            owner: owner.to_string(),
-            repo_name: repo_name.to_string(),
-            is_ssh: true,
-            full_url: url.to_string(),
-        });
-    }
-
-    // Handle HTTPS format: https://github.com/owner/repo.git
-    if url.starts_with("https://") {
-        let rest = url.strip_prefix("https://")?;
-        let (hostname, path) = rest.split_once('/')?;
-        let path = path.strip_suffix(".git").unwrap_or(path);
-        let (owner, repo_name) = path.split_once('/')?;
-        return Some(RemoteUrlInfo {
-            hostname: hostname.to_string(),
-            owner: owner.to_string(),
-            repo_name: repo_name.to_string(),
-            is_ssh: false,
-            full_url: url.to_string(),
-        });
-    }
-
-    None
 }
 
 /// Gets ahead/behind counts for the current branch.
@@ -489,4 +464,379 @@ pub async fn get_workspace_state(runner: &GitRunner, repo_path: &Path) -> CoreRe
         git_user_email,
         git_config_source,
     })
+}
+
+
+// -----------------------------------------------------------------------------
+// GitHub collaboration through the user's local GitHub CLI authentication.
+// No Rama OAuth client, client ID, app secret or separately stored token is used.
+// -----------------------------------------------------------------------------
+
+async fn gh_output(args: &[String], cwd: Option<&Path>) -> CoreResult<String> {
+    let mut command = tokio::process::Command::new("gh");
+    command.args(args);
+    if let Some(path) = cwd {
+        command.current_dir(path);
+    }
+    let output = command.output().await.map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            CoreError::new(ErrorKind::NotAllowed, "GitHub CLI is not installed.")
+                .with_actions(["Install GitHub CLI (brew install gh)", "Run gh auth login in Terminal"])
+        } else {
+            CoreError::new(ErrorKind::Io, "Could not start GitHub CLI.").with_details(error.to_string())
+        }
+    })?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let lower = stderr.to_ascii_lowercase();
+        let (kind, message) = if lower.contains("not logged in") || lower.contains("authentication required") {
+            (ErrorKind::Authentication, "GitHub CLI is not authenticated.")
+        } else if lower.contains("resource not accessible") || lower.contains("http 403") || lower.contains("forbidden") {
+            (ErrorKind::Permission, "GitHub denied this operation for the authenticated account.")
+        } else if lower.contains("rate limit") {
+            (ErrorKind::RateLimited, "GitHub is rate limiting requests right now.")
+        } else {
+            (ErrorKind::GitHubApi, "GitHub CLI could not complete the requested operation.")
+        };
+        return Err(CoreError::new(kind, message)
+            .with_details(redact(stderr.trim()))
+            .with_actions(["Run gh auth status in Terminal", "Check repository and organization permissions", "Retry the operation"]));
+    }
+
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+async fn gh_json<T: DeserializeOwned>(args: &[String], cwd: Option<&Path>) -> CoreResult<T> {
+    let stdout = gh_output(args, cwd).await?;
+    serde_json::from_str(&stdout).map_err(|error| {
+        CoreError::new(ErrorKind::GitHubApi, "GitHub CLI returned data the app could not understand.")
+            .with_details(error.to_string())
+    })
+}
+
+fn validate_cli_repository(repository: &str) -> CoreResult<(&str, &str)> {
+    let Some((owner, name)) = repository.split_once('/') else {
+        return Err(CoreError::invalid("Choose a GitHub repository in owner/name format."));
+    };
+    if owner.is_empty()
+        || name.is_empty()
+        || name.contains('/')
+        || owner.len() > 39
+        || name.len() > 100
+        || !owner.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        || !name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+        || owner.starts_with('-')
+        || owner.ends_with('-')
+        || name == "."
+        || name == ".."
+        || name.to_ascii_lowercase().ends_with(".git")
+    {
+        return Err(CoreError::invalid("That GitHub repository identifier is not valid."));
+    }
+    Ok((owner, name))
+}
+
+pub async fn current_user() -> CoreResult<Option<crate::github::models::GitHubUser>> {
+    match get_auth_status().await? {
+        AuthStatus::Authenticated { .. } => {
+            let args = vec!["api".to_string(), "user".to_string()];
+            gh_json(&args, None).await.map(Some)
+        }
+        AuthStatus::NotAuthenticated | AuthStatus::Expired | AuthStatus::GhUnavailable | AuthStatus::Unknown => Ok(None),
+    }
+}
+
+#[derive(Deserialize)]
+struct CliBranchRef {
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct CliRepository {
+    #[serde(rename = "nameWithOwner")]
+    full_name: String,
+    url: String,
+    description: Option<String>,
+    #[serde(rename = "isPrivate")]
+    private: bool,
+    #[serde(rename = "defaultBranchRef")]
+    default_branch_ref: Option<CliBranchRef>,
+}
+
+pub async fn list_github_repositories() -> CoreResult<Vec<crate::github::collaboration::GitHubRepository>> {
+    let args = vec![
+        "repo".into(), "list".into(), "--limit".into(), "1000".into(),
+        "--json".into(), "nameWithOwner,url,description,isPrivate,defaultBranchRef".into(),
+    ];
+    let rows: Vec<CliRepository> = gh_json(&args, None).await?;
+    Ok(rows.into_iter().map(|row| crate::github::collaboration::GitHubRepository {
+        full_name: row.full_name,
+        html_url: row.url,
+        description: row.description,
+        private: row.private,
+        default_branch: row.default_branch_ref.map(|branch| branch.name),
+    }).collect())
+}
+
+#[derive(Deserialize)]
+struct CliAuthor {
+    login: String,
+    #[serde(rename = "avatarUrl")]
+    avatar_url: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct CliLabel {
+    name: String,
+    color: String,
+}
+
+#[derive(Deserialize)]
+struct CliIssue {
+    number: u64,
+    title: String,
+    state: String,
+    url: String,
+    body: Option<String>,
+    author: CliAuthor,
+    #[serde(default)]
+    labels: Vec<CliLabel>,
+}
+
+pub async fn list_github_issues(
+    repository: &str,
+    state: &str,
+) -> CoreResult<Vec<crate::github::collaboration::GitHubIssue>> {
+    validate_cli_repository(repository)?;
+    if !matches!(state, "open" | "closed" | "all") {
+        return Err(CoreError::invalid("Choose open, closed or all."));
+    }
+    let args = vec![
+        "issue".into(), "list".into(), "--repo".into(), repository.into(),
+        "--state".into(), state.into(), "--limit".into(), "100".into(),
+        "--json".into(), "number,title,state,url,body,author,labels".into(),
+    ];
+    let rows: Vec<CliIssue> = gh_json(&args, None).await?;
+    Ok(rows.into_iter().map(|row| crate::github::collaboration::GitHubIssue {
+        number: row.number,
+        title: row.title,
+        state: row.state.to_ascii_lowercase(),
+        html_url: row.url,
+        body: row.body,
+        user: crate::github::collaboration::IssueAuthor {
+            login: row.author.login,
+            avatar_url: row.author.avatar_url,
+        },
+        labels: row.labels.into_iter().map(|label| crate::github::collaboration::IssueLabel {
+            name: label.name,
+            color: label.color,
+        }).collect(),
+    }).collect())
+}
+
+#[derive(Deserialize)]
+struct CliPullRequest {
+    number: u64,
+    title: String,
+    state: String,
+    url: String,
+    body: Option<String>,
+    author: CliAuthor,
+    #[serde(rename = "headRefName")]
+    head_ref_name: String,
+    #[serde(rename = "headRefOid")]
+    head_ref_oid: String,
+    #[serde(rename = "baseRefName")]
+    base_ref_name: String,
+    #[serde(rename = "baseRefOid")]
+    base_ref_oid: String,
+    #[serde(rename = "isDraft", default)]
+    is_draft: bool,
+    #[serde(rename = "mergedAt")]
+    merged_at: Option<String>,
+}
+
+pub async fn list_github_pull_requests(
+    repository: &str,
+    state: &str,
+) -> CoreResult<Vec<crate::github::collaboration::GitHubPullRequest>> {
+    validate_cli_repository(repository)?;
+    if !matches!(state, "open" | "closed" | "all") {
+        return Err(CoreError::invalid("Choose open, closed or all."));
+    }
+    let args = vec![
+        "pr".into(), "list".into(), "--repo".into(), repository.into(),
+        "--state".into(), state.into(), "--limit".into(), "100".into(),
+        "--json".into(), "number,title,state,url,body,author,headRefName,headRefOid,baseRefName,baseRefOid,isDraft,mergedAt".into(),
+    ];
+    let rows: Vec<CliPullRequest> = gh_json(&args, None).await?;
+    Ok(rows.into_iter().map(|row| crate::github::collaboration::GitHubPullRequest {
+        number: row.number,
+        title: row.title,
+        state: row.state.to_ascii_lowercase(),
+        html_url: row.url,
+        body: row.body,
+        user: crate::github::collaboration::IssueAuthor {
+            login: row.author.login,
+            avatar_url: row.author.avatar_url,
+        },
+        head: crate::github::collaboration::PullRequestRef {
+            ref_name: row.head_ref_name,
+            sha: row.head_ref_oid,
+        },
+        base: crate::github::collaboration::PullRequestRef {
+            ref_name: row.base_ref_name,
+            sha: row.base_ref_oid,
+        },
+        draft: row.is_draft,
+        merged: row.merged_at.is_some(),
+    }).collect())
+}
+
+pub async fn create_github_issue(
+    repository: &str,
+    title: &str,
+    body: &str,
+) -> CoreResult<crate::github::collaboration::CreatedIssue> {
+    validate_cli_repository(repository)?;
+    if title.trim().is_empty() || title.len() > 256 || title.contains('\0') || body.len() > 65_536 || body.contains('\0') {
+        return Err(CoreError::invalid("Enter a valid issue title and description."));
+    }
+    let (owner, name) = validate_cli_repository(repository)?;
+    let mut args = vec![
+        "api".into(), format!("repos/{owner}/{name}/issues"), "--method".into(), "POST".into(),
+        "--field".into(), format!("title={}", title.trim()),
+    ];
+    if !body.is_empty() {
+        args.extend(["--field".into(), format!("body={body}")]);
+    }
+    gh_json(&args, None).await
+}
+
+pub async fn create_github_pull_request(
+    repository: &str,
+    title: &str,
+    head: &str,
+    base: &str,
+    body: &str,
+    draft: bool,
+) -> CoreResult<crate::github::collaboration::CreatedPullRequest> {
+    validate_cli_repository(repository)?;
+    if title.trim().is_empty()
+        || title.len() > 256
+        || head.trim().is_empty()
+        || base.trim().is_empty()
+        || head.trim() == base.trim()
+        || head.contains(['\n', '\r', '\0'])
+        || base.contains(['\n', '\r', '\0'])
+        || body.len() > 65_536
+        || body.contains('\0')
+    {
+        return Err(CoreError::invalid("Enter a valid pull request title, branch pair and description."));
+    }
+    let (owner, name) = validate_cli_repository(repository)?;
+    let mut args = vec![
+        "api".into(), format!("repos/{owner}/{name}/pulls"), "--method".into(), "POST".into(),
+        "--field".into(), format!("title={}", title.trim()),
+        "--field".into(), format!("head={}", head.trim()),
+        "--field".into(), format!("base={}", base.trim()),
+        "--field".into(), format!("draft={draft}"),
+    ];
+    if !body.is_empty() {
+        args.extend(["--field".into(), format!("body={body}")]);
+    }
+    gh_json(&args, None).await
+}
+
+pub async fn list_github_owners() -> CoreResult<(crate::github::models::GitHubUser, Vec<crate::github::models::Owner>)> {
+    let user = current_user().await?.ok_or_else(|| {
+        CoreError::new(ErrorKind::Authentication, "GitHub CLI is not authenticated.")
+            .with_actions(["Run gh auth login in Terminal", "Return to Rama and refresh GitHub status"])
+    })?;
+    let args = vec![
+        "api".into(), "user/orgs".into(), "--paginate".into(), "--jq".into(), ".[].login".into(),
+    ];
+    let orgs = gh_output(&args, None).await?;
+    let mut owners = vec![crate::github::models::Owner {
+        login: user.login.clone(),
+        kind: crate::github::models::OwnerKind::User,
+    }];
+    owners.extend(orgs.lines().map(str::trim).filter(|line| !line.is_empty()).map(|login| {
+        crate::github::models::Owner {
+            login: login.to_string(),
+            kind: crate::github::models::OwnerKind::Organization,
+        }
+    }));
+    Ok((user, owners))
+}
+
+pub async fn create_github_repository(
+    owner: &str,
+    owner_is_org: bool,
+    name: &str,
+    private: bool,
+    description: Option<&str>,
+) -> CoreResult<crate::github::models::RepoResponse> {
+    if owner.is_empty()
+        || owner.len() > 39
+        || !owner.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        || owner.starts_with('-')
+        || owner.ends_with('-')
+        || name.trim() != name
+        || name.is_empty()
+        || name.len() > 100
+        || name == "."
+        || name == ".."
+        || name.to_ascii_lowercase().ends_with(".git")
+        || !name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+        || description.is_some_and(|value| value.len() > 350 || value.contains('\0'))
+    {
+        return Err(CoreError::invalid("Enter a valid GitHub owner, repository name and description."));
+    }
+    let endpoint = if owner_is_org { format!("orgs/{owner}/repos") } else { "user/repos".to_string() };
+    let mut args = vec![
+        "api".into(), endpoint, "--method".into(), "POST".into(),
+        "--field".into(), format!("name={name}"),
+        "--field".into(), format!("private={private}"),
+        "--field".into(), "auto_init=false".into(),
+    ];
+    if let Some(description) = description.filter(|value| !value.is_empty()) {
+        args.extend(["--field".into(), format!("description={description}")]);
+    }
+    gh_json(&args, None).await.map_err(|error| {
+        if error.kind == ErrorKind::Permission {
+            error.with_actions([
+                "Ask an organization owner whether members can create repositories",
+                "Choose your personal account instead",
+                "Check gh auth status in Terminal",
+            ])
+        } else {
+            error
+        }
+    })
+}
+
+/// Opens the selected repository in Terminal without invoking a shell.
+pub async fn open_terminal(repo_path: &Path) -> CoreResult<()> {
+    #[cfg(target_os = "macos")]
+    {
+        let output = tokio::process::Command::new("open")
+            .args(["-a", "Terminal"])
+            .arg(repo_path)
+            .output()
+            .await
+            .map_err(CoreError::from)?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err(CoreError::new(ErrorKind::Io, "Could not open Terminal for this repository.")
+                .with_details(redact(String::from_utf8_lossy(&output.stderr).trim())))
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = repo_path;
+        Err(CoreError::new(ErrorKind::NotAllowed, "Opening the native Terminal is supported by the macOS desktop build."))
+    }
 }
