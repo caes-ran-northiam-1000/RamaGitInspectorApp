@@ -8,8 +8,8 @@ mod events;
 mod state;
 
 use commands::{
-    advanced, branches, commits, environment, files, github, github_cli, health, history, journal, recovery,
-    remotes, repository, stashes, status, sync, tags, worktrees,
+    advanced, branches, commits, environment, files, github, github_cli, health, history, journal,
+    recovery, remotes, repository, stashes, status, sync, tags, worktrees,
 };
 use state::AppContext;
 use tauri::Manager;

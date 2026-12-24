@@ -11,8 +11,8 @@ use rama_core::github::collaboration::{
 use rama_core::github::models::{GitHubUser, Owner, RepoResponse};
 use rama_core::github_cli;
 use rama_core::migration::{self, MigrationPlan, RemoteStrategy, VerifyReport};
-use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 use tauri::{AppHandle, State};
 
 #[tauri::command]
@@ -159,14 +159,8 @@ pub async fn github_migrate(
         request.backup_previous,
     )
     .await?;
-    let plan = migration::plan(
-        &state.runner,
-        &path,
-        &url,
-        &request.strategy,
-        &request.refs,
-    )
-    .await?;
+    let plan =
+        migration::plan(&state.runner, &path, &url, &request.strategy, &request.refs).await?;
     let sink = |line: &str| events::progress(&app, &request.op_id, line);
     let pushed = migration::push_refs(
         &state.runner,

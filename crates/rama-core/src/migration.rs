@@ -98,7 +98,9 @@ pub async fn list_remote_refs(
 ) -> CoreResult<Vec<(String, String)>> {
     reject_option_like(url, "remote URL")?;
     crate::sync::validate_remote_url(url)?;
-    let out = runner.run(repo, &["ls-remote", "--refs", "--", url]).await?;
+    let out = runner
+        .run(repo, &["ls-remote", "--refs", "--", url])
+        .await?;
     Ok(out
         .stdout
         .lines()

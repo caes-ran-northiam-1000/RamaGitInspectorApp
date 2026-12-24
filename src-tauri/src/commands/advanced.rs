@@ -258,7 +258,8 @@ pub async fn unstage_hunk(
 ) -> CmdResult<()> {
     let repo_path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&repo_path).await;
-    let result = rama_core::partial::unstage_hunk(&state.runner, &repo_path, &path, hunk_index).await;
+    let result =
+        rama_core::partial::unstage_hunk(&state.runner, &repo_path, &path, hunk_index).await;
     events::repo_changed(&app, &repo);
     result
 }
@@ -274,7 +275,9 @@ pub async fn stage_line(
 ) -> CmdResult<()> {
     let repo_path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&repo_path).await;
-    let result = rama_core::partial::stage_line(&state.runner, &repo_path, &path, hunk_index, line_index).await;
+    let result =
+        rama_core::partial::stage_line(&state.runner, &repo_path, &path, hunk_index, line_index)
+            .await;
     events::repo_changed(&app, &repo);
     result
 }
@@ -290,7 +293,9 @@ pub async fn unstage_line(
 ) -> CmdResult<()> {
     let repo_path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&repo_path).await;
-    let result = rama_core::partial::unstage_line(&state.runner, &repo_path, &path, hunk_index, line_index).await;
+    let result =
+        rama_core::partial::unstage_line(&state.runner, &repo_path, &path, hunk_index, line_index)
+            .await;
     events::repo_changed(&app, &repo);
     result
 }
@@ -305,7 +310,8 @@ pub async fn discard_hunk(
 ) -> CmdResult<()> {
     let repo_path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&repo_path).await;
-    let result = rama_core::partial::discard_hunk(&state.runner, &repo_path, &path, hunk_index).await;
+    let result =
+        rama_core::partial::discard_hunk(&state.runner, &repo_path, &path, hunk_index).await;
     events::repo_changed(&app, &repo);
     result
 }

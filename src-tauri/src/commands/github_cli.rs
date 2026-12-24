@@ -3,12 +3,11 @@
 use super::CmdResult;
 use crate::events;
 use crate::state::AppContext;
-use rama_core::{branches, remotes, sync};
-use rama_core::runner::RunOptions;
 use rama_core::github_cli::{
-    self, AuthStatus, GhAccount, GhCliInfo, GhRepoInfo, GitHubWorkspaceState,
-    RemoteUrlInfo,
+    self, AuthStatus, GhAccount, GhCliInfo, GhRepoInfo, GitHubWorkspaceState, RemoteUrlInfo,
 };
+use rama_core::runner::RunOptions;
+use rama_core::{branches, remotes, sync};
 use serde::Deserialize;
 use tauri::{AppHandle, State};
 
@@ -79,21 +78,45 @@ pub async fn gh_set_git_config(
     let scope_flag = match request.scope.as_str() {
         "global" => "--global",
         "local" => "--local",
-        _ => return Err(rama_core::CoreError::invalid("Choose local or global Git configuration scope.")),
+        _ => {
+            return Err(rama_core::CoreError::invalid(
+                "Choose local or global Git configuration scope.",
+            ))
+        }
     };
 
     if let Some(name) = request.name {
-        if name.trim().is_empty() || name.len() > 256 || name.chars().any(|character| matches!(character, '\0' | '\n' | '\r')) {
-            return Err(rama_core::CoreError::invalid("Enter a valid Git author name."));
+        if name.trim().is_empty()
+            || name.len() > 256
+            || name
+                .chars()
+                .any(|character| matches!(character, '\0' | '\n' | '\r'))
+        {
+            return Err(rama_core::CoreError::invalid(
+                "Enter a valid Git author name.",
+            ));
         }
-        state.runner.run(&path, &["config", scope_flag, "user.name", &name]).await?;
+        state
+            .runner
+            .run(&path, &["config", scope_flag, "user.name", &name])
+            .await?;
     }
 
     if let Some(email) = request.email {
-        if email.trim().is_empty() || email.len() > 320 || email.chars().any(|character| matches!(character, '\0' | '\n' | '\r')) {
-            return Err(rama_core::CoreError::invalid("Enter a valid Git author email."));
+        if email.trim().is_empty()
+            || email.len() > 320
+            || email
+                .chars()
+                .any(|character| matches!(character, '\0' | '\n' | '\r'))
+        {
+            return Err(rama_core::CoreError::invalid(
+                "Enter a valid Git author email.",
+            ));
         }
-        state.runner.run(&path, &["config", scope_flag, "user.email", &email]).await?;
+        state
+            .runner
+            .run(&path, &["config", scope_flag, "user.email", &email])
+            .await?;
     }
 
     events::repo_changed(&app, &request.repo);
@@ -102,25 +125,15 @@ pub async fn gh_set_git_config(
 
 /// Check if a directory is a Git repository.
 #[tauri::command]
-pub async fn git_check_repo(
-    state: State<'_, AppContext>,
-    repo: String,
-) -> CmdResult<bool> {
+pub async fn git_check_repo(state: State<'_, AppContext>, repo: String) -> CmdResult<bool> {
     let path = state.authorize(&repo)?;
-    let result = state
-        .runner
-        .run(&path, &["rev-parse", "--git-dir"])
-        .await;
+    let result = state.runner.run(&path, &["rev-parse", "--git-dir"]).await;
     Ok(result.is_ok())
 }
 
 /// Initialize a Git repository.
 #[tauri::command]
-pub async fn git_init(
-    app: AppHandle,
-    state: State<'_, AppContext>,
-    repo: String,
-) -> CmdResult<()> {
+pub async fn git_init(app: AppHandle, state: State<'_, AppContext>, repo: String) -> CmdResult<()> {
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
     state.runner.run(&path, &["init"]).await?;
@@ -142,27 +155,40 @@ pub async fn git_create_gitignore(
     if template.is_empty() {
         return Ok(());
     }
-    if template.len() > 80 || !template.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')) {
-        return Err(rama_core::CoreError::invalid("Choose a supported .gitignore template name."));
+    if template.len() > 80
+        || !template
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+    {
+        return Err(rama_core::CoreError::invalid(
+            "Choose a supported .gitignore template name.",
+        ));
     }
 
     let gitignore_path = path.join(".gitignore");
     if gitignore_path.exists() {
-        return Err(rama_core::CoreError::invalid("A .gitignore file already exists. Review or merge it before replacing it."));
+        return Err(rama_core::CoreError::invalid(
+            "A .gitignore file already exists. Review or merge it before replacing it.",
+        ));
     }
 
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
         .build()
-        .map_err(|error| rama_core::CoreError::new(
-            rama_core::ErrorKind::Network,
-            "Could not initialize the template download client.",
-        ).with_details(error.to_string()))?;
-    let url = format!(
-        "https://raw.githubusercontent.com/github/gitignore/main/{template}.gitignore"
-    );
+        .map_err(|error| {
+            rama_core::CoreError::new(
+                rama_core::ErrorKind::Network,
+                "Could not initialize the template download client.",
+            )
+            .with_details(error.to_string())
+        })?;
+    let url =
+        format!("https://raw.githubusercontent.com/github/gitignore/main/{template}.gitignore");
     let response = client.get(url).send().await.map_err(|_| {
-        rama_core::CoreError::new(rama_core::ErrorKind::Network, "Could not download the .gitignore template.")
+        rama_core::CoreError::new(
+            rama_core::ErrorKind::Network,
+            "Could not download the .gitignore template.",
+        )
     })?;
     if !response.status().is_success() {
         return Err(rama_core::CoreError::new(
@@ -170,30 +196,51 @@ pub async fn git_create_gitignore(
             format!("The .gitignore template '{template}' was not found."),
         ));
     }
-    if response.content_length().is_some_and(|size| size > 512 * 1024) {
-        return Err(rama_core::CoreError::invalid("The downloaded template exceeds the 512 KiB safety limit."));
+    if response
+        .content_length()
+        .is_some_and(|size| size > 512 * 1024)
+    {
+        return Err(rama_core::CoreError::invalid(
+            "The downloaded template exceeds the 512 KiB safety limit.",
+        ));
     }
     let advertised_size = response.content_length().ok_or_else(|| {
-        rama_core::CoreError::new(rama_core::ErrorKind::Network, "The template server did not provide a bounded content length.")
+        rama_core::CoreError::new(
+            rama_core::ErrorKind::Network,
+            "The template server did not provide a bounded content length.",
+        )
     })?;
     if advertised_size > 512 * 1024 {
-        return Err(rama_core::CoreError::invalid("The downloaded template exceeds the 512 KiB safety limit."));
+        return Err(rama_core::CoreError::invalid(
+            "The downloaded template exceeds the 512 KiB safety limit.",
+        ));
     }
     let bytes = response.bytes().await.map_err(|_| {
-        rama_core::CoreError::new(rama_core::ErrorKind::Network, "Could not read the downloaded .gitignore template.")
+        rama_core::CoreError::new(
+            rama_core::ErrorKind::Network,
+            "Could not read the downloaded .gitignore template.",
+        )
     })?;
     if bytes.len() > 512 * 1024 || bytes.len() as u64 != advertised_size {
-        return Err(rama_core::CoreError::invalid("The downloaded template did not match its advertised size limit."));
+        return Err(rama_core::CoreError::invalid(
+            "The downloaded template did not match its advertised size limit.",
+        ));
     }
     let content = String::from_utf8(bytes.to_vec()).map_err(|_| {
         rama_core::CoreError::invalid("The downloaded .gitignore template is not valid UTF-8.")
     })?;
-    std::fs::OpenOptions::new().write(true).create_new(true).open(&gitignore_path)
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&gitignore_path)
         .and_then(|mut file| std::io::Write::write_all(&mut file, content.as_bytes()))
-        .map_err(|error| rama_core::CoreError::new(
-            rama_core::ErrorKind::Io,
-            "Could not create the .gitignore file without overwriting existing work.",
-        ).with_details(error.to_string()))?;
+        .map_err(|error| {
+            rama_core::CoreError::new(
+                rama_core::ErrorKind::Io,
+                "Could not create the .gitignore file without overwriting existing work.",
+            )
+            .with_details(error.to_string())
+        })?;
 
     events::repo_changed(&app, &repo);
     Ok(())
@@ -211,17 +258,32 @@ pub async fn git_create_readme(
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
 
-    if name.trim().is_empty() || name.len() > 256 || name.chars().any(|character| matches!(character, '\0' | '\n' | '\r')) || description.len() > 32_768 || description.contains('\0') {
-        return Err(rama_core::CoreError::invalid("Enter a valid project name and README description."));
+    if name.trim().is_empty()
+        || name.len() > 256
+        || name
+            .chars()
+            .any(|character| matches!(character, '\0' | '\n' | '\r'))
+        || description.len() > 32_768
+        || description.contains('\0')
+    {
+        return Err(rama_core::CoreError::invalid(
+            "Enter a valid project name and README description.",
+        ));
     }
     let readme_path = path.join("README.md");
     let content = format!("# {}\n\n{}", name.trim(), description);
-    std::fs::OpenOptions::new().write(true).create_new(true).open(&readme_path)
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&readme_path)
         .and_then(|mut file| std::io::Write::write_all(&mut file, content.as_bytes()))
-        .map_err(|error| rama_core::CoreError::new(
-            rama_core::ErrorKind::Io,
-            "Could not create README.md without overwriting existing work.",
-        ).with_details(error.to_string()))?;
+        .map_err(|error| {
+            rama_core::CoreError::new(
+                rama_core::ErrorKind::Io,
+                "Could not create README.md without overwriting existing work.",
+            )
+            .with_details(error.to_string())
+        })?;
 
     events::repo_changed(&app, &repo);
     Ok(())
@@ -241,15 +303,27 @@ pub async fn git_add_remote(
 
     remotes::validate_remote_name(&name)?;
     sync::validate_remote_url(&url)?;
-    let existing = state.runner.run_with(
-        &path,
-        &["remote", "get-url", &name],
-        RunOptions { allow_failure: true, ..Default::default() },
-    ).await?;
+    let existing = state
+        .runner
+        .run_with(
+            &path,
+            &["remote", "get-url", &name],
+            RunOptions {
+                allow_failure: true,
+                ..Default::default()
+            },
+        )
+        .await?;
     if existing.exit_code == 0 {
-        state.runner.run(&path, &["remote", "set-url", &name, &url]).await?;
+        state
+            .runner
+            .run(&path, &["remote", "set-url", &name, &url])
+            .await?;
     } else {
-        state.runner.run(&path, &["remote", "add", &name, &url]).await?;
+        state
+            .runner
+            .run(&path, &["remote", "add", &name, &url])
+            .await?;
     }
 
     events::repo_changed(&app, &repo);
@@ -280,13 +354,12 @@ pub async fn git_commit(
 ) -> CmdResult<()> {
     let path = state.authorize(&repo)?;
     if message.trim().is_empty() || message.len() > 72_000 || message.contains('\0') {
-        return Err(rama_core::CoreError::invalid("Enter a non-empty Git commit message (maximum 72,000 bytes)."));
+        return Err(rama_core::CoreError::invalid(
+            "Enter a non-empty Git commit message (maximum 72,000 bytes).",
+        ));
     }
     let _guard = state.locks.acquire(&path).await;
-    state
-        .runner
-        .run(&path, &["commit", "-m", &message])
-        .await?;
+    state.runner.run(&path, &["commit", "-m", &message]).await?;
     events::repo_changed(&app, &repo);
     Ok(())
 }
@@ -312,7 +385,8 @@ pub async fn git_push(
         None,
         None,
         Vec::new(),
-    ).await?;
+    )
+    .await?;
     events::repo_changed(&app, &repo);
     Ok(())
 }
@@ -346,19 +420,22 @@ pub async fn git_set_upstream(
     branches::reject_option_like(&branch, "branch")?;
     state
         .runner
-        .run(&path, &["branch", "--set-upstream-to", &format!("{}/{}", remote, branch)])
+        .run(
+            &path,
+            &[
+                "branch",
+                "--set-upstream-to",
+                &format!("{}/{}", remote, branch),
+            ],
+        )
         .await?;
     events::repo_changed(&app, &repo);
     Ok(())
 }
 
-
 /// Open the selected, authorized repository directory in the native Terminal.
 #[tauri::command]
-pub async fn gh_open_terminal(
-    state: State<'_, AppContext>,
-    repo: String,
-) -> CmdResult<()> {
+pub async fn gh_open_terminal(state: State<'_, AppContext>, repo: String) -> CmdResult<()> {
     let path = state.authorize(&repo)?;
     github_cli::open_terminal(&path).await
 }

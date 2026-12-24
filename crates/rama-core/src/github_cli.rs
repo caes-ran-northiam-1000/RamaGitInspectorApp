@@ -22,10 +22,7 @@ pub struct GhCliInfo {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum AuthStatus {
-    Authenticated {
-        username: String,
-        hostname: String,
-    },
+    Authenticated { username: String, hostname: String },
     NotAuthenticated,
     Expired,
     GhUnavailable,
@@ -95,9 +92,7 @@ pub struct GitHubWorkspaceState {
 
 /// Checks if GitHub CLI is installed and returns version information.
 pub async fn check_gh_cli() -> CoreResult<GhCliInfo> {
-    let result = std::process::Command::new("gh")
-        .arg("--version")
-        .output();
+    let result = std::process::Command::new("gh").arg("--version").output();
 
     match result {
         Ok(output) => {
@@ -108,14 +103,18 @@ pub async fn check_gh_cli() -> CoreResult<GhCliInfo> {
                 Ok(GhCliInfo {
                     installed: true,
                     version,
-                    executable_path: which::which("gh").ok().and_then(|p| p.to_str().map(String::from)),
+                    executable_path: which::which("gh")
+                        .ok()
+                        .and_then(|p| p.to_str().map(String::from)),
                     accessible: true,
                 })
             } else {
                 Ok(GhCliInfo {
                     installed: true,
                     version: None,
-                    executable_path: which::which("gh").ok().and_then(|p| p.to_str().map(String::from)),
+                    executable_path: which::which("gh")
+                        .ok()
+                        .and_then(|p| p.to_str().map(String::from)),
                     accessible: false,
                 })
             }
@@ -159,7 +158,10 @@ pub async fn get_auth_status() -> CoreResult<AuthStatus> {
                     let username = line
                         .split_once(" account ")
                         .map(|(_, rest)| rest.split_whitespace().next().unwrap_or(""))
-                        .or_else(|| line.split_once(" as ").map(|(_, rest)| rest.split_whitespace().next().unwrap_or("")))
+                        .or_else(|| {
+                            line.split_once(" as ")
+                                .map(|(_, rest)| rest.split_whitespace().next().unwrap_or(""))
+                        })
                         .unwrap_or("")
                         .trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_')
                         .to_string();
@@ -170,7 +172,9 @@ pub async fn get_auth_status() -> CoreResult<AuthStatus> {
                 Ok(AuthStatus::Unknown)
             } else if lower.contains("not logged in") || lower.contains("not logged into") {
                 Ok(AuthStatus::NotAuthenticated)
-            } else if lower.contains("token has expired") || lower.contains("authentication token has expired") {
+            } else if lower.contains("token has expired")
+                || lower.contains("authentication token has expired")
+            {
                 Ok(AuthStatus::Expired)
             } else if lower.contains("gh: command not found") {
                 Ok(AuthStatus::GhUnavailable)
@@ -200,7 +204,12 @@ pub async fn list_accounts() -> CoreResult<Vec<GhAccount>> {
 /// GitHub CLI. These field names are the ones supported by `gh repo view`.
 pub async fn get_repo_info(repo_path: &Path) -> CoreResult<Option<GhRepoInfo>> {
     let result = tokio::process::Command::new("gh")
-        .args(["repo", "view", "--json", "owner,name,nameWithOwner,visibility,defaultBranchRef,description,url,viewerPermission"])
+        .args([
+            "repo",
+            "view",
+            "--json",
+            "owner,name,nameWithOwner,visibility,defaultBranchRef,description,url,viewerPermission",
+        ])
         .current_dir(repo_path)
         .output()
         .await;
@@ -252,7 +261,10 @@ pub async fn get_repo_info(repo_path: &Path) -> CoreResult<Option<GhRepoInfo>> {
 }
 
 /// Gets ahead/behind counts for the current branch.
-pub async fn get_ahead_behind(runner: &GitRunner, repo_path: &Path) -> CoreResult<(Option<usize>, Option<usize>)> {
+pub async fn get_ahead_behind(
+    runner: &GitRunner,
+    repo_path: &Path,
+) -> CoreResult<(Option<usize>, Option<usize>)> {
     // Get current branch
     let branch_result = runner
         .run_with(
@@ -271,7 +283,11 @@ pub async fn get_ahead_behind(runner: &GitRunner, repo_path: &Path) -> CoreResul
     let upstream_result = runner
         .run_with(
             repo_path,
-            &["rev-parse", "--abbrev-ref", &format!("{}@{{u}}", current_branch)],
+            &[
+                "rev-parse",
+                "--abbrev-ref",
+                &format!("{}@{{u}}", current_branch),
+            ],
             RunOptions {
                 allow_failure: true,
                 ..Default::default()
@@ -289,7 +305,12 @@ pub async fn get_ahead_behind(runner: &GitRunner, repo_path: &Path) -> CoreResul
     let count_result = runner
         .run_with(
             repo_path,
-            &["rev-list", "--left-right", "--count", &format!("{}...{}", upstream, current_branch)],
+            &[
+                "rev-list",
+                "--left-right",
+                "--count",
+                &format!("{}...{}", upstream, current_branch),
+            ],
             RunOptions::default(),
         )
         .await?;
@@ -305,7 +326,10 @@ pub async fn get_ahead_behind(runner: &GitRunner, repo_path: &Path) -> CoreResul
 }
 
 /// Gets Git user configuration.
-pub async fn get_git_config(runner: &GitRunner, repo_path: &Path) -> CoreResult<(Option<String>, Option<String>, Option<String>)> {
+pub async fn get_git_config(
+    runner: &GitRunner,
+    repo_path: &Path,
+) -> CoreResult<(Option<String>, Option<String>, Option<String>)> {
     let name_result = runner
         .run_with(
             repo_path,
@@ -353,7 +377,9 @@ pub async fn get_git_config(runner: &GitRunner, repo_path: &Path) -> CoreResult<
 
     let config_source = if origin_result.exit_code == 0 {
         let origin = origin_result.stdout.lines().next();
-        origin.and_then(|line| line.split(':').next()).map(String::from)
+        origin
+            .and_then(|line| line.split(':').next())
+            .map(String::from)
     } else {
         None
     };
@@ -362,7 +388,10 @@ pub async fn get_git_config(runner: &GitRunner, repo_path: &Path) -> CoreResult<
 }
 
 /// Gets comprehensive GitHub workspace state.
-pub async fn get_workspace_state(runner: &GitRunner, repo_path: &Path) -> CoreResult<GitHubWorkspaceState> {
+pub async fn get_workspace_state(
+    runner: &GitRunner,
+    repo_path: &Path,
+) -> CoreResult<GitHubWorkspaceState> {
     let gh_cli = check_gh_cli().await?;
     let auth_status = get_auth_status().await;
     let accounts = list_accounts().await;
@@ -393,7 +422,11 @@ pub async fn get_workspace_state(runner: &GitRunner, repo_path: &Path) -> CoreRe
         .ok()
         .map(|r| {
             let branch = r.stdout.trim();
-            if branch == "HEAD" { None } else { Some(branch.to_string()) }
+            if branch == "HEAD" {
+                None
+            } else {
+                Some(branch.to_string())
+            }
         })
         .flatten();
 
@@ -412,7 +445,11 @@ pub async fn get_workspace_state(runner: &GitRunner, repo_path: &Path) -> CoreRe
             .ok()
             .and_then(|r| {
                 let upstream = r.stdout.trim();
-                if upstream.is_empty() || upstream.contains("unknown") { None } else { Some(upstream.to_string()) }
+                if upstream.is_empty() || upstream.contains("unknown") {
+                    None
+                } else {
+                    Some(upstream.to_string())
+                }
             })
     } else {
         None
@@ -422,7 +459,8 @@ pub async fn get_workspace_state(runner: &GitRunner, repo_path: &Path) -> CoreRe
     let (ahead_count, behind_count) = get_ahead_behind(runner, repo_path).await?;
 
     // Get Git config
-    let (git_user_name, git_user_email, git_config_source) = get_git_config(runner, repo_path).await?;
+    let (git_user_name, git_user_email, git_config_source) =
+        get_git_config(runner, repo_path).await?;
 
     Ok(GitHubWorkspaceState {
         gh_cli,
@@ -441,7 +479,6 @@ pub async fn get_workspace_state(runner: &GitRunner, repo_path: &Path) -> CoreRe
     })
 }
 
-
 // -----------------------------------------------------------------------------
 // GitHub collaboration through the user's local GitHub CLI authentication.
 // No Rama OAuth client, client ID, app secret or separately stored token is used.
@@ -455,28 +492,51 @@ async fn gh_output(args: &[String], cwd: Option<&Path>) -> CoreResult<String> {
     }
     let output = command.output().await.map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
-            CoreError::new(ErrorKind::NotAllowed, "GitHub CLI is not installed.")
-                .with_actions(["Install GitHub CLI (brew install gh)", "Run gh auth login in Terminal"])
+            CoreError::new(ErrorKind::NotAllowed, "GitHub CLI is not installed.").with_actions([
+                "Install GitHub CLI (brew install gh)",
+                "Run gh auth login in Terminal",
+            ])
         } else {
-            CoreError::new(ErrorKind::Io, "Could not start GitHub CLI.").with_details(error.to_string())
+            CoreError::new(ErrorKind::Io, "Could not start GitHub CLI.")
+                .with_details(error.to_string())
         }
     })?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let lower = stderr.to_ascii_lowercase();
-        let (kind, message) = if lower.contains("not logged in") || lower.contains("authentication required") {
-            (ErrorKind::Authentication, "GitHub CLI is not authenticated.")
-        } else if lower.contains("resource not accessible") || lower.contains("http 403") || lower.contains("forbidden") {
-            (ErrorKind::Permission, "GitHub denied this operation for the authenticated account.")
-        } else if lower.contains("rate limit") {
-            (ErrorKind::RateLimited, "GitHub is rate limiting requests right now.")
-        } else {
-            (ErrorKind::GitHubApi, "GitHub CLI could not complete the requested operation.")
-        };
+        let (kind, message) =
+            if lower.contains("not logged in") || lower.contains("authentication required") {
+                (
+                    ErrorKind::Authentication,
+                    "GitHub CLI is not authenticated.",
+                )
+            } else if lower.contains("resource not accessible")
+                || lower.contains("http 403")
+                || lower.contains("forbidden")
+            {
+                (
+                    ErrorKind::Permission,
+                    "GitHub denied this operation for the authenticated account.",
+                )
+            } else if lower.contains("rate limit") {
+                (
+                    ErrorKind::RateLimited,
+                    "GitHub is rate limiting requests right now.",
+                )
+            } else {
+                (
+                    ErrorKind::GitHubApi,
+                    "GitHub CLI could not complete the requested operation.",
+                )
+            };
         return Err(CoreError::new(kind, message)
             .with_details(redact(stderr.trim()))
-            .with_actions(["Run gh auth status in Terminal", "Check repository and organization permissions", "Retry the operation"]));
+            .with_actions([
+                "Run gh auth status in Terminal",
+                "Check repository and organization permissions",
+                "Retry the operation",
+            ]));
     }
 
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
@@ -485,29 +545,40 @@ async fn gh_output(args: &[String], cwd: Option<&Path>) -> CoreResult<String> {
 async fn gh_json<T: DeserializeOwned>(args: &[String], cwd: Option<&Path>) -> CoreResult<T> {
     let stdout = gh_output(args, cwd).await?;
     serde_json::from_str(&stdout).map_err(|error| {
-        CoreError::new(ErrorKind::GitHubApi, "GitHub CLI returned data the app could not understand.")
-            .with_details(error.to_string())
+        CoreError::new(
+            ErrorKind::GitHubApi,
+            "GitHub CLI returned data the app could not understand.",
+        )
+        .with_details(error.to_string())
     })
 }
 
 fn validate_cli_repository(repository: &str) -> CoreResult<(&str, &str)> {
     let Some((owner, name)) = repository.split_once('/') else {
-        return Err(CoreError::invalid("Choose a GitHub repository in owner/name format."));
+        return Err(CoreError::invalid(
+            "Choose a GitHub repository in owner/name format.",
+        ));
     };
     if owner.is_empty()
         || name.is_empty()
         || name.contains('/')
         || owner.len() > 39
         || name.len() > 100
-        || !owner.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-        || !name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+        || !owner
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        || !name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
         || owner.starts_with('-')
         || owner.ends_with('-')
         || name == "."
         || name == ".."
         || name.to_ascii_lowercase().ends_with(".git")
     {
-        return Err(CoreError::invalid("That GitHub repository identifier is not valid."));
+        return Err(CoreError::invalid(
+            "That GitHub repository identifier is not valid.",
+        ));
     }
     Ok((owner, name))
 }
@@ -518,7 +589,10 @@ pub async fn current_user() -> CoreResult<Option<crate::github::models::GitHubUs
             let args = vec!["api".to_string(), "user".to_string()];
             gh_json(&args, None).await.map(Some)
         }
-        AuthStatus::NotAuthenticated | AuthStatus::Expired | AuthStatus::GhUnavailable | AuthStatus::Unknown => Ok(None),
+        AuthStatus::NotAuthenticated
+        | AuthStatus::Expired
+        | AuthStatus::GhUnavailable
+        | AuthStatus::Unknown => Ok(None),
     }
 }
 
@@ -539,19 +613,27 @@ struct CliRepository {
     default_branch_ref: Option<CliBranchRef>,
 }
 
-pub async fn list_github_repositories() -> CoreResult<Vec<crate::github::collaboration::GitHubRepository>> {
+pub async fn list_github_repositories(
+) -> CoreResult<Vec<crate::github::collaboration::GitHubRepository>> {
     let args = vec![
-        "repo".into(), "list".into(), "--limit".into(), "1000".into(),
-        "--json".into(), "nameWithOwner,url,description,isPrivate,defaultBranchRef".into(),
+        "repo".into(),
+        "list".into(),
+        "--limit".into(),
+        "1000".into(),
+        "--json".into(),
+        "nameWithOwner,url,description,isPrivate,defaultBranchRef".into(),
     ];
     let rows: Vec<CliRepository> = gh_json(&args, None).await?;
-    Ok(rows.into_iter().map(|row| crate::github::collaboration::GitHubRepository {
-        full_name: row.full_name,
-        html_url: row.url,
-        description: row.description,
-        private: row.private,
-        default_branch: row.default_branch_ref.map(|branch| branch.name),
-    }).collect())
+    Ok(rows
+        .into_iter()
+        .map(|row| crate::github::collaboration::GitHubRepository {
+            full_name: row.full_name,
+            html_url: row.url,
+            description: row.description,
+            private: row.private,
+            default_branch: row.default_branch_ref.map(|branch| branch.name),
+        })
+        .collect())
 }
 
 #[derive(Deserialize)]
@@ -588,26 +670,40 @@ pub async fn list_github_issues(
         return Err(CoreError::invalid("Choose open, closed or all."));
     }
     let args = vec![
-        "issue".into(), "list".into(), "--repo".into(), repository.into(),
-        "--state".into(), state.into(), "--limit".into(), "100".into(),
-        "--json".into(), "number,title,state,url,body,author,labels".into(),
+        "issue".into(),
+        "list".into(),
+        "--repo".into(),
+        repository.into(),
+        "--state".into(),
+        state.into(),
+        "--limit".into(),
+        "100".into(),
+        "--json".into(),
+        "number,title,state,url,body,author,labels".into(),
     ];
     let rows: Vec<CliIssue> = gh_json(&args, None).await?;
-    Ok(rows.into_iter().map(|row| crate::github::collaboration::GitHubIssue {
-        number: row.number,
-        title: row.title,
-        state: row.state.to_ascii_lowercase(),
-        html_url: row.url,
-        body: row.body,
-        user: crate::github::collaboration::IssueAuthor {
-            login: row.author.login,
-            avatar_url: row.author.avatar_url,
-        },
-        labels: row.labels.into_iter().map(|label| crate::github::collaboration::IssueLabel {
-            name: label.name,
-            color: label.color,
-        }).collect(),
-    }).collect())
+    Ok(rows
+        .into_iter()
+        .map(|row| crate::github::collaboration::GitHubIssue {
+            number: row.number,
+            title: row.title,
+            state: row.state.to_ascii_lowercase(),
+            html_url: row.url,
+            body: row.body,
+            user: crate::github::collaboration::IssueAuthor {
+                login: row.author.login,
+                avatar_url: row.author.avatar_url,
+            },
+            labels: row
+                .labels
+                .into_iter()
+                .map(|label| crate::github::collaboration::IssueLabel {
+                    name: label.name,
+                    color: label.color,
+                })
+                .collect(),
+        })
+        .collect())
 }
 
 #[derive(Deserialize)]
@@ -646,27 +742,30 @@ pub async fn list_github_pull_requests(
         "--json".into(), "number,title,state,url,body,author,headRefName,headRefOid,baseRefName,baseRefOid,isDraft,mergedAt".into(),
     ];
     let rows: Vec<CliPullRequest> = gh_json(&args, None).await?;
-    Ok(rows.into_iter().map(|row| crate::github::collaboration::GitHubPullRequest {
-        number: row.number,
-        title: row.title,
-        state: row.state.to_ascii_lowercase(),
-        html_url: row.url,
-        body: row.body,
-        user: crate::github::collaboration::IssueAuthor {
-            login: row.author.login,
-            avatar_url: row.author.avatar_url,
-        },
-        head: crate::github::collaboration::PullRequestRef {
-            ref_name: row.head_ref_name,
-            sha: row.head_ref_oid,
-        },
-        base: crate::github::collaboration::PullRequestRef {
-            ref_name: row.base_ref_name,
-            sha: row.base_ref_oid,
-        },
-        draft: row.is_draft,
-        merged: row.merged_at.is_some(),
-    }).collect())
+    Ok(rows
+        .into_iter()
+        .map(|row| crate::github::collaboration::GitHubPullRequest {
+            number: row.number,
+            title: row.title,
+            state: row.state.to_ascii_lowercase(),
+            html_url: row.url,
+            body: row.body,
+            user: crate::github::collaboration::IssueAuthor {
+                login: row.author.login,
+                avatar_url: row.author.avatar_url,
+            },
+            head: crate::github::collaboration::PullRequestRef {
+                ref_name: row.head_ref_name,
+                sha: row.head_ref_oid,
+            },
+            base: crate::github::collaboration::PullRequestRef {
+                ref_name: row.base_ref_name,
+                sha: row.base_ref_oid,
+            },
+            draft: row.is_draft,
+            merged: row.merged_at.is_some(),
+        })
+        .collect())
 }
 
 pub async fn create_github_issue(
@@ -675,13 +774,24 @@ pub async fn create_github_issue(
     body: &str,
 ) -> CoreResult<crate::github::collaboration::CreatedIssue> {
     validate_cli_repository(repository)?;
-    if title.trim().is_empty() || title.len() > 256 || title.contains('\0') || body.len() > 65_536 || body.contains('\0') {
-        return Err(CoreError::invalid("Enter a valid issue title and description."));
+    if title.trim().is_empty()
+        || title.len() > 256
+        || title.contains('\0')
+        || body.len() > 65_536
+        || body.contains('\0')
+    {
+        return Err(CoreError::invalid(
+            "Enter a valid issue title and description.",
+        ));
     }
     let (owner, name) = validate_cli_repository(repository)?;
     let mut args = vec![
-        "api".into(), format!("repos/{owner}/{name}/issues"), "--method".into(), "POST".into(),
-        "--field".into(), format!("title={}", title.trim()),
+        "api".into(),
+        format!("repos/{owner}/{name}/issues"),
+        "--method".into(),
+        "POST".into(),
+        "--field".into(),
+        format!("title={}", title.trim()),
     ];
     if !body.is_empty() {
         args.extend(["--field".into(), format!("body={body}")]);
@@ -703,20 +813,33 @@ pub async fn create_github_pull_request(
         || head.trim().is_empty()
         || base.trim().is_empty()
         || head.trim() == base.trim()
-        || head.chars().any(|character| matches!(character, '\n' | '\r' | '\0'))
-        || base.chars().any(|character| matches!(character, '\n' | '\r' | '\0'))
+        || head
+            .chars()
+            .any(|character| matches!(character, '\n' | '\r' | '\0'))
+        || base
+            .chars()
+            .any(|character| matches!(character, '\n' | '\r' | '\0'))
         || body.len() > 65_536
         || body.contains('\0')
     {
-        return Err(CoreError::invalid("Enter a valid pull request title, branch pair and description."));
+        return Err(CoreError::invalid(
+            "Enter a valid pull request title, branch pair and description.",
+        ));
     }
     let (owner, name) = validate_cli_repository(repository)?;
     let mut args = vec![
-        "api".into(), format!("repos/{owner}/{name}/pulls"), "--method".into(), "POST".into(),
-        "--field".into(), format!("title={}", title.trim()),
-        "--field".into(), format!("head={}", head.trim()),
-        "--field".into(), format!("base={}", base.trim()),
-        "--field".into(), format!("draft={draft}"),
+        "api".into(),
+        format!("repos/{owner}/{name}/pulls"),
+        "--method".into(),
+        "POST".into(),
+        "--field".into(),
+        format!("title={}", title.trim()),
+        "--field".into(),
+        format!("head={}", head.trim()),
+        "--field".into(),
+        format!("base={}", base.trim()),
+        "--field".into(),
+        format!("draft={draft}"),
     ];
     if !body.is_empty() {
         args.extend(["--field".into(), format!("body={body}")]);
@@ -724,25 +847,41 @@ pub async fn create_github_pull_request(
     gh_json(&args, None).await
 }
 
-pub async fn list_github_owners() -> CoreResult<(crate::github::models::GitHubUser, Vec<crate::github::models::Owner>)> {
+pub async fn list_github_owners() -> CoreResult<(
+    crate::github::models::GitHubUser,
+    Vec<crate::github::models::Owner>,
+)> {
     let user = current_user().await?.ok_or_else(|| {
-        CoreError::new(ErrorKind::Authentication, "GitHub CLI is not authenticated.")
-            .with_actions(["Run gh auth login in Terminal", "Return to Rama and refresh GitHub status"])
+        CoreError::new(
+            ErrorKind::Authentication,
+            "GitHub CLI is not authenticated.",
+        )
+        .with_actions([
+            "Run gh auth login in Terminal",
+            "Return to Rama and refresh GitHub status",
+        ])
     })?;
     let args = vec![
-        "api".into(), "user/orgs".into(), "--paginate".into(), "--jq".into(), ".[].login".into(),
+        "api".into(),
+        "user/orgs".into(),
+        "--paginate".into(),
+        "--jq".into(),
+        ".[].login".into(),
     ];
     let orgs = gh_output(&args, None).await?;
     let mut owners = vec![crate::github::models::Owner {
         login: user.login.clone(),
         kind: crate::github::models::OwnerKind::User,
     }];
-    owners.extend(orgs.lines().map(str::trim).filter(|line| !line.is_empty()).map(|login| {
-        crate::github::models::Owner {
-            login: login.to_string(),
-            kind: crate::github::models::OwnerKind::Organization,
-        }
-    }));
+    owners.extend(
+        orgs.lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .map(|login| crate::github::models::Owner {
+                login: login.to_string(),
+                kind: crate::github::models::OwnerKind::Organization,
+            }),
+    );
     Ok((user, owners))
 }
 
@@ -755,7 +894,9 @@ pub async fn create_github_repository(
 ) -> CoreResult<crate::github::models::RepoResponse> {
     if owner.is_empty()
         || owner.len() > 39
-        || !owner.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        || !owner
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
         || owner.starts_with('-')
         || owner.ends_with('-')
         || name.trim() != name
@@ -764,17 +905,31 @@ pub async fn create_github_repository(
         || name == "."
         || name == ".."
         || name.to_ascii_lowercase().ends_with(".git")
-        || !name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+        || !name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
         || description.is_some_and(|value| value.len() > 350 || value.contains('\0'))
     {
-        return Err(CoreError::invalid("Enter a valid GitHub owner, repository name and description."));
+        return Err(CoreError::invalid(
+            "Enter a valid GitHub owner, repository name and description.",
+        ));
     }
-    let endpoint = if owner_is_org { format!("orgs/{owner}/repos") } else { "user/repos".to_string() };
+    let endpoint = if owner_is_org {
+        format!("orgs/{owner}/repos")
+    } else {
+        "user/repos".to_string()
+    };
     let mut args = vec![
-        "api".into(), endpoint, "--method".into(), "POST".into(),
-        "--field".into(), format!("name={name}"),
-        "--field".into(), format!("private={private}"),
-        "--field".into(), "auto_init=false".into(),
+        "api".into(),
+        endpoint,
+        "--method".into(),
+        "POST".into(),
+        "--field".into(),
+        format!("name={name}"),
+        "--field".into(),
+        format!("private={private}"),
+        "--field".into(),
+        "auto_init=false".into(),
     ];
     if let Some(description) = description.filter(|value| !value.is_empty()) {
         args.extend(["--field".into(), format!("description={description}")]);
@@ -805,13 +960,19 @@ pub async fn open_terminal(repo_path: &Path) -> CoreResult<()> {
         if output.status.success() {
             Ok(())
         } else {
-            Err(CoreError::new(ErrorKind::Io, "Could not open Terminal for this repository.")
-                .with_details(redact(String::from_utf8_lossy(&output.stderr).trim())))
+            Err(CoreError::new(
+                ErrorKind::Io,
+                "Could not open Terminal for this repository.",
+            )
+            .with_details(redact(String::from_utf8_lossy(&output.stderr).trim())))
         }
     }
     #[cfg(not(target_os = "macos"))]
     {
         let _ = repo_path;
-        Err(CoreError::new(ErrorKind::NotAllowed, "Opening the native Terminal is supported by the macOS desktop build."))
+        Err(CoreError::new(
+            ErrorKind::NotAllowed,
+            "Opening the native Terminal is supported by the macOS desktop build.",
+        ))
     }
 }
