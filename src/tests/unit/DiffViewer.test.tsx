@@ -29,7 +29,7 @@ const files: FileDiff[] = [{
 
 describe("DiffViewer layouts", () => {
   it("switches between unified and aligned side-by-side views", () => {
-    render(<DiffViewer files={files} />);
+    render(<DiffViewer files={files} expandedFiles={new Set(["src/example.ts"])} expandedHunks={new Set(["src/example.ts:0"])} />);
     expect(screen.getByText("const value = 2;")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Side by side" }));
     expect(screen.getByText("Previous")).toBeInTheDocument();
@@ -42,7 +42,7 @@ describe("DiffViewer layouts", () => {
 describe("DiffViewer line staging", () => {
   it("passes only the selected changed-line indices to the backend action", async () => {
     const onApply = vi.fn();
-    render(<DiffViewer files={files} lineAction={{ label: "Stage selected lines", unstage: false, onApply }} />);
+    render(<DiffViewer files={files} expandedFiles={new Set(["src/example.ts"])} expandedHunks={new Set(["src/example.ts:0"])} lineAction={{ label: "Stage selected lines", unstage: false, onApply }} />);
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Select removed line const value = 2;" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select added line const value = 3;" }));

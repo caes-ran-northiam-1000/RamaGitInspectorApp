@@ -8,9 +8,6 @@ import { useSelectionStore } from "../../stores/selectionStore";
 
 vi.mock("../../services/git-api/github", () => ({
   githubAccount: () => Promise.resolve(null),
-  signInStart: () => Promise.resolve(null),
-  signInPoll: () => Promise.resolve({ status: "pending" }),
-  signOut: () => Promise.resolve(),
   githubRepositories: () => Promise.resolve([]),
   githubIssues: () => Promise.resolve([]),
   githubPullRequests: () => Promise.resolve([]),
@@ -53,16 +50,17 @@ afterEach(() => {
 });
 
 describe("Wave D accessibility", () => {
-  it("GitHub sign-in landing page has no axe violations", async () => {
+  it("local GitHub CLI authentication landing page has no axe violations", async () => {
     const { container } = render(wrap(<GitHubPanel />));
-    expect(await screen.findByRole("heading", { name: "Connect your GitHub account" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "GitHub Collaboration" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Authenticate locally in Terminal" })).toBeTruthy();
     expect(await violations(container)).toEqual([]);
   });
 
   it("repository health report has no axe violations", async () => {
     useSelectionStore.getState().setRepo("/tmp/rama-health-fixture", "fixture");
     const { container } = render(wrap(<HealthPanel />));
-    expect(await screen.findByRole("heading", { name: "Repository health and security" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Repository Health & Security" })).toBeTruthy();
     expect(await violations(container)).toEqual([]);
   });
 });

@@ -5,17 +5,17 @@ test("GitHub collaboration lists work items and creates an issue", async ({ app 
   await app.getByRole("button", { name: "Inspect" }).click();
   await app.getByRole("button", { name: "GitHub" }).click();
 
-  await expect(app.getByRole("heading", { name: "GitHub collaboration" })).toBeVisible();
+  await expect(app.getByRole("heading", { name: "GitHub Collaboration" })).toBeVisible();
   await expect(app.getByLabel("Repository")).toHaveValue("octo/demo");
-  await expect(app.getByText("#7 · Example issue")).toBeVisible();
+  await expect(app.getByText("#7 Example issue")).toBeVisible();
 
-  await app.getByLabel("New issue title").fill("A test issue");
-  await app.getByLabel("Description").fill("Created from the GitHub workspace.");
+  await app.getByLabel("Issue title").fill("A test issue");
+  await app.getByLabel("Issue description").fill("Created from the GitHub workspace.");
   await app.getByRole("button", { name: "Create issue" }).click();
   await expect(app.getByText("Created issue #9.")).toBeVisible();
 
   await app.getByRole("button", { name: "Pull requests" }).click();
-  await expect(app.getByText("#8 · Example pull request")).toBeVisible();
+  await expect(app.getByText("#8 Example pull request")).toBeVisible();
   await app.getByLabel("Pull request title").fill("A test pull request");
   await app.getByLabel("Head branch").fill("feature/test");
   await app.getByLabel("Base branch").fill("main");

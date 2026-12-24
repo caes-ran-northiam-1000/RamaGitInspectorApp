@@ -217,11 +217,11 @@ export function GitHubPanel() {
                   <h4>Create issue</h4>
                   <label className="form-field">
                     <span>Title</span>
-                    <input value={issueTitle} onChange={(event) => setIssueTitle(event.target.value)} maxLength={256} required />
+                    <input aria-label="Issue title" value={issueTitle} onChange={(event) => setIssueTitle(event.target.value)} maxLength={256} required />
                   </label>
                   <label className="form-field">
                     <span>Description</span>
-                    <textarea value={issueBody} onChange={(event) => setIssueBody(event.target.value)} rows={3} />
+                    <textarea aria-label="Issue description" value={issueBody} onChange={(event) => setIssueBody(event.target.value)} rows={3} />
                   </label>
                   <button className="primary" disabled={!issueTitle.trim()}>Create issue</button>
                 </form>
@@ -230,21 +230,21 @@ export function GitHubPanel() {
                   <h4>Create pull request</h4>
                   <label className="form-field">
                     <span>Title</span>
-                    <input value={prTitle} onChange={(event) => setPrTitle(event.target.value)} maxLength={256} required />
+                    <input aria-label="Pull request title" value={prTitle} onChange={(event) => setPrTitle(event.target.value)} maxLength={256} required />
                   </label>
                   <div className="form-row">
                     <label className="form-field">
                       <span>Head branch (must be pushed)</span>
-                      <input value={prHead} onChange={(event) => setPrHead(event.target.value)} required />
+                      <input aria-label="Head branch" value={prHead} onChange={(event) => setPrHead(event.target.value)} required />
                     </label>
                     <label className="form-field">
                       <span>Base branch</span>
-                      <input value={prBase} onChange={(event) => setPrBase(event.target.value)} required />
+                      <input aria-label="Base branch" value={prBase} onChange={(event) => setPrBase(event.target.value)} required />
                     </label>
                   </div>
                   <label className="form-field">
                     <span>Description</span>
-                    <textarea value={prBody} onChange={(event) => setPrBody(event.target.value)} rows={3} />
+                    <textarea aria-label="Pull request description" value={prBody} onChange={(event) => setPrBody(event.target.value)} rows={3} />
                   </label>
                   <label className="check-field">
                     <input type="checkbox" checked={draft} onChange={(event) => setDraft(event.target.checked)} />
