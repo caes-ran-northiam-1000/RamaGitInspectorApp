@@ -258,8 +258,9 @@ function PushContent({ branch, remotes, localBranches, selectedRemote, setSelect
       </div>
       {!hasUpstream && <div className="sync-warning-card"><div className="sync-warning-content"><div className="sync-warning-title">First push</div><div className="sync-warning-text">Rama configures an upstream as part of the first push.</div></div></div>}
       <button className="sync-primary-button" onClick={onPush} disabled={!branch?.head || remotes.length === 0}>Push now</button>
-      <button className="sync-force-push-button" onClick={onForcePush} disabled={!branch?.head || remotes.length === 0}>Force push with lease…</button>
-      <p className="muted small">Force push is available only through the protected lease workflow, which backs up the remote tip and requires confirmation.</p>
+      <button className="sync-force-push-button" onClick={onForcePush} disabled={!branch?.head || remotes.length === 0 || Boolean(selectedBranch)}>Force push checked-out branch with lease…</button>
+      {selectedBranch && <p className="muted small">Force push targets the currently checked-out branch. Clear the alternate push target or check out that branch before using the lease workflow.</p>}
+      <p className="muted small">Force push uses the protected lease workflow, which backs up the remote tip and requires confirmation.</p>
     </div>
   );
 }
