@@ -82,7 +82,7 @@ function BranchManager({ repo }: { repo: string }) {
   const [mergeStrategy, setMergeStrategy] = useState<"merge" | "squash" | "rebase">("merge");
   const [bringOpen, setBringOpen] = useState(false);
   const [bringTarget, setBringTarget] = useState<string | null>(null);
-  const [bringSource, setBringSource] = useState<string | null>(null);
+  const [bringSources, setBringSources] = useState<Set<string>>(new Set());
 
   const local = branches.data?.filter((branch) => !branch.is_remote) ?? [];
   const remoteBranches = branches.data?.filter((branch) => branch.is_remote) ?? [];
@@ -251,20 +251,25 @@ function BranchManager({ repo }: { repo: string }) {
     });
   };
 
-  const handleBring = async (source: string, target: string) => {
-    const sourceBranch = branches.data?.find((b) => b.full_name === source || b.name === source);
+  const handleBring = async (sources: Set<string>, target: string) => {
     const targetBranch = branches.data?.find((b) => b.full_name === target || b.name === target);
-    if (!sourceBranch || !targetBranch) return;
+    if (!targetBranch || sources.size === 0) return;
     
-    // If source is a remote branch, we need to fetch it first
-    if (sourceBranch.is_remote) {
-      const remoteName = sourceBranch.full_name.split('/')[2];
-      await operation("Fetch", (opId) => fetchRemote(repo, remoteName, false, opId));
+    const sourceBranches = Array.from(sources).map(s => branches.data?.find((b) => b.full_name === s || b.name === s)).filter(Boolean);
+    
+    // Fetch any remote branches first
+    for (const sourceBranch of sourceBranches) {
+      if (sourceBranch?.is_remote) {
+        const remoteName = sourceBranch.full_name.split('/')[2];
+        await operation("Fetch", (opId) => fetchRemote(repo, remoteName, false, opId));
+      }
     }
     
+    const branchNames = sourceBranches.map(b => b?.name).join(", ");
+    
     confirm({
-      title: `Bring changes from ${sourceBranch.name} to ${targetBranch.name}?`,
-      description: `This will switch to ${targetBranch.name} and merge ${sourceBranch.name} into it. The full history will be preserved.`,
+      title: `Bring changes from ${branchNames} to ${targetBranch.name}?`,
+      description: `This will switch to ${targetBranch.name} and merge ${sources.size} branch${sources.size > 1 ? 'es' : ''} into it one by one. The full history will be preserved.`,
       confirmLabel: "Bring Changes",
       destructive: false,
       onConfirm: async () => {
@@ -280,15 +285,21 @@ function BranchManager({ repo }: { repo: string }) {
               onConfirm: async () => {
                 await run(() => refs.saveStash(repo, "Auto-stash before bring", true));
                 await run(() => refs.checkoutBranch(repo, targetBranch.name, false));
-                const branchToMerge = sourceBranch.is_remote 
-                  ? sourceBranch.full_name.replace("refs/remotes/", "")
-                  : sourceBranch.name;
-                await run(() => refs.mergeBranch(repo, branchToMerge, undefined));
+                
+                // Merge each source branch
+                for (const sourceBranch of sourceBranches) {
+                  if (!sourceBranch) continue;
+                  const branchToMerge = sourceBranch.is_remote 
+                    ? sourceBranch.full_name.replace("refs/remotes/", "")
+                    : sourceBranch.name;
+                  await run(() => refs.mergeBranch(repo, branchToMerge, undefined));
+                }
+                
                 await queryClient.invalidateQueries({ queryKey: [repo, "branches"] });
                 await queryClient.invalidateQueries({ queryKey: repoKey(repo, "local-comparisons", expandedBranch ?? "") });
                 setBringOpen(false);
                 setBringTarget(null);
-                setBringSource(null);
+                setBringSources(new Set());
               },
             });
             return;
@@ -296,15 +307,20 @@ function BranchManager({ repo }: { repo: string }) {
           await run(() => refs.checkoutBranch(repo, targetBranch.name, false));
         }
         
-        const branchToMerge = sourceBranch.is_remote 
-          ? sourceBranch.full_name.replace("refs/remotes/", "")
-          : sourceBranch.name;
-        await run(() => refs.mergeBranch(repo, branchToMerge, undefined));
+        // Merge each source branch
+        for (const sourceBranch of sourceBranches) {
+          if (!sourceBranch) continue;
+          const branchToMerge = sourceBranch.is_remote 
+            ? sourceBranch.full_name.replace("refs/remotes/", "")
+            : sourceBranch.name;
+          await run(() => refs.mergeBranch(repo, branchToMerge, undefined));
+        }
+        
         await queryClient.invalidateQueries({ queryKey: [repo, "branches"] });
         await queryClient.invalidateQueries({ queryKey: repoKey(repo, "local-comparisons", expandedBranch ?? "") });
         setBringOpen(false);
         setBringTarget(null);
-        setBringSource(null);
+        setBringSources(new Set());
       },
     });
   };
@@ -399,7 +415,7 @@ function BranchManager({ repo }: { repo: string }) {
                 {branch.upstream && <button onClick={() => handlePushBranch(branch.name)}>Push to upstream</button>}
                 {branch.upstream && <button onClick={() => handlePullBranch(branch.name)}>Pull from upstream</button>}
                 <button onClick={() => { setMergeSource(branch.name); setMergeTarget(currentBranch?.name || ""); }}>Merge</button>
-                <button className="bring-card-button" onClick={() => { setBringOpen(true); setBringTarget(branch.full_name); }}>Bring</button>
+                <button className="bring-card-button" onClick={() => { setBringOpen(true); setBringTarget(branch.full_name); setBringSources(new Set()); }}>Bring</button>
                 {!branch.is_current && <button className="danger" onClick={() => handleDeleteBranch(branch.name)}>Delete</button>}
               </div>
 
@@ -554,12 +570,12 @@ function BranchManager({ repo }: { repo: string }) {
               <div className="merge-icon">⤥</div>
               <div>
                 <h4>Bring Changes</h4>
-                <p className="muted">Select a branch to bring changes from into <strong>{bringTarget ? branches.data?.find(b => b.full_name === bringTarget)?.name : "selected branch"}</strong></p>
+                <p className="muted">Select multiple branches to bring changes from into <strong>{bringTarget ? branches.data?.find(b => b.full_name === bringTarget)?.name : "selected branch"}</strong></p>
               </div>
             </div>
 
             <div className="bring-over-section">
-              <label className="merge-field-label">Source Branch (bring changes from)</label>
+              <label className="merge-field-label">Source Branches (bring changes from) - Select multiple</label>
               <div className="bring-over-branch-list">
                 {branches.data?.filter((b) => b.full_name !== bringTarget).length === 0 && (
                   <p className="muted">No other branches available.</p>
@@ -567,10 +583,21 @@ function BranchManager({ repo }: { repo: string }) {
                 {branches.data?.filter((b) => b.full_name !== bringTarget).map((branch) => (
                   <button
                     key={branch.full_name}
-                    className={`bring-over-branch-item ${bringSource === branch.full_name ? "selected" : ""}`}
-                    onClick={() => setBringSource(branch.full_name)}
+                    className={`bring-over-branch-item ${bringSources.has(branch.full_name) ? "selected" : ""}`}
+                    onClick={() => {
+                      const newSources = new Set(bringSources);
+                      if (newSources.has(branch.full_name)) {
+                        newSources.delete(branch.full_name);
+                      } else {
+                        newSources.add(branch.full_name);
+                      }
+                      setBringSources(newSources);
+                    }}
                   >
                     <div className="bring-over-branch-info">
+                      <div className="bring-over-checkbox">
+                        {bringSources.has(branch.full_name) && <span>✓</span>}
+                      </div>
                       <strong>{branch.name}</strong>
                       <span className={`badge ${branch.is_remote ? "badge-muted" : "badge-accent"}`}>
                         {branch.is_remote ? "Remote" : "Local"}
@@ -581,18 +608,18 @@ function BranchManager({ repo }: { repo: string }) {
                 ))}
               </div>
               <p className="muted small" style={{ marginTop: "12px" }}>
-                Target: <strong>{bringTarget ? branches.data?.find(b => b.full_name === bringTarget)?.name : "None"}</strong> · Source: <strong>{bringSource ? branches.data?.find(b => b.full_name === bringSource)?.name : "None"}</strong>
+                Target: <strong>{bringTarget ? branches.data?.find(b => b.full_name === bringTarget)?.name : "None"}</strong> · Selected: <strong>{bringSources.size} branch{bringSources.size !== 1 ? 'es' : ''}</strong>
               </p>
             </div>
 
             <div className="merge-dialog-actions">
-              <button className="merge-cancel-button" onClick={() => { setBringOpen(false); setBringTarget(null); setBringSource(null); }}>Cancel</button>
+              <button className="merge-cancel-button" onClick={() => { setBringOpen(false); setBringTarget(null); setBringSources(new Set()); }}>Cancel</button>
               <button 
                 className="merge-confirm-button" 
-                onClick={() => bringSource && bringTarget && handleBring(bringSource, bringTarget)}
-                disabled={!bringSource || !bringTarget}
+                onClick={() => bringSources.size > 0 && bringTarget && handleBring(bringSources, bringTarget)}
+                disabled={bringSources.size === 0 || !bringTarget}
               >
-                <span>Bring Changes</span>
+                <span>Bring Changes ({bringSources.size})</span>
               </button>
             </div>
           </div>

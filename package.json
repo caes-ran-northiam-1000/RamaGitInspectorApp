@@ -30,7 +30,7 @@
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.7",
-    "@tauri-apps/api": "^2.1.1",
+    "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "2.9.0",
     "@tauri-apps/plugin-shell": "2.6.0",
     "react": "18.3.1",
@@ -41,6 +41,7 @@
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.0",
     "@tauri-apps/cli": "2.13.1",
+    "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "6.5.0",
     "@testing-library/react": "16.0.1",
     "@testing-library/user-event": "14.5.2",
