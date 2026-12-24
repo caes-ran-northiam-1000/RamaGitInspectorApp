@@ -61,7 +61,7 @@ pub async fn status(runner: &GitRunner, repo: &Path) -> CoreResult<BisectStatus>
         active,
         current_commit,
         log,
-        identified_commit,
+        bad_commit_anchor: identified_commit,
     })
 }
 
@@ -142,7 +142,6 @@ pub async fn reset(runner: &GitRunner, repo: &Path) -> CoreResult<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
 
     #[test]
     fn bisect_result_is_allowlisted() {

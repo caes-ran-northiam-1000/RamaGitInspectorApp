@@ -219,7 +219,6 @@ pub async fn remove(runner: &GitRunner, repo: &Path, id: &str) -> CoreResult<()>
 
 #[cfg(test)]
 mod tests {
-    use super::*;
 
     #[test]
     fn status_is_allowlisted() {
