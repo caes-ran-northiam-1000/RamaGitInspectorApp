@@ -87,6 +87,8 @@ pub async fn pull(
     runner: &GitRunner,
     repo: &Path,
     strategy: PullStrategy,
+    remote: Option<&str>,
+    branch: Option<&str>,
     op_id: Option<String>,
     progress: Option<ProgressFn<'_>>,
     env: Vec<(String, String)>,
@@ -96,10 +98,19 @@ pub async fn pull(
         PullStrategy::Merge => "--no-rebase",
         PullStrategy::Rebase => "--rebase",
     };
+    let mut args: Vec<&str> = vec!["pull", "--progress", strategy_flag];
+    if let Some(r) = remote {
+        reject_option_like(r, "remote")?;
+        args.push(r);
+        if let Some(b) = branch {
+            reject_option_like(b, "branch")?;
+            args.push(b);
+        }
+    }
     runner
         .run_with(
             repo,
-            &["pull", "--progress", strategy_flag],
+            &args,
             RunOptions {
                 op_id,
                 progress,

@@ -118,11 +118,48 @@ function BranchManager({ repo }: { repo: string }) {
   };
 
   const handlePull = async (strategy: "fast_forward_only" | "merge" | "rebase") => {
-    await operation("Pull", (opId) => pullBranch(repo, strategy, opId));
+    await operation("Pull", (opId) => pullBranch(repo, strategy, opId, undefined, undefined));
   };
 
   const handlePush = async () => {
     await operation("Push", (opId) => pushBranch(repo, "origin", null, false, opId));
+  };
+
+  const handlePushBranch = async (branchName: string) => {
+    const branch = local.find((b) => b.name === branchName);
+    if (!branch?.upstream) return;
+    const remote = branch.upstream.split('/')[0];
+    // Push the branch to its upstream without switching
+    await operation("Push", (opId) => pushBranch(repo, remote, branchName, false, opId));
+  };
+
+  const handlePullBranch = async (branchName: string) => {
+    const branch = local.find((b) => b.name === branchName);
+    if (!branch?.upstream) return;
+    const remote = branch.upstream.split('/')[0];
+    const remoteBranch = branch.upstream.split('/').slice(1).join('/');
+    
+    // Need to switch to the branch first to pull from its upstream
+    const wasCurrent = branch.is_current;
+    if (!wasCurrent) {
+      if (isDirty) {
+        confirm({
+          title: "Uncommitted changes",
+          description: "You have uncommitted changes. Choose an option:",
+          confirmLabel: "Stash and switch",
+          destructive: false,
+          onConfirm: async () => {
+            await run(() => refs.saveStash(repo, "Auto-stash before pull", true));
+            await run(() => refs.checkoutBranch(repo, branchName, false));
+            await operation("Pull", (opId) => pullBranch(repo, "fast_forward_only", opId, remote, remoteBranch));
+          },
+        });
+        return;
+      }
+      await run(() => refs.checkoutBranch(repo, branchName, false));
+    }
+    
+    await operation("Pull", (opId) => pullBranch(repo, "fast_forward_only", opId, remote, remoteBranch));
   };
 
   const handleSwitchBranch = async (branchName: string) => {
@@ -265,6 +302,8 @@ function BranchManager({ repo }: { repo: string }) {
                 {!branch.is_current && <button onClick={() => handleSwitchBranch(branch.name)}>Switch</button>}
                 <button onClick={() => { setRenaming(branch.name); setRenameValue(branch.name); }}>Rename</button>
                 <button onClick={() => { setUpstreamFor(branch.name); setUpstreamValue(branch.upstream ?? upstreamOptions[0] ?? ""); }}>Upstream</button>
+                {branch.upstream && <button onClick={() => handlePushBranch(branch.name)}>Push to upstream</button>}
+                {branch.upstream && <button onClick={() => handlePullBranch(branch.name)}>Pull from upstream</button>}
                 <button onClick={() => { setMergeSource(branch.name); }}>Merge</button>
                 {!branch.is_current && <button className="danger" onClick={() => handleDeleteBranch(branch.name)}>Delete</button>}
               </div>

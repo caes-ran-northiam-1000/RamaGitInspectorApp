@@ -144,15 +144,23 @@ pub async fn pull_branch(
     repo: String,
     strategy: PullStrategy,
     op_id: String,
+    remote: Option<String>,
+    branch: Option<String>,
 ) -> CmdResult<()> {
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
-    let env = askpass_env_for_upstream(&state, &path).await?;
+    let env = if let Some(ref remote_name) = remote {
+        askpass_env_for_remote(&state, &path, Some(remote_name)).await?
+    } else {
+        askpass_env_for_upstream(&state, &path).await?
+    };
     let sink = progress_sink(&app, op_id.clone());
     let result = sync::pull(
         &state.runner,
         &path,
         strategy,
+        remote.as_deref(),
+        branch.as_deref(),
         Some(op_id),
         Some(&sink),
         env,
