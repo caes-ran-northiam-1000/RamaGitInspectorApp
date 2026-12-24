@@ -13,6 +13,7 @@ import type {
   OAuthGitHubPullRequest,
   OAuthGitHubBranch,
   OAuthGitHubIssue,
+  OAuthGitHubCreatedIssue,
   OAuthGitHubWorkflowRun,
   OAuthGitHubMergeResult,
   Owner,
@@ -97,3 +98,11 @@ export const githubListWorkflowRuns = (owner: string, repo: string) =>
 export const githubCloneRepo = (
   cloneUrl: string, localTargetDir: string, name: string, depth: number | null, opId: string,
 ) => call<string>("github_clone_repo", { cloneUrl, localTargetDir, name, depth, opId });
+
+export const githubCreateIssue = (
+  owner: string,
+  repo: string,
+  title: string,
+  body: string,
+  labels: string[] = [],
+) => call<OAuthGitHubCreatedIssue>("github_create_issue", { owner, repo, title, body, labels });
