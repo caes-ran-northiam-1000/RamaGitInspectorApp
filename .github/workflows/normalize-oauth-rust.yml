@@ -1,0 +1,53 @@
+name: Normalize OAuth Rust and refresh lockfile
+
+on:
+  push:
+    branches: ["1000"]
+    paths:
+      - "Cargo.toml"
+      - "src-tauri/Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**/*.rs"
+      - "src-tauri/**/*.rs"
+      - ".github/workflows/normalize-oauth-rust.yml"
+      - "scripts/normalize-oauth-rust.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: normalize-oauth-rust-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  normalize:
+    name: Format Rust and resolve Cargo graph
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: true
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Format all workspace Rust
+        run: cargo fmt --all
+      - name: Resolve workspace lockfile, including macOS Keychain target
+        run: cargo metadata --format-version 1 > /dev/null
+      - name: Run portable Rust tests
+        run: cargo test -p rama-core --all-targets
+      - name: Commit generated formatting and dependency lock
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          if git diff --cached --quiet; then
+            echo "No formatting or Cargo lockfile changes were generated."
+          else
+            git commit -m "chore(rust): format OAuth service and refresh Cargo lockfile"
+            git push origin HEAD:refs/heads/1000
+          fi
