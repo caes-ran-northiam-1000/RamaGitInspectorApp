@@ -3,10 +3,10 @@
 use crate::error::{CoreError, CoreResult, ErrorKind};
 use crate::partial;
 use crate::runner::{GitRunner, RunOptions};
-use tempfile::Builder;
 use crate::safety;
 use serde::Serialize;
 use std::path::Path;
+use tempfile::Builder;
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct StashEntry {
@@ -167,19 +167,14 @@ pub async fn save_hunks(
     }
     let patch_bytes = partial::build_patch(file, hunk_indices)?.into_bytes();
 
-    let head = runner
-        .run(repo, &["rev-parse", "--verify", "HEAD"])
-        .await?;
+    let head = runner.run(repo, &["rev-parse", "--verify", "HEAD"]).await?;
     let head_oid = head.stdout.trim().to_string();
-    let index_tree = runner
-        .run(repo, &["write-tree"])
-        .await
-        .map_err(|error| {
-            error.with_actions([
-                "Resolve any unmerged index entries before stashing selected hunks",
-                "Use the whole-file stash action if the index is in an unusual state",
-            ])
-        })?;
+    let index_tree = runner.run(repo, &["write-tree"]).await.map_err(|error| {
+        error.with_actions([
+            "Resolve any unmerged index entries before stashing selected hunks",
+            "Use the whole-file stash action if the index is in an unusual state",
+        ])
+    })?;
     let index_tree_oid = index_tree.stdout.trim().to_string();
 
     let branch_result = runner
@@ -271,13 +266,7 @@ pub async fn save_hunks(
     runner
         .run_with(
             repo,
-            &[
-                "apply",
-                "--cached",
-                "--recount",
-                "--whitespace=nowarn",
-                "-",
-            ],
+            &["apply", "--cached", "--recount", "--whitespace=nowarn", "-"],
             RunOptions {
                 stdin: Some(patch_bytes.clone()),
                 env: temporary_env.clone(),
@@ -302,13 +291,7 @@ pub async fn save_hunks(
     runner
         .run_with(
             repo,
-            &[
-                "apply",
-                "--reverse",
-                "--check",
-                "--whitespace=nowarn",
-                "-",
-            ],
+            &["apply", "--reverse", "--check", "--whitespace=nowarn", "-"],
             RunOptions {
                 stdin: Some(patch_bytes.clone()),
                 ..Default::default()
