@@ -4,7 +4,6 @@
 //! this session. Commands receive a path from the frontend, and `authorize`
 //! refuses anything outside that allow-list.
 
-use rama_core::github::{KeyringTokenStore, TokenStore};
 use rama_core::locks::RepoLocks;
 use rama_core::recent::RecentStore;
 use rama_core::watch::RepoWatcher;
@@ -21,8 +20,6 @@ pub struct AppContext {
     pub journal: Arc<Journal>,
     pub locks: RepoLocks,
     pub recent: Mutex<RecentStore>,
-    pub token_store: Arc<dyn TokenStore>,
-    pub github_client_id: Option<String>,
     pub data_dir: PathBuf,
     allowed: Mutex<HashSet<PathBuf>>,
     pub watchers: Mutex<HashMap<PathBuf, RepoWatcher>>,
@@ -39,11 +36,6 @@ impl AppContext {
             journal,
             locks: RepoLocks::new(),
             recent: Mutex::new(RecentStore::load(data_dir.join("recent.json"))),
-            token_store: Arc::new(KeyringTokenStore::new()),
-            github_client_id: std::env::var("RAMA_GITHUB_CLIENT_ID")
-                .ok()
-                .or_else(|| option_env!("RAMA_GITHUB_CLIENT_ID").map(String::from))
-                .filter(|s| !s.trim().is_empty()),
             allowed: Mutex::new(HashSet::new()),
             watchers: Mutex::new(HashMap::new()),
             data_dir,

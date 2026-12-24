@@ -304,3 +304,14 @@ pub async fn git_set_upstream(
     events::repo_changed(&app, &repo);
     Ok(())
 }
+
+
+/// Open the selected, authorized repository directory in the native Terminal.
+#[tauri::command]
+pub async fn gh_open_terminal(
+    state: State<'_, AppContext>,
+    repo: String,
+) -> CmdResult<()> {
+    let path = state.authorize(&repo)?;
+    github_cli::open_terminal(&path).await
+}
