@@ -119,12 +119,10 @@ export function SyncPanel() {
 }
 
 function FetchContent({ 
-  repo, 
   remotes, 
   selectedRemote, 
   setSelectedRemote, 
-  onFetch, 
-  operation 
+  onFetch
 }: any) {
   const [fetchAll, setFetchAll] = useState(true);
 
@@ -196,14 +194,12 @@ function FetchContent({
 }
 
 function PullContent({ 
-  repo, 
   branch, 
   remoteName, 
   hasUpstream, 
   pullStrategy, 
   setPullStrategy, 
-  onPull, 
-  operation 
+  onPull
 }: any) {
   return (
     <div className="sync-section">
@@ -296,11 +292,9 @@ function PullContent({
 }
 
 function PushContent({ 
-  repo, 
   branch, 
   remotes, 
   localBranches, 
-  remoteBranches, 
   selectedRemote, 
   setSelectedRemote, 
   selectedBranch, 
@@ -309,8 +303,7 @@ function PushContent({
   forcePush, 
   setForcePush, 
   setUpstream, 
-  onPush, 
-  operation 
+  onPush
 }: any) {
   return (
     <div className="sync-section">

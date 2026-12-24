@@ -84,8 +84,5 @@ export const useLayoutStore = create<LayoutState>((set) => ({
     return { inspectorWidth };
   }),
   setSyncPanelOpen: (open) => set({ syncPanelOpen: open }),
-  setSyncPanelWidth: (width) => set((state) => {
-    const syncPanelWidth = Math.round(width);
-    return { syncPanelWidth };
-  }),
+  setSyncPanelWidth: (width) => set({ syncPanelWidth: Math.round(width) }),
 }));
