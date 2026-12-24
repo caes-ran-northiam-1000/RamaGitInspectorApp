@@ -17,7 +17,7 @@ const CLIENT_ID: &str = "Ov23lisfhYFjgHWWN0OO";
 const DEVICE_CODE_URL: &str = "https://github.com/login/device/code";
 const TOKEN_URL: &str = "https://github.com/login/oauth/access_token";
 const API_BASE: &str = "https://api.github.com";
-const DEVICE_SCOPE: &str = "repo read:user workflow";
+const DEVICE_SCOPE: &str = "repo read:user workflow offline_access";
 const API_VERSION: &str = "2022-11-28";
 
 fn http_client() -> CoreResult<Client> {
