@@ -103,7 +103,7 @@ GitHub still controls account, organization, SSO, repository and branch-protecti
 - Task-oriented worktree workspaces with a searchable board/list view, editable acceptance notes, priority, subtasks, optional GitHub issue links and a task lifecycle shared across linked worktrees.
 - A native Git bisect regression workspace with good/bad/skip decisions and investigation reset.
 - A local repository quality audit for dependency lockfiles, security policy, Actions workflow permissions, custom Git hooks and bounded recent-history credential-pattern exposure.
-- Base/ours/theirs selection in conflict resolution, and shared mutation locking across linked worktrees.
+- Base/ours/theirs selection in conflict resolution, and cross-process mutation locking across linked worktrees on Unix/macOS and Windows.
 
 ## Development quality checks
 

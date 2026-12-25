@@ -47,7 +47,7 @@ test("worktree task orchestrator creates, updates and removes a task workspace",
 
   await app.getByLabel("Task title").fill("Implement review dashboard");
   await app.getByLabel("Description / acceptance notes").fill("Add a review workspace with tests and documented acceptance criteria.");
-  await app.getByLabel("Priority", { exact: true }).selectOption("high");
+  await app.locator(".worktree-task-manager form select").first().selectOption("high");
   await app.locator(".worktree-task-manager").getByLabel("New branch").fill("feature/review-dashboard");
   await app.getByLabel("Worktree destination (absolute path)").fill("/mock/review-dashboard");
   await app.getByLabel("Related GitHub issue (optional)").fill("https://github.com/octo/demo/issues/7");

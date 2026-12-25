@@ -1602,19 +1602,33 @@ pub async fn download_workflow_artifact(
     const MAX_ARTIFACT_BYTES: u64 = 250 * 1024 * 1024;
     validate_owner_repo(owner, repo)?;
     if artifact_id == 0 || destination_path.trim().is_empty() || destination_path.len() > 4096 {
-        return Err(CoreError::invalid("Choose a valid artifact and save destination."));
+        return Err(CoreError::invalid(
+            "Choose a valid artifact and save destination.",
+        ));
     }
     let destination = PathBuf::from(destination_path);
-    if destination.extension().and_then(|value| value.to_str()).is_none_or(|value| !value.eq_ignore_ascii_case("zip")) {
-        return Err(CoreError::invalid("Save GitHub Actions artifacts as a .zip archive."));
+    if destination
+        .extension()
+        .and_then(|value| value.to_str())
+        .is_none_or(|value| !value.eq_ignore_ascii_case("zip"))
+    {
+        return Err(CoreError::invalid(
+            "Save GitHub Actions artifacts as a .zip archive.",
+        ));
     }
-    let parent = destination.parent().filter(|path| !path.as_os_str().is_empty())
+    let parent = destination
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
         .ok_or_else(|| CoreError::invalid("Choose a valid artifact destination folder."))?;
     let parent = std::fs::canonicalize(parent).map_err(|error| {
-        CoreError::new(ErrorKind::NotFound, "The artifact destination folder no longer exists.")
-            .with_details(error.to_string())
+        CoreError::new(
+            ErrorKind::NotFound,
+            "The artifact destination folder no longer exists.",
+        )
+        .with_details(error.to_string())
     })?;
-    let file_name = destination.file_name()
+    let file_name = destination
+        .file_name()
         .ok_or_else(|| CoreError::invalid("Choose a file name for the artifact."))?;
     let final_path = parent.join(file_name);
 
@@ -1628,20 +1642,33 @@ pub async fn download_workflow_artifact(
     .send()
     .await
     .map_err(|error| {
-        CoreError::new(ErrorKind::Network, "Could not download the GitHub Actions artifact.")
-            .with_details(error.to_string())
+        CoreError::new(
+            ErrorKind::Network,
+            "Could not download the GitHub Actions artifact.",
+        )
+        .with_details(error.to_string())
     })?;
     if !response.status().is_success() {
         let status = response.status();
         let body = response.text().await.unwrap_or_default();
         let message = serde_json::from_str::<Value>(&body)
             .ok()
-            .and_then(|value| value.get("message").and_then(Value::as_str).map(str::to_string))
+            .and_then(|value| {
+                value
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            })
             .unwrap_or_else(|| "GitHub rejected the artifact download.".to_string());
         return Err(api_error(status, &message));
     }
-    if response.content_length().is_some_and(|length| length > MAX_ARTIFACT_BYTES) {
-        return Err(CoreError::invalid("This artifact exceeds Rama's 250 MiB download safety limit."));
+    if response
+        .content_length()
+        .is_some_and(|length| length > MAX_ARTIFACT_BYTES)
+    {
+        return Err(CoreError::invalid(
+            "This artifact exceeds Rama's 250 MiB download safety limit.",
+        ));
     }
 
     let temp_path = parent.join(format!(".rama-artifact-{}.part", uuid::Uuid::new_v4()));
@@ -1652,8 +1679,11 @@ pub async fn download_workflow_artifact(
         .open(&temp_path)
         .await
         .map_err(|error| {
-            CoreError::new(ErrorKind::Io, "Could not create the temporary artifact file.")
-                .with_details(error.to_string())
+            CoreError::new(
+                ErrorKind::Io,
+                "Could not create the temporary artifact file.",
+            )
+            .with_details(error.to_string())
         })?;
     let mut downloaded = 0_u64;
     while let Some(chunk) = response.chunk().await.map_err(|error| {
@@ -1662,7 +1692,9 @@ pub async fn download_workflow_artifact(
     })? {
         downloaded = downloaded.saturating_add(chunk.len() as u64);
         if downloaded > MAX_ARTIFACT_BYTES {
-            return Err(CoreError::invalid("This artifact exceeds Rama's 250 MiB download safety limit."));
+            return Err(CoreError::invalid(
+                "This artifact exceeds Rama's 250 MiB download safety limit.",
+            ));
         }
         file.write_all(&chunk).await.map_err(|error| {
             CoreError::new(ErrorKind::Io, "Could not write the downloaded artifact.")
@@ -1678,10 +1710,15 @@ pub async fn download_workflow_artifact(
             .with_details(error.to_string())
     })?;
     drop(file);
-    tokio::fs::rename(&temp_path, &final_path).await.map_err(|error| {
-        CoreError::new(ErrorKind::Io, "Could not move the artifact into the selected location.")
+    tokio::fs::rename(&temp_path, &final_path)
+        .await
+        .map_err(|error| {
+            CoreError::new(
+                ErrorKind::Io,
+                "Could not move the artifact into the selected location.",
+            )
             .with_details(error.to_string())
-    })?;
+        })?;
     Ok(final_path.to_string_lossy().into_owned())
 }
 
@@ -1902,34 +1939,54 @@ async fn github_graphql_data(token: &str, query: &str, variables: Value) -> Core
         .send()
         .await
         .map_err(|error| {
-            CoreError::new(ErrorKind::Network, "Could not contact GitHub's GraphQL API.")
-                .with_details(error.to_string())
+            CoreError::new(
+                ErrorKind::Network,
+                "Could not contact GitHub's GraphQL API.",
+            )
+            .with_details(error.to_string())
         })?;
     let status = response.status();
     let body = response.text().await.unwrap_or_default();
     if !status.is_success() {
         let message = serde_json::from_str::<Value>(&body)
             .ok()
-            .and_then(|value| value.get("message").and_then(Value::as_str).map(str::to_string))
+            .and_then(|value| {
+                value
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            })
             .unwrap_or_else(|| "GitHub rejected the GraphQL request.".to_string());
         return Err(api_error(status, &message));
     }
     let value: Value = serde_json::from_str(&body).map_err(|error| {
-        CoreError::new(ErrorKind::GitHubApi, "GitHub returned unreadable GraphQL data.")
-            .with_details(error.to_string())
+        CoreError::new(
+            ErrorKind::GitHubApi,
+            "GitHub returned unreadable GraphQL data.",
+        )
+        .with_details(error.to_string())
     })?;
-    if let Some(errors) = value.get("errors").and_then(Value::as_array).filter(|rows| !rows.is_empty()) {
-        let messages = errors.iter()
+    if let Some(errors) = value
+        .get("errors")
+        .and_then(Value::as_array)
+        .filter(|rows| !rows.is_empty())
+    {
+        let messages = errors
+            .iter()
             .filter_map(|error| error.get("message").and_then(Value::as_str))
             .take(5)
             .collect::<Vec<_>>()
             .join("; ");
-        return Err(CoreError::new(ErrorKind::GitHubApi, "GitHub could not complete the review-thread operation.")
-            .with_details(messages));
+        return Err(CoreError::new(
+            ErrorKind::GitHubApi,
+            "GitHub could not complete the review-thread operation.",
+        )
+        .with_details(messages));
     }
-    value.get("data").cloned().ok_or_else(|| {
-        CoreError::new(ErrorKind::GitHubApi, "GitHub returned no GraphQL data.")
-    })
+    value
+        .get("data")
+        .cloned()
+        .ok_or_else(|| CoreError::new(ErrorKind::GitHubApi, "GitHub returned no GraphQL data."))
 }
 
 pub async fn list_pull_request_review_threads(
@@ -1972,32 +2029,42 @@ pub async fn list_pull_request_review_threads(
         let connection_value = data
             .pointer("/repository/pullRequest/reviewThreads")
             .cloned()
-            .ok_or_else(|| CoreError::new(
-                ErrorKind::NotFound,
-                "The pull request or its review-thread data could not be found.",
-            ))?;
-        let connection: GraphQLReviewThreadConnection =
-            serde_json::from_value(connection_value).map_err(|error| {
-                CoreError::new(ErrorKind::GitHubApi, "GitHub returned invalid review-thread data.")
-                    .with_details(error.to_string())
+            .ok_or_else(|| {
+                CoreError::new(
+                    ErrorKind::NotFound,
+                    "The pull request or its review-thread data could not be found.",
+                )
             })?;
-        rows.extend(connection.nodes.into_iter().map(|thread| GitHubReviewThread {
-            id: thread.id,
-            is_resolved: thread.is_resolved,
-            is_outdated: thread.is_outdated,
-            path: thread.path,
-            line: thread.line,
-            start_line: thread.start_line,
-            comments: thread.comments.nodes.into_iter().map(|comment| {
-                GitHubReviewThreadComment {
-                    id: comment.id,
-                    database_id: comment.database_id,
-                    body: comment.body,
-                    created_at: comment.created_at,
-                    url: comment.url,
-                    author_login: comment.author.map(|author| author.login),
-                }
-            }).collect(),
+        let connection: GraphQLReviewThreadConnection = serde_json::from_value(connection_value)
+            .map_err(|error| {
+                CoreError::new(
+                    ErrorKind::GitHubApi,
+                    "GitHub returned invalid review-thread data.",
+                )
+                .with_details(error.to_string())
+            })?;
+        rows.extend(connection.nodes.into_iter().map(|thread| {
+            GitHubReviewThread {
+                id: thread.id,
+                is_resolved: thread.is_resolved,
+                is_outdated: thread.is_outdated,
+                path: thread.path,
+                line: thread.line,
+                start_line: thread.start_line,
+                comments: thread
+                    .comments
+                    .nodes
+                    .into_iter()
+                    .map(|comment| GitHubReviewThreadComment {
+                        id: comment.id,
+                        database_id: comment.database_id,
+                        body: comment.body,
+                        created_at: comment.created_at,
+                        url: comment.url,
+                        author_login: comment.author.map(|author| author.login),
+                    })
+                    .collect(),
+            }
         }));
         if !connection.page_info.has_next_page {
             return Ok(rows);
@@ -2007,7 +2074,8 @@ pub async fn list_pull_request_review_threads(
             return Err(CoreError::new(
                 ErrorKind::InvalidInput,
                 "This pull request has more review threads than Rama will load in one request.",
-            ).with_actions(["Open the pull request on GitHub to inspect the full discussion"]));
+            )
+            .with_actions(["Open the pull request on GitHub to inspect the full discussion"]));
         }
     }
     Ok(rows)
@@ -2017,7 +2085,10 @@ pub async fn set_pull_request_review_thread_resolved(
     thread_id: &str,
     resolved: bool,
 ) -> CoreResult<GitHubReviewThreadResolution> {
-    if thread_id.trim().is_empty() || thread_id.len() > 300 || thread_id.chars().any(char::is_control) {
+    if thread_id.trim().is_empty()
+        || thread_id.len() > 300
+        || thread_id.chars().any(char::is_control)
+    {
         return Err(CoreError::invalid("Choose a valid GitHub review thread."));
     }
     let query = if resolved {
@@ -2041,11 +2112,20 @@ pub async fn set_pull_request_review_thread_resolved(
         "/unresolveReviewThread/thread"
     };
     let thread = data.pointer(path).ok_or_else(|| {
-        CoreError::new(ErrorKind::GitHubApi, "GitHub did not return the updated review thread.")
+        CoreError::new(
+            ErrorKind::GitHubApi,
+            "GitHub did not return the updated review thread.",
+        )
     })?;
-    let is_resolved = thread.get("isResolved").and_then(Value::as_bool).ok_or_else(|| {
-        CoreError::new(ErrorKind::GitHubApi, "GitHub returned an invalid review-thread state.")
-    })?;
+    let is_resolved = thread
+        .get("isResolved")
+        .and_then(Value::as_bool)
+        .ok_or_else(|| {
+            CoreError::new(
+                ErrorKind::GitHubApi,
+                "GitHub returned an invalid review-thread state.",
+            )
+        })?;
     Ok(GitHubReviewThreadResolution {
         thread_id: thread_id.to_string(),
         is_resolved,

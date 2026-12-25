@@ -1,7 +1,7 @@
 //! Git-common-directory write serialization shared by linked worktrees and
 //! multiple Rama processes.
 use std::collections::HashMap;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 use std::fs::OpenOptions;
 use std::fs::{self, File};
 #[cfg(unix)]
@@ -39,7 +39,61 @@ fn acquire_file_lock(common: &Path) -> Option<File> {
     let result = unsafe { flock(file.as_raw_fd(), LOCK_EX) };
     (result == 0).then_some(file)
 }
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn acquire_file_lock(common: &Path) -> Option<File> {
+    use std::ffi::c_void;
+    use std::os::windows::io::AsRawHandle;
+
+    const LOCKFILE_EXCLUSIVE_LOCK: u32 = 0x0000_0002;
+
+    #[repr(C)]
+    struct Overlapped {
+        internal: usize,
+        internal_high: usize,
+        offset: u32,
+        offset_high: u32,
+        event: *mut c_void,
+    }
+
+    #[link(name = "Kernel32")]
+    unsafe extern "system" {
+        fn LockFileEx(
+            file: *mut c_void,
+            flags: u32,
+            reserved: u32,
+            bytes_low: u32,
+            bytes_high: u32,
+            overlapped: *mut Overlapped,
+        ) -> i32;
+    }
+
+    let directory = common.join("rama");
+    fs::create_dir_all(&directory).ok()?;
+    let path = directory.join("mutation.lock");
+    let file = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(path)
+        .ok()?;
+    let mut overlapped: Overlapped = unsafe { std::mem::zeroed() };
+    // The file handle is synchronous, so LockFileEx waits until the byte-range
+    // lock is available. The retained File releases it when the guard drops.
+    let result = unsafe {
+        LockFileEx(
+            file.as_raw_handle() as *mut c_void,
+            LOCKFILE_EXCLUSIVE_LOCK,
+            0,
+            1,
+            0,
+            &mut overlapped,
+        )
+    };
+    (result != 0).then_some(file)
+}
+
+#[cfg(not(any(unix, windows)))]
 fn acquire_file_lock(_common: &Path) -> Option<File> {
     None
 }
@@ -80,6 +134,8 @@ impl RepoLocks {
             .unwrap_or(git_dir);
         fs::canonicalize(&common).unwrap_or(common)
     }
+    /// Serializes compound Git mutations by the common Git directory across
+    /// linked worktrees and separate Rama processes.
     pub async fn acquire(&self, repo: &Path) -> RepoLockGuard {
         let key = Self::common_git_dir(repo);
         let lock = {
@@ -103,7 +159,7 @@ impl RepoLocks {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::process::Command;
+    use std::process::{Command, Stdio};
     use std::time::Duration;
 
     #[tokio::test]
@@ -128,9 +184,25 @@ mod tests {
         let _second = locks.acquire(&path).await;
     }
 
-    #[cfg(unix)]
+    /// Child side of the cross-process locking test. It is a no-op during
+    /// ordinary test discovery and holds the advisory lock when spawned by
+    /// the parent test with the environment variables below.
     #[tokio::test]
-    async fn independent_lock_managers_coordinate_through_the_git_common_dir() {
+    async fn lock_child_process_holds_file_lock() {
+        let Ok(repo) = std::env::var("RAMA_LOCK_CHILD_REPO") else {
+            return;
+        };
+        if let Ok(marker) = std::env::var("RAMA_LOCK_CHILD_STARTED") {
+            fs::write(marker, b"started").unwrap();
+        }
+        let locks = RepoLocks::new();
+        let _guard = locks.acquire(Path::new(&repo)).await;
+        std::thread::sleep(Duration::from_millis(250));
+    }
+
+    #[cfg(any(unix, windows))]
+    #[tokio::test]
+    async fn independent_processes_coordinate_through_the_git_common_dir() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("repo");
         fs::create_dir_all(&root).unwrap();
@@ -140,20 +212,46 @@ mod tests {
             .status()
             .unwrap()
             .success());
-        let first_manager = RepoLocks::new();
-        let second_manager = RepoLocks::new();
-        let first = first_manager.acquire(&root).await;
-        let mut pending = tokio::spawn(async move { second_manager.acquire(&root).await });
-        assert!(
-            tokio::time::timeout(Duration::from_millis(75), &mut pending)
-                .await
-                .is_err()
-        );
-        drop(first);
-        let _second = tokio::time::timeout(Duration::from_secs(2), pending)
-            .await
-            .unwrap()
+
+        let manager = RepoLocks::new();
+        let first = manager.acquire(&root).await;
+        let marker = temp.path().join("child-started");
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "locks::tests::lock_child_process_holds_file_lock",
+                "--nocapture",
+            ])
+            .env("RAMA_LOCK_CHILD_REPO", &root)
+            .env("RAMA_LOCK_CHILD_STARTED", &marker)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
             .unwrap();
+
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while !marker.exists() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the lock child should start");
+        tokio::time::sleep(Duration::from_millis(75)).await;
+        assert!(
+            child.try_wait().unwrap().is_none(),
+            "a separate process must wait while the repository lock is held"
+        );
+
+        drop(first);
+        let status = tokio::time::timeout(
+            Duration::from_secs(5),
+            tokio::task::spawn_blocking(move || child.wait()),
+        )
+        .await
+        .expect("the child should finish after the lock is released")
+        .unwrap()
+        .unwrap();
+        assert!(status.success());
     }
 
     #[tokio::test]

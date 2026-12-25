@@ -34,7 +34,7 @@ Tauri command handlers should remain thin: authorize the repository, acquire the
 
 `AppContext` keeps a session allow-list of canonical repository paths. A repository must be opened through the application before a command can access it. Command handlers use this authorization boundary rather than trusting a path supplied by the frontend.
 
-Mutations are coordinated through `RepoLocks`. The lock key is derived from the common Git directory, including linked-worktree `.git` files and `commondir` metadata. Mutations across linked worktrees share one in-process async mutex. On Unix (including the macOS desktop target), the same common directory also holds an advisory `flock` file so separate Rama processes coordinate compound mutations. The portable non-Unix engine currently retains process-local coordination and relies on Git's own index/ref lockfiles for individual Git operations.
+Mutations are coordinated through `RepoLocks`. The lock key is derived from the common Git directory, including linked-worktree `.git` files and `commondir` metadata. Mutations across linked worktrees share one in-process async mutex. On Unix (including the macOS desktop target), the same common directory also holds an advisory `flock` file; on Windows it uses a byte-range `LockFileEx` lock on that same file. Separate Rama processes therefore coordinate compound mutations on both supported CI platforms. Other platforms retain process-local coordination and rely on Git's own index/ref lockfiles for individual Git operations.
 
 Destructive or history-rewriting operations should preserve a recovery path where applicable. Use the backup-ref and recovery-patch facilities rather than silently replacing or discarding user work.
 
