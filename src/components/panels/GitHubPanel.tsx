@@ -489,7 +489,7 @@ export function GitHubPanel() {
                               <option value="merge">Merge</option>
                               <option value="rebase">Rebase</option>
                             </select>
-                            <button className="primary" disabled={repositoryAccess.isLoading || (repositoryAccess.data !== undefined && !hasRepositoryWrite)} onClick={() => void mergePullRequest(pr.number)}>Merge</button>
+                            <button className="primary" disabled={repositoryAccess.isLoading || !repositoryAccess.data || !hasRepositoryWrite} onClick={() => void mergePullRequest(pr.number)}>Merge</button>
                           </>
                         )}
                       </div>
@@ -521,7 +521,7 @@ export function GitHubPanel() {
                       <input type="checkbox" checked={prDraft} onChange={(event) => setPrDraft(event.target.checked)} />
                       <span>Create as draft</span>
                     </label>
-                    <button className="primary" disabled={!prTitle.trim() || !prHead.trim() || !(prBase || selectedRepository.default_branch) || repositoryAccess.isLoading || (repositoryAccess.data !== undefined && !hasRepositoryWrite)}>Create pull request</button>
+                    <button className="primary" disabled={!prTitle.trim() || !prHead.trim() || !(prBase || selectedRepository.default_branch) || repositoryAccess.isLoading || !repositoryAccess.data || !hasRepositoryWrite}>Create pull request</button>
                   </form>
                 </section>
               )}

@@ -11,7 +11,13 @@ use reqwest::{Client, Response, StatusCode};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::path::PathBuf;
+use std::process::Stdio;
 use std::time::Duration;
+use tokio::io::AsyncReadExt;
+use tokio::process::Command;
 use tokio::sync::Mutex;
 
 const CLIENT_ID: &str = "Ov23lisfhYFjgHWWN0OO";
@@ -1543,6 +1549,14 @@ pub struct GitHubWorkflowJobLog {
     pub truncated: bool,
 }
 
+struct TempLogArchive(PathBuf);
+
+impl Drop for TempLogArchive {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 pub async fn list_workflow_artifacts(
     owner: &str,
     repo: &str,
@@ -1574,11 +1588,14 @@ pub async fn workflow_job_logs(
     repo: &str,
     job_id: u64,
 ) -> CoreResult<GitHubWorkflowJobLog> {
+    const MAX_ARCHIVE_BYTES: usize = 20 * 1024 * 1024;
     const MAX_LOG_BYTES: usize = 1024 * 1024;
+
     validate_owner_repo(owner, repo)?;
     if job_id == 0 {
         return Err(CoreError::invalid("Choose a valid workflow job."));
     }
+
     let token = authenticated_token().await?;
     let client = http_client()?;
     let mut response = api_get(
@@ -1592,6 +1609,7 @@ pub async fn workflow_job_logs(
         CoreError::new(ErrorKind::Network, "Could not download workflow job logs.")
             .with_details(error.to_string())
     })?;
+
     if !response.status().is_success() {
         let status = response.status();
         let body = response.text().await.unwrap_or_default();
@@ -1606,25 +1624,98 @@ pub async fn workflow_job_logs(
             .unwrap_or_else(|| "GitHub rejected the workflow log request.".to_string());
         return Err(api_error(status, &message));
     }
-    let mut bytes = Vec::with_capacity(64 * 1024);
-    let mut truncated = false;
+
+    // GitHub serves job logs as a ZIP archive. Bound the compressed download,
+    // then stream at most 1 MiB of extracted text to protect memory use.
+    let mut archive = Vec::with_capacity(256 * 1024);
     while let Some(chunk) = response.chunk().await.map_err(|error| {
         CoreError::new(ErrorKind::Network, "Could not read workflow job logs.")
             .with_details(error.to_string())
     })? {
-        let remaining = MAX_LOG_BYTES.saturating_sub(bytes.len());
-        if chunk.len() > remaining {
-            bytes.extend_from_slice(&chunk[..remaining]);
-            truncated = true;
-            break;
+        if archive.len().saturating_add(chunk.len()) > MAX_ARCHIVE_BYTES {
+            return Err(CoreError::invalid(
+                "This job log archive is too large to preview in Rama. Open the run on GitHub to inspect the complete logs.",
+            ));
         }
-        bytes.extend_from_slice(&chunk);
+        archive.extend_from_slice(&chunk);
     }
-    let raw = String::from_utf8_lossy(&bytes);
+
+    let archive_path = std::env::temp_dir().join(format!(
+        "rama-actions-logs-{}.zip",
+        uuid::Uuid::new_v4()
+    ));
+    let _archive_guard = TempLogArchive(archive_path.clone());
+    let mut archive_file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&archive_path)
+        .map_err(|error| {
+            CoreError::new(
+                ErrorKind::Io,
+                "Could not prepare the temporary workflow log archive.",
+            )
+            .with_details(error.to_string())
+        })?;
+    archive_file.write_all(&archive).map_err(|error| {
+        CoreError::new(
+            ErrorKind::Io,
+            "Could not save the temporary workflow log archive.",
+        )
+        .with_details(error.to_string())
+    })?;
+    drop(archive_file);
+
+    let mut child = Command::new("unzip")
+        .arg("-p")
+        .arg(&archive_path)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|error| {
+            CoreError::new(
+                ErrorKind::Io,
+                "Rama could not start the ZIP reader needed to preview workflow logs.",
+            )
+            .with_details(error.to_string())
+        })?;
+
+    let stdout = child.stdout.take().ok_or_else(|| {
+        CoreError::new(
+            ErrorKind::Io,
+            "Rama could not read the extracted workflow logs.",
+        )
+    })?;
+    let mut extracted = Vec::with_capacity(64 * 1024);
+    stdout
+        .take((MAX_LOG_BYTES + 1) as u64)
+        .read_to_end(&mut extracted)
+        .await
+        .map_err(|error| {
+            CoreError::new(ErrorKind::Io, "Could not extract workflow job logs.")
+                .with_details(error.to_string())
+        })?;
+
+    let truncated = extracted.len() > MAX_LOG_BYTES;
+    if truncated {
+        extracted.truncate(MAX_LOG_BYTES);
+        let _ = child.kill().await;
+    }
+    let status = child.wait().await.map_err(|error| {
+        CoreError::new(ErrorKind::Io, "Could not finish reading workflow job logs.")
+            .with_details(error.to_string())
+    })?;
+    if !status.success() && !truncated {
+        return Err(CoreError::new(
+            ErrorKind::GitHubApi,
+            "GitHub's workflow log archive could not be unpacked.",
+        ));
+    }
+
+    let raw = String::from_utf8_lossy(&extracted);
     let content = rama_core::redact::redact(&raw);
     Ok(GitHubWorkflowJobLog { content, truncated })
 }
-
 async fn actions_empty_response(response: Response, message: &str) -> CoreResult<()> {
     let status = response.status();
     if status.is_success() {

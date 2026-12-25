@@ -2,15 +2,15 @@
 
 ## Master implementation programme — 25 December 2026
 
-This section supersedes any older snapshot or verification note below it. The source audit was performed against branch `1000` at `689c5c4b71e061467bbafd2f1f6bb993a2f18426`.
+The master work is being developed directly on branch `1000`. The implementation baseline was `689c5c4b71e061467bbafd2f1f6bb993a2f18426`; the current branch includes the master implementation and subsequent CI-driven corrections.
 
-- The latest CI run for that exact head was run #269 (`51757948541`). Frontend, Linux Rust, Windows Rust and Chromium E2E passed. The dependency audit passed in run #270 (`51757948572`).
-- The Apple Silicon app bundle failed because `src-tauri/.cargo/config.toml` hard-coded `/Users/northiamran/.cargo/shared-target`; Cargo could not create that developer-specific directory on the hosted runner. This master pass replaces that configuration with portable Cargo defaults and adds an automated portability gate. The rerun for the resulting commit is the acceptance check.
-- At the audit baseline, `main` and `1000` pointed to the same SHA and both branches reported protection disabled. The branch protection policy is documented in `.github/BRANCH_PROTECTION.md`; GitHub ruleset activation is an administrator-side setting and is not performed by the available repository-file write integration.
-- This master pass adds Unix cross-process `flock` coordination, a bounded recent-history credential-pattern scan, per-repository GitHub permission visibility, in-app bounded Actions job-log previews and artifact inventory, top-level PR review-comment replies, and persistent task descriptions, priorities and subtasks with backward-compatible records.
-- Actions log previews are capped at 1 MiB and token-shaped values are redacted. Artifact inventory is in-app; artifact downloads still open the GitHub run. PR thread resolution, multi-line review suggestions, full GitHub App installation-token authorization and Windows cross-process locking remain follow-up work.
-- This document retains historical implementation notes below. Treat their old commit numbers and queued-job descriptions as historical, not current verification.
-- This programme does not claim native macOS or live GitHub write-flow acceptance until the new CI run and maintainer smoke tests finish.
+- The original macOS CI failure was traced to `src-tauri/.cargo/config.toml` hard-coding `/Users/northiamran/.cargo/shared-target`. That override has been removed and a portability check now runs in CI and local verification.
+- At the audit baseline, `main` and `1000` pointed to the same SHA and both reported branch protection disabled. `.github/BRANCH_PROTECTION.md` documents the recommended required checks and ruleset. Activation still requires the GitHub Settings ruleset UI; the connected GitHub integration provides read access but no ruleset-write action.
+- The implementation adds Unix/macOS advisory `flock` coordination on the common Git directory, bounded recent-history credential-pattern scanning, broader token redaction, repository permission discovery with fail-closed write controls, PR review-comment replies, in-app Actions job-log previews and artifact inventory, and backward-compatible worktree task descriptions, priorities and subtasks.
+- Actions logs are fetched as GitHub ZIP archives, capped at 20 MiB compressed and 1 MiB extracted text, unpacked without extracting archive paths, and redacted before the UI receives the preview. Artifact inventory is in Rama; downloads still open the GitHub run.
+- The latest completed CI before the next correction was run `51766755849` on `7e749e2187e6fd6df671722b4c1560e6e8e93969`: frontend and Chromium journeys passed, Linux tests exposed a GitHub PAT redaction threshold regression, and Windows Clippy found an unused Unix-only import. Dependency audit run `51766755846` passed. Both code findings are being corrected in the next commit and require a fresh CI run.
+- Remaining Phase 1–4 work includes activating branch protection rulesets, full GitHub App installation-token authorization, Windows cross-process locking, comprehensive database-backed dependency/CVE and full-history security scanning, PR thread resolution and multi-line suggestions, in-app artifact download, task attachments/board views, and broader large-repository streaming/index benchmarks.
+- Native macOS bundle acceptance and live OAuth/PR/Actions write smoke tests remain release checks. The scripted Playwright bridge validates command contracts but does not authenticate to a live GitHub account.
 
 # Implementation status
 

@@ -1,7 +1,9 @@
 //! Git-common-directory write serialization shared by linked worktrees and
 //! multiple Rama processes.
 use std::collections::HashMap;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
+#[cfg(unix)]
+use std::fs::OpenOptions;
 #[cfg(unix)]
 use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};

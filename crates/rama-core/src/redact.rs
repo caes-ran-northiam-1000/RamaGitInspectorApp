@@ -63,7 +63,7 @@ fn redact_tokens(input: &str) -> String {
             } else if *prefix == "xoxb-" {
                 30
             } else if *prefix == "github_pat_" {
-                40
+                36
             } else {
                 20
             };

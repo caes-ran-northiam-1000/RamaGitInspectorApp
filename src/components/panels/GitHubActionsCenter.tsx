@@ -137,7 +137,7 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
           <label className="form-field"><span>Branch / ref</span><input value={branch} onChange={(e) => setBranch(e.target.value)} /></label>
         </div>
         <label className="form-field"><span>Inputs (JSON object)</span><textarea rows={3} value={inputsText} onChange={(e) => setInputsText(e.target.value)} spellCheck={false} /></label>
-        <button className="primary" disabled={!workflowId || !branch.trim() || workflows.isLoading || repositoryAccess.isLoading || (repositoryAccess.data !== undefined && !hasRepositoryWrite)} onClick={() => void dispatch()}>Run workflow</button>
+        <button className="primary" disabled={!workflowId || !branch.trim() || workflows.isLoading || repositoryAccess.isLoading || (!repositoryAccess.data || !hasRepositoryWrite)} onClick={() => void dispatch()}>Run workflow</button>
       </div>
 
       <div className="github-actions-layout">
