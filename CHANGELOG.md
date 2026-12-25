@@ -3,7 +3,7 @@
 ## Unreleased — Waves A–D plus collaboration and Git intelligence
 - Added GitHub issue state filtering, close/reopen operations, label-aware issue creation, and explicit task-to-issue update comments with repository write-permission checks. The issue-label input is in the issue creation form.
 - Added persistent task attachments in the Git common-directory store, with file-count/size limits, sanitized names, generated task-ID validation, symlinked-root rejection, canonicalized open paths, transactional removal and task-deletion cleanup.
-- Made task creation atomic for description/acceptance notes and priority, and added editable GitHub issue links.
+- Made task creation atomic for description/acceptance notes and priority through a typed `WorktreeTaskCreateInput`, and added editable GitHub issue links.
 - Added metadata-only ZIP archive inspection for Actions artifacts, including traversal, symlink, encryption and suspicious-compression flags. The inspector never extracts archive contents.
 - Added a real per-manifest CycloneDX generator with explicit .cdx.json filenames and stale-output removal, after the earlier workspace-wide output-path check proved ambiguous.
 - Added `cargo-deny` policy enforcement for Rust dependency advisories, licenses, sources, yanked crates and dependency bans.

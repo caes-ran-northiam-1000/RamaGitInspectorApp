@@ -77,12 +77,14 @@ pub async fn worktree_task_create(
     let task = rama_core::tasks::create(
         &state.runner,
         &path,
-        &title,
-        &branch,
-        &worktree_path,
-        issue_url.as_deref(),
-        description.as_deref(),
-        &priority,
+        rama_core::tasks::WorktreeTaskCreateInput {
+            title,
+            branch,
+            worktree_path,
+            issue_url,
+            description,
+            priority,
+        },
     )
     .await?;
     events::repo_changed(&app, &repo);

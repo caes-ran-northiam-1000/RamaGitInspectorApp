@@ -25,6 +25,16 @@ pub struct TaskAttachment {
     pub created_at: u64,
 }
 
+#[derive(Debug, Clone)]
+pub struct WorktreeTaskCreateInput {
+    pub title: String,
+    pub branch: String,
+    pub worktree_path: String,
+    pub issue_url: Option<String>,
+    pub description: Option<String>,
+    pub priority: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorktreeTask {
     pub id: String,
@@ -227,39 +237,38 @@ pub async fn list(runner: &GitRunner, repo: &Path) -> CoreResult<Vec<WorktreeTas
 pub async fn create(
     runner: &GitRunner,
     repo: &Path,
-    title: &str,
-    branch: &str,
-    worktree_path: &str,
-    issue_url: Option<&str>,
-    description: Option<&str>,
-    priority: &str,
+    input: WorktreeTaskCreateInput,
 ) -> CoreResult<WorktreeTask> {
-    let title = title.trim();
+    let title = input.title.trim();
     if title.is_empty() || title.len() > 160 || title.chars().any(char::is_control) {
         return Err(CoreError::invalid(
             "Enter a task title up to 160 characters.",
         ));
     }
-    if description.is_some_and(|value| value.len() > 4000 || value.contains('\0')) {
+    if input
+        .description
+        .as_deref()
+        .is_some_and(|value| value.len() > 4000 || value.contains('\0'))
+    {
         return Err(CoreError::invalid(
             "Task descriptions must be 4,000 characters or fewer.",
         ));
     }
-    if !matches!(priority, "low" | "normal" | "high" | "urgent") {
+    if !matches!(input.priority.as_str(), "low" | "normal" | "high" | "urgent") {
         return Err(CoreError::invalid(
             "Choose low, normal, high or urgent priority.",
         ));
     }
-    validate_issue_url(issue_url)?;
-    validate_name(runner, branch).await?;
-    if worktree_path.trim().is_empty()
-        || worktree_path.len() > 2048
-        || worktree_path.contains('\0')
-        || worktree_path.contains('\n')
+    validate_issue_url(input.issue_url.as_deref())?;
+    validate_name(runner, &input.branch).await?;
+    if input.worktree_path.trim().is_empty()
+        || input.worktree_path.len() > 2048
+        || input.worktree_path.contains('\0')
+        || input.worktree_path.contains('\n')
     {
         return Err(CoreError::invalid("Choose a valid worktree destination."));
     }
-    let target = PathBuf::from(worktree_path);
+    let target = PathBuf::from(&input.worktree_path);
     if !target.is_absolute() {
         return Err(CoreError::invalid(
             "Choose an absolute worktree destination path.",
@@ -291,30 +300,36 @@ pub async fn create(
     let common = common_dir(runner, repo).await?;
     let path = store_path(&common);
     let mut rows = read_tasks(&path)?;
-    if rows
-        .iter()
-        .any(|row| row.branch == branch || row.worktree_path == target_string)
-    {
+    if rows.iter().any(|row| {
+        row.branch == input.branch || row.worktree_path == target_string
+    }) {
         return Err(CoreError::new(
             ErrorKind::Conflict,
             "A task already uses this branch or worktree path.",
         ));
     }
-    worktrees::add(runner, repo, &target_string, None, Some(branch)).await?;
+    worktrees::add(
+        runner,
+        repo,
+        &target_string,
+        None,
+        Some(&input.branch),
+    )
+    .await?;
     let timestamp = now();
     let task = WorktreeTask {
         id: unique_id(),
         title: title.to_string(),
-        description: description
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .map(str::to_string),
-        priority: priority.to_string(),
+        description: input
+            .description
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty()),
+        priority: input.priority,
         subtasks: Vec::new(),
         attachments: Vec::new(),
-        branch: branch.to_string(),
+        branch: input.branch,
         worktree_path: target_string,
-        issue_url: issue_url.map(str::to_string),
+        issue_url: input.issue_url,
         status: "active".to_string(),
         created_at: timestamp,
         updated_at: timestamp,
