@@ -27,7 +27,8 @@
     "benchmark:git": "node scripts/benchmark-git.mjs",
     "doctor:macos": "bash scripts/doctor-macos.sh",
     "verify:local": "bash scripts/verify-local.sh",
-    "build:macos": "bash scripts/build-macos.sh"
+    "build:macos": "bash scripts/build-macos.sh",
+    "sbom:generate": "bash scripts/generate-sbom.sh"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.7",

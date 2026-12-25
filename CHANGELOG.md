@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased — Waves A–D plus collaboration and Git intelligence
+- Added `cargo-deny` policy enforcement for Rust dependency advisories, licenses, sources, yanked crates and dependency bans.
+- Added full-stack CycloneDX SBOM generation for npm and the Rust/Tauri workspace, with an npm SPDX allow-list check and 90-day CI artifact retention.
 - Added GraphQL-backed pull request review-thread discovery with resolved/outdated state and in-app resolve/reopen controls.
 - Added multi-line inline PR review comments, preserving both start and end diff positions from the Review Studio through the Rust GitHub API request.
 - Added native-save-dialog Actions artifact downloads. Artifact ZIPs stream to a temporary file, have a 250 MiB limit, and are moved into the selected destination only after a successful download.

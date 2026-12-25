@@ -107,6 +107,8 @@ GitHub still controls account, organization, SSO, repository and branch-protecti
 
 ## Development quality checks
 
+- `security/DEPENDENCY_POLICY.md` documents the Rust and npm license/source policy, approved SPDX expressions, reviewed exceptions and SBOM generation. New dependencies must be reviewed against this policy.
+
 - `npm run check:bundle` enforces JavaScript, CSS and total asset budgets after `npm run build`.
 - `npm run benchmark:git` measures Git status, history, diff and tracked-file indexing on a synthetic 1,200-file repository; the JSON result is written under `performance-results/`.
 - GitHub Actions runs frontend checks, portable Rust engine formatting/Clippy/tests on Linux and Windows, Chromium journeys and the full Apple Silicon workspace build as separate gated jobs.

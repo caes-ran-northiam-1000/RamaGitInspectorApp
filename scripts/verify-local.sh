@@ -14,6 +14,18 @@ npm run check:portable-config
 echo "\n== Complete npm dependency audit =="
 npm audit --audit-level=low
 
+echo "\n== Rust security advisory audit =="
+if ! command -v cargo-audit >/dev/null 2>&1; then
+  cargo install cargo-audit --locked
+fi
+cargo audit
+
+echo "\n== Rust license, source and dependency policy =="
+if ! command -v cargo-deny >/dev/null 2>&1; then
+  cargo install --locked --version 0.19.9 cargo-deny
+fi
+cargo deny check
+
 echo "\n== Rust formatting =="
 cargo fmt --all -- --check
 
@@ -43,6 +55,9 @@ npm run build
 
 echo "\n== Bundle budgets =="
 npm run check:bundle
+
+echo "\n== Full-stack CycloneDX SBOM and npm license policy =="
+npm run sbom:generate
 
 echo "\n== Git CLI benchmark =="
 BENCHMARK_ENFORCE=1 npm run benchmark:git

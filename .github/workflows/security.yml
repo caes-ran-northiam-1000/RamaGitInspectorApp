@@ -48,3 +48,43 @@ jobs:
         run: cargo install cargo-audit --locked
       - name: Audit Cargo.lock
         run: cargo audit
+
+  cargo-deny:
+    name: Rust dependency license, source and policy checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install pinned cargo-deny
+        run: cargo install --locked --version 0.19.9 cargo-deny
+      - name: Enforce Rust dependency policy
+        run: cargo deny check
+
+  supply-chain-sbom:
+    name: Generate npm and Rust CycloneDX SBOMs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install exact npm dependency tree
+        run: npm ci
+      - name: Generate and validate SBOMs
+        run: npm run sbom:generate
+      - name: Upload CycloneDX SBOM documents
+        uses: actions/upload-artifact@v7
+        with:
+          name: rama-supply-chain-sboms
+          path: dist-sbom/
+          if-no-files-found: error
+          retention-days: 90
