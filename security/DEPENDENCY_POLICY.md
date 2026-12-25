@@ -11,7 +11,7 @@ The committed `deny.toml` is the Rust policy. New crates should use an SPDX lice
 
 `security/npm-license-policy.json` is the allow-list for npm package license expressions. The check consumes the generated CycloneDX npm BOM and accepts standard SPDX expressions only when every mandatory license term is allowed. For an `OR` expression, at least one permitted choice is enough; for an `AND` expression, all terms must be permitted. `WITH` exceptions are checked as an exact SPDX license/exception pair.
 
-Missing or malformed license metadata fails closed. An exception must be keyed by the exact package PURL (preferred) or `name@version`, and must include both:
+Missing or malformed license metadata fails closed. CC BY 4.0 is explicitly permitted for the Can I Use compatibility dataset and its attribution is recorded in `THIRD_PARTY_NOTICES.md`. An exception must be keyed by the exact package PURL (preferred) or `name@version`, and must include both:
 
 - `license`: the reviewed SPDX expression
 - `reason`: a concise, documented explanation of why the exception is acceptable
