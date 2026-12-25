@@ -57,20 +57,34 @@ async fn worktree_task_registry_is_shared_and_lifecycle_is_consistent() {
     let task = rama_core::tasks::create(
         &fixture.runner,
         &fixture.repo,
-        "First parallel task",
-        "feature/first-task",
-        &destination_string,
-        Some("https://github.com/example/project/issues/7"),
+        rama_core::tasks::WorktreeTaskCreateInput {
+            title: "First parallel task".to_string(),
+            branch: "feature/first-task".to_string(),
+            worktree_path: destination_string,
+            issue_url: Some("https://github.com/example/project/issues/7".to_string()),
+            description: Some("Verify shared task metadata across linked worktrees.".to_string()),
+            priority: "high".to_string(),
+        },
     )
     .await
     .unwrap();
     assert_eq!(task.status, "active");
+    assert_eq!(
+        task.description.as_deref(),
+        Some("Verify shared task metadata across linked worktrees.")
+    );
+    assert_eq!(task.priority, "high");
 
     let listed_from_linked_worktree = rama_core::tasks::list(&fixture.runner, &destination)
         .await
         .unwrap();
     assert_eq!(listed_from_linked_worktree.len(), 1);
     assert_eq!(listed_from_linked_worktree[0].id, task.id);
+    assert_eq!(
+        listed_from_linked_worktree[0].description.as_deref(),
+        Some("Verify shared task metadata across linked worktrees.")
+    );
+    assert_eq!(listed_from_linked_worktree[0].priority, "high");
 
     let updated = rama_core::tasks::set_status(&fixture.runner, &destination, &task.id, "review")
         .await
