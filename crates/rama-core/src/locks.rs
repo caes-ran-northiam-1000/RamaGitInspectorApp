@@ -82,7 +82,7 @@ fn acquire_file_lock(common: &Path) -> Option<File> {
     // lock is available. The retained File releases it when the guard drops.
     let result = unsafe {
         LockFileEx(
-            file.as_raw_handle() as *mut c_void,
+            file.as_raw_handle(),
             LOCKFILE_EXCLUSIVE_LOCK,
             0,
             1,
