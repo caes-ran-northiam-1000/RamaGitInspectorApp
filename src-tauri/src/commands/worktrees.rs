@@ -69,6 +69,8 @@ pub async fn worktree_task_create(
     branch: String,
     worktree_path: String,
     issue_url: Option<String>,
+    description: Option<String>,
+    priority: String,
 ) -> CmdResult<rama_core::tasks::WorktreeTask> {
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
@@ -79,6 +81,8 @@ pub async fn worktree_task_create(
         &branch,
         &worktree_path,
         issue_url.as_deref(),
+        description.as_deref(),
+        &priority,
     )
     .await?;
     events::repo_changed(&app, &repo);
@@ -154,6 +158,63 @@ pub async fn worktree_task_set_subtask_completed(
             .await?;
     events::repo_changed(&app, &repo);
     Ok(task)
+}
+
+#[tauri::command]
+pub async fn worktree_task_set_issue_url(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    id: String,
+    issue_url: Option<String>,
+) -> CmdResult<rama_core::tasks::WorktreeTask> {
+    let path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&path).await;
+    let task = rama_core::tasks::set_issue_url(&state.runner, &path, &id, issue_url.as_deref()).await?;
+    events::repo_changed(&app, &repo);
+    Ok(task)
+}
+
+#[tauri::command]
+pub async fn worktree_task_add_attachment(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    id: String,
+    source_path: String,
+) -> CmdResult<rama_core::tasks::WorktreeTask> {
+    let path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&path).await;
+    let task = rama_core::tasks::add_attachment(&state.runner, &path, &id, &source_path).await?;
+    events::repo_changed(&app, &repo);
+    Ok(task)
+}
+
+#[tauri::command]
+pub async fn worktree_task_remove_attachment(
+    app: AppHandle,
+    state: State<'_, AppContext>,
+    repo: String,
+    id: String,
+    attachment_id: String,
+) -> CmdResult<rama_core::tasks::WorktreeTask> {
+    let path = state.authorize(&repo)?;
+    let _guard = state.locks.acquire(&path).await;
+    let task = rama_core::tasks::remove_attachment(&state.runner, &path, &id, &attachment_id).await?;
+    events::repo_changed(&app, &repo);
+    Ok(task)
+}
+
+#[tauri::command]
+pub async fn worktree_task_attachment_path(
+    state: State<'_, AppContext>,
+    repo: String,
+    id: String,
+    attachment_id: String,
+) -> CmdResult<String> {
+    let path = state.authorize(&repo)?;
+    let attachment = rama_core::tasks::attachment_path(&state.runner, &path, &id, &attachment_id).await?;
+    Ok(attachment.to_string_lossy().into_owned())
 }
 
 #[tauri::command]

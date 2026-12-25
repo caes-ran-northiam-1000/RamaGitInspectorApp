@@ -294,3 +294,35 @@ export interface OAuthGitHubReviewThreadResolution {
   thread_id: string;
   is_resolved: boolean;
 }
+
+
+export interface OAuthGitHubIssueComment {
+  id: number;
+  body: string;
+  html_url: string;
+  created_at: string;
+}
+
+
+export interface OAuthGitHubWorkflowArtifactEntry {
+  name: string;
+  compressed_size_bytes: number;
+  size_bytes: number;
+  compression_method: number;
+  is_directory: boolean;
+  is_symlink: boolean;
+  encrypted: boolean;
+  unsafe_path: boolean;
+  suspicious_compression: boolean;
+}
+
+export interface OAuthGitHubWorkflowArtifactInspection {
+  archive_path: string;
+  archive_size_bytes: number;
+  entry_count: number;
+  total_uncompressed_bytes: number;
+  has_encrypted_entries: boolean;
+  has_unsafe_paths: boolean;
+  has_symlinks: boolean;
+  entries: OAuthGitHubWorkflowArtifactEntry[];
+}

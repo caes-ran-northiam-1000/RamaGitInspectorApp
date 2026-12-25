@@ -72,7 +72,45 @@ test("worktree task orchestrator creates, updates and removes a task workspace",
     branch: "feature/review-dashboard",
     worktreePath: "/mock/review-dashboard",
     issueUrl: "https://github.com/octo/demo/issues/7",
+    description: "Add a review workspace with tests and documented acceptance criteria.",
+    priority: "high",
   }]);
+
+  const taskCard = app.locator(".worktree-task-item").filter({ hasText: "Implement review dashboard" });
+  await taskCard.locator(".task-issue-link-editor summary").click();
+  await taskCard.getByLabel("GitHub issue URL for Implement review dashboard").fill("https://github.com/octo/demo/issues/9");
+  await taskCard.getByRole("button", { name: "Save issue link" }).click();
+  expect(await mockCalls(app, "worktree_task_set_issue_url")).toMatchObject([{
+    repo: "/mock/demo",
+    id: expect.any(String),
+    issueUrl: "https://github.com/octo/demo/issues/9",
+  }]);
+  await taskCard.getByRole("button", { name: "Post task update" }).click();
+  await expect(app.getByRole("status").getByText("Task update posted to GitHub issue #9.")).toBeVisible();
+  expect(await mockCalls(app, "github_post_issue_comment")).toMatchObject([{
+    owner: "octo",
+    repo: "demo",
+    issueNumber: 9,
+    body: expect.stringContaining("Rama task update"),
+  }]);
+
+  await taskCard.getByRole("button", { name: "Add attachment" }).click();
+  await expect(taskCard.getByText("design.png", { exact: true })).toBeVisible();
+  expect(await mockCalls(app, "worktree_task_add_attachment")).toMatchObject([{
+    repo: "/mock/demo",
+    id: expect.any(String),
+    sourcePath: "/mock/source/design.png",
+  }]);
+  await taskCard.locator(".task-attachment-actions").getByRole("button", { name: "Open" }).click();
+  expect(await mockCalls(app, "worktree_task_attachment_path")).toMatchObject([{
+    repo: "/mock/demo",
+    id: expect.any(String),
+    attachmentId: expect.any(String),
+  }]);
+  await taskCard.locator(".task-attachment-actions").getByRole("button", { name: "Remove" }).click();
+  const attachmentDialog = app.getByRole("dialog");
+  await attachmentDialog.getByRole("button", { name: "Remove attachment" }).click();
+  expect(await mockCalls(app, "worktree_task_remove_attachment")).toHaveLength(1);
 
   await app.getByLabel("Status for Implement review dashboard").selectOption("review");
   expect(await mockCalls(app, "worktree_task_set_status")).toMatchObject([{

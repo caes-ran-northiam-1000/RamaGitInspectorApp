@@ -21,11 +21,13 @@ export function installMockBackend(): void {
     unhandled: [] as string[],
     githubAuthUser: { login: "octo", id: 1, name: "Octo User", avatar_url: null } as null | { login: string; id: number; name: string; avatar_url: null },
     reviewThreadResolved: false,
+    issueState: "open" as "open" | "closed",
     bisect: { active: false, current_commit: null as string | null, log: "", bad_commit_anchor: null as string | null },
     tasks: [] as {
       id: string; title: string; description: string | null;
       priority: "low" | "normal" | "high" | "urgent";
       subtasks: { id: string; title: string; completed: boolean; created_at: number }[];
+      attachments: { id: string; name: string; size_bytes: number; relative_path: string; created_at: number }[];
       branch: string; worktree_path: string; issue_url: string | null;
       status: "active" | "review" | "done"; created_at: number; updated_at: number;
     }[],
@@ -142,13 +144,14 @@ export function installMockBackend(): void {
       return null;
     },
     worktree_tasks_list: () => state.tasks,
-    worktree_task_create: ({ title, branch, worktreePath, issueUrl }: {
+    worktree_task_create: ({ title, branch, worktreePath, issueUrl, description, priority }: {
       title: string; branch: string; worktreePath: string; issueUrl: string | null;
+      description: string | null; priority: "low" | "normal" | "high" | "urgent";
     }) => {
       const timestamp = Date.now();
       const task = {
-        id: `task-${timestamp}`, title, description: null,
-        priority: "normal" as const, subtasks: [],
+        id: `task-${timestamp}`, title, description,
+        priority, subtasks: [], attachments: [],
         branch, worktree_path: worktreePath,
         issue_url: issueUrl, status: "active" as const,
         created_at: timestamp, updated_at: timestamp,
@@ -190,6 +193,38 @@ export function installMockBackend(): void {
       task.status = status;
       task.updated_at = Date.now();
       return task;
+    },
+    worktree_task_set_issue_url: ({ id, issueUrl }: { id: string; issueUrl: string | null }) => {
+      const task = state.tasks.find((item) => item.id === id);
+      if (!task) return null;
+      task.issue_url = issueUrl;
+      task.updated_at = Date.now();
+      return task;
+    },
+    worktree_task_add_attachment: ({ id, sourcePath }: { id: string; sourcePath: string }) => {
+      const task = state.tasks.find((item) => item.id === id);
+      if (!task) return null;
+      task.attachments.push({
+        id: `attachment-${Date.now()}`,
+        name: sourcePath.split("/").pop() ?? "attachment",
+        size_bytes: 2048,
+        relative_path: `${id}/attachment-design.png`,
+        created_at: Date.now(),
+      });
+      task.updated_at = Date.now();
+      return task;
+    },
+    worktree_task_remove_attachment: ({ id, attachmentId }: { id: string; attachmentId: string }) => {
+      const task = state.tasks.find((item) => item.id === id);
+      if (!task) return null;
+      task.attachments = task.attachments.filter((item) => item.id !== attachmentId);
+      return task;
+    },
+    worktree_task_attachment_path: ({ id, attachmentId }: { id: string; attachmentId: string }) => {
+      const task = state.tasks.find((item) => item.id === id);
+      return task?.attachments.some((item) => item.id === attachmentId)
+        ? `/mock/task-attachments/${id}/design.png`
+        : null;
     },
     worktree_task_remove: ({ id }: { id: string }) => {
       state.tasks = state.tasks.filter((task) => task.id !== id);
@@ -282,12 +317,32 @@ export function installMockBackend(): void {
       sha: "def5678", merged: true, message: `Pull request ${prNumber} merged using ${mergeMethod}`,
     }),
     github_list_branches: () => [{ name: "main", sha: "abc123", protected: true }],
-    github_list_issues: () => [{
-      number: 7, title: "Example issue", state: "open",
-      html_url: "https://github.com/octo/demo/issues/7", body: null,
-      user: { login: "octo", avatar_url: null }, labels: [{ name: "bug", color: "d73a4a" }],
-      created_at: "2026-12-20T10:00:00Z",
-    }],
+    github_list_issues: ({ state: requestedState }: { state: "open" | "closed" | "all" }) => (
+      requestedState === "all" || requestedState === state.issueState
+        ? [{
+            number: 7, title: "Example issue", state: state.issueState,
+            html_url: "https://github.com/octo/demo/issues/7", body: null,
+            user: { login: "octo", avatar_url: null }, labels: [{ name: "bug", color: "d73a4a" }],
+            created_at: "2026-12-20T10:00:00Z",
+          }]
+        : []
+    ),
+    github_set_issue_state: ({ issueNumber, state: nextState }: { issueNumber: number; state: "open" | "closed" }) => {
+      state.issueState = nextState;
+      return {
+        number: issueNumber, title: "Example issue", state: nextState,
+        html_url: "https://github.com/octo/demo/issues/7", body: null,
+        user: { login: "octo", avatar_url: null }, labels: [{ name: "bug", color: "d73a4a" }],
+        created_at: "2026-12-20T10:00:00Z",
+      };
+    },
+    github_post_issue_comment: ({ owner, repo, issueNumber, body }: {
+      owner: string; repo: string; issueNumber: number; body: string;
+    }) => ({
+      id: 99, body,
+      html_url: `https://github.com/${owner}/${repo}/issues/${issueNumber}#issuecomment-99`,
+      created_at: "2026-12-25T10:00:00Z",
+    }),
     github_oauth_create_issue: ({ title }: { title: string }) => ({
       number: 11,
       title,
@@ -303,6 +358,27 @@ export function installMockBackend(): void {
       created_at: "2026-12-24T09:05:00Z", expires_at: "2027-01-24T09:05:00Z",
     }],
     github_download_workflow_artifact: ({ destinationPath }: { destinationPath: string }) => destinationPath,
+    github_inspect_workflow_artifact_archive: ({ archivePath }: { archivePath: string }) => ({
+      archive_path: archivePath,
+      archive_size_bytes: 2048,
+      entry_count: 2,
+      total_uncompressed_bytes: 4096,
+      has_encrypted_entries: false,
+      has_unsafe_paths: false,
+      has_symlinks: false,
+      entries: [
+        {
+          name: "results/summary.json", compressed_size_bytes: 1024, size_bytes: 2048,
+          compression_method: 8, is_directory: false, is_symlink: false,
+          encrypted: false, unsafe_path: false, suspicious_compression: false,
+        },
+        {
+          name: "results/", compressed_size_bytes: 0, size_bytes: 0,
+          compression_method: 0, is_directory: true, is_symlink: false,
+          encrypted: false, unsafe_path: false, suspicious_compression: false,
+        },
+      ],
+    }),
     github_get_workflow_job_logs: () => ({
       content: "Checkout complete\\nTests passed\\n",
       truncated: false,
@@ -349,7 +425,8 @@ export function installMockBackend(): void {
     github_create_repository: ({ name }: { name: string }) => ({ full_name: `octo/${name}`, html_url: "", clone_url: "", ssh_url: "", default_branch: "main", private: true }),
     github_migration_plan: () => ({ target_url: "https://github.com/octo/demo.git", remote_name: "origin", previous_origin_url: null, remote_ref_count: 0, blockers: [], refs: [{ name: "refs/heads/main", local_oid: "abc1234", remote_oid: null, action: { action: "create" } }] }),
     github_migrate: () => { throw { kind: "unknown", message: "dry run must not migrate", details: null, suggested_actions: [], recoverable: true }; },
-    "plugin:dialog|open": () => state.repo,
+    "plugin:dialog|open": (args: { options?: { multiple?: boolean } } = {}) =>
+      args.options?.multiple ? ["/mock/source/design.png"] : state.repo,
     "plugin:dialog|save": () => "/mock/downloads/test-results.zip",
     "plugin:event|listen": () => 1,
     "plugin:event|unlisten": () => null,

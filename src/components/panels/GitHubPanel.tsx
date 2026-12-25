@@ -11,6 +11,7 @@ import { GitHubReviewStudio } from "./GitHubReviewStudio";
 import { GitHubActionsCenter } from "./GitHubActionsCenter";
 import type {
   GitHubDeviceFlow,
+  OAuthGitHubIssue,
   OAuthGitHubRepository,
 } from "../../types/github";
 
@@ -31,12 +32,14 @@ export function GitHubPanel() {
   const [selectedName, setSelectedName] = useState("");
   const [view, setView] = useState<RepositoryView>("pulls");
   const [pullState, setPullState] = useState<PullState>("open");
+  const [issueState, setIssueState] = useState<"open" | "closed" | "all">("open");
   const [showCreateRepo, setShowCreateRepo] = useState(false);
   const [newRepoName, setNewRepoName] = useState("");
   const [newRepoDescription, setNewRepoDescription] = useState("");
   const [newRepoPrivate, setNewRepoPrivate] = useState(true);
   const [issueTitle, setIssueTitle] = useState("");
   const [issueBody, setIssueBody] = useState("");
+  const [issueLabels, setIssueLabels] = useState("");
   const [prTitle, setPrTitle] = useState("");
   const [prBody, setPrBody] = useState("");
   const [prHead, setPrHead] = useState("");
@@ -102,8 +105,8 @@ export function GitHubPanel() {
     retry: false,
   });
   const issues = useQuery({
-    queryKey: ["github", "oauth", "issues", selectedRepository?.full_name ?? ""],
-    queryFn: () => gh.githubListIssues(owner, repoName),
+    queryKey: ["github", "oauth", "issues", selectedRepository?.full_name ?? "", issueState],
+    queryFn: () => gh.githubListIssues(owner, repoName, issueState),
     enabled: Boolean(selectedRepository && view === "issues"),
     retry: false,
   });
@@ -222,21 +225,47 @@ export function GitHubPanel() {
   const createIssue = async (event: FormEvent) => {
     event.preventDefault();
     if (!selectedRepository || !issueTitle.trim()) return;
+    if (!repositoryAccess.data || !hasRepositoryWrite) {
+      setNotice("Your GitHub account does not have permission to create issues in this repository.");
+      return;
+    }
+    const labels = issueLabels.split(",").map((label) => label.trim()).filter(Boolean);
+    if (labels.length > 20 || labels.some((label) => label.length > 50)) {
+      setNotice("Use at most 20 issue labels, each no longer than 50 characters.");
+      return;
+    }
     const created = await run(() => gh.githubCreateOAuthIssue(
       owner,
       repoName,
       issueTitle.trim(),
       issueBody,
+      labels,
     ));
     if (created) {
       setIssueTitle("");
       setIssueBody("");
+      setIssueLabels("");
       setNotice(`Created issue #${created.number}.`);
       await queryClient.invalidateQueries({
         queryKey: ["github", "oauth", "issues", selectedRepository.full_name],
       });
       await queryClient.invalidateQueries({
         queryKey: ["github", "oauth", "repositories"],
+      });
+    }
+  };
+
+  const updateIssueState = async (issue: OAuthGitHubIssue) => {
+    if (!repositoryAccess.data || !hasRepositoryWrite) {
+      setNotice("Your GitHub account does not have permission to update issues in this repository.");
+      return;
+    }
+    const nextState = issue.state === "open" ? "closed" : "open";
+    const updated = await run(() => gh.githubSetIssueState(owner, repoName, issue.number, nextState));
+    if (updated) {
+      setNotice(nextState === "closed" ? "Closed issue #" + issue.number + "." : "Reopened issue #" + issue.number + ".");
+      await queryClient.invalidateQueries({
+        queryKey: ["github", "oauth", "issues", selectedRepository?.full_name ?? ""],
       });
     }
   };
@@ -514,6 +543,16 @@ export function GitHubPanel() {
                       </label>
                     </div>
                     <label className="form-field">
+                      <span>Labels (comma-separated, optional)</span>
+                      <input
+                        aria-label="Issue labels"
+                        value={issueLabels}
+                        onChange={(event) => setIssueLabels(event.target.value)}
+                        maxLength={1000}
+                        placeholder="bug, enhancement"
+                      />
+                    </label>
+                    <label className="form-field">
                       <span>Description</span>
                       <textarea aria-label="Pull request description" value={prBody} onChange={(event) => setPrBody(event.target.value)} rows={3} />
                     </label>
@@ -549,19 +588,37 @@ export function GitHubPanel() {
 
               {view === "issues" && (
                 <section className="github-resource-view">
-                  <h4>Open issues</h4>
+                  <div className="github-panel-section-title">
+                    <h4>Issues</h4>
+                    <select aria-label="Issue state" value={issueState} onChange={(event) => setIssueState(event.target.value as typeof issueState)}>
+                      <option value="open">Open</option>
+                      <option value="closed">Closed</option>
+                      <option value="all">All</option>
+                    </select>
+                  </div>
                   {issues.isLoading && <p className="muted">Loading issues…</p>}
                   {issues.isError && <div className="github-inline-error" role="alert">Issues could not be loaded. <button onClick={() => void issues.refetch()}>Retry</button></div>}
                   {(issues.data ?? []).map((issue) => (
                     <article className="github-resource-card" key={issue.number}>
                       <div className="github-resource-card-main">
-                        <strong>#{issue.number} {issue.title}</strong>
+                        <div className="github-panel-section-title">
+                          <strong>#{issue.number} {issue.title}</strong>
+                          <span className={issue.state === "open" ? "badge ok" : "badge"}>{issue.state}</span>
+                        </div>
                         <span className="muted small">{issue.user.login} · {new Date(issue.created_at).toLocaleDateString()}</span>
                         <div className="github-label-row">
                           {issue.labels.map((label) => <span className="github-label" key={label.name} style={{ borderColor: `#${label.color}` }}>{label.name}</span>)}
                         </div>
                       </div>
-                      <button onClick={() => void openExternal(issue.html_url)}>View</button>
+                      <div className="github-resource-card-actions">
+                        <button onClick={() => void openExternal(issue.html_url)}>View</button>
+                        <button
+                          disabled={repositoryAccess.isLoading || !repositoryAccess.data || !hasRepositoryWrite}
+                          onClick={() => void updateIssueState(issue)}
+                        >
+                          {issue.state === "open" ? "Close" : "Reopen"}
+                        </button>
+                      </div>
                     </article>
                   ))}
                   {!issues.isLoading && !issues.isError && (issues.data ?? []).length === 0 && <EmptyState>No open issues.</EmptyState>}
@@ -588,7 +645,10 @@ export function GitHubPanel() {
                         maxLength={65536}
                       />
                     </label>
-                    <button className="primary" disabled={!issueTitle.trim()}>Create issue</button>
+                    <button
+                      className="primary"
+                      disabled={!issueTitle.trim() || repositoryAccess.isLoading || !repositoryAccess.data || !hasRepositoryWrite || issueLabels.split(",").filter((label) => label.trim()).length > 20 || issueLabels.split(",").some((label) => label.trim().length > 50)}
+                    >Create issue</button>
                   </form>
                 </section>
               )}

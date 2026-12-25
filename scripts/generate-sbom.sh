@@ -13,17 +13,40 @@ echo "== Generate Rust workspace CycloneDX SBOMs =="
 if ! command -v cargo-cyclonedx >/dev/null 2>&1; then
   cargo install --locked --version 0.5.10 cargo-cyclonedx
 fi
-cargo cyclonedx --format json --spec-version 1.7 --all-features --target all
 
-for crate in rama-core rama-git-inspector; do
-  case "$crate" in
-    rama-core) source="crates/rama-core/bom.cdx.json" ;;
-    rama-git-inspector) source="src-tauri/bom.cdx.json" ;;
-  esac
-  test -s "$source"
-  cp "$source" "$OUT/rust/$crate.cdx.json"
-  rm -f "$source"
-done
+CORE_BOM="crates/rama-core/rama-core.cdx.json"
+SHELL_BOM="src-tauri/rama-git-inspector.cdx.json"
+rm -f "$CORE_BOM" "$SHELL_BOM"
+
+echo "== Generate rama-core SBOM =="
+cargo cyclonedx \
+  --manifest-path crates/rama-core/Cargo.toml \
+  --format json \
+  --spec-version 1.7 \
+  --all-features \
+  --target all \
+  --override-filename rama-core
+if [[ ! -s "$CORE_BOM" ]]; then
+  echo "Rust core SBOM was not generated at $CORE_BOM." >&2
+  exit 1
+fi
+cp "$CORE_BOM" "$OUT/rust/rama-core.cdx.json"
+rm -f "$CORE_BOM"
+
+echo "== Generate Tauri shell SBOM =="
+cargo cyclonedx \
+  --manifest-path src-tauri/Cargo.toml \
+  --format json \
+  --spec-version 1.7 \
+  --all-features \
+  --target all \
+  --override-filename rama-git-inspector
+if [[ ! -s "$SHELL_BOM" ]]; then
+  echo "Tauri shell SBOM was not generated at $SHELL_BOM." >&2
+  exit 1
+fi
+cp "$SHELL_BOM" "$OUT/rust/rama-git-inspector.cdx.json"
+rm -f "$SHELL_BOM"
 
 echo "== Validate generated SBOM files =="
 node --input-type=module - "$OUT" <<'NODE'

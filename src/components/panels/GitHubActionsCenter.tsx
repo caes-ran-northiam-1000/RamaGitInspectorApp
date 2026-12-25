@@ -2,9 +2,10 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-shell";
-import { save } from "@tauri-apps/plugin-dialog";
+import { open as chooseArchive, save } from "@tauri-apps/plugin-dialog";
 import { useCommand } from "../../hooks/useCommand";
 import * as gh from "../../services/git-api/github";
+import type { OAuthGitHubWorkflowArtifactInspection } from "../../types/github";
 
 type Props = { owner: string; repo: string; defaultBranch: string };
 
@@ -17,6 +18,7 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
   const [branch, setBranch] = useState(defaultBranch);
   const [inputsText, setInputsText] = useState("{}");
   const [notice, setNotice] = useState<string | null>(null);
+  const [archiveInspection, setArchiveInspection] = useState<OAuthGitHubWorkflowArtifactInspection | null>(null);
   const repositoryAccess = useQuery({
     queryKey: ["github", "oauth", "repository-access", `${owner}/${repo}`],
     queryFn: () => gh.githubRepositoryAccess(owner, repo),
@@ -70,6 +72,28 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
   });
   useEffect(() => { setSelectedJobId(null); }, [selectedRun, owner, repo]);
 
+  const inspectArchive = async (archivePath: string) => {
+    const inspection = await run(() => gh.githubInspectWorkflowArtifactArchive(archivePath));
+    if (inspection) {
+      setArchiveInspection(inspection);
+      setNotice(
+        inspection.has_unsafe_paths || inspection.has_symlinks
+          ? "Archive inspected. Unsafe paths or symbolic links were found; do not extract it."
+          : "Archive inspected without extracting its contents.",
+      );
+    }
+  };
+
+  const inspectLocalArchive = async () => {
+    const selected = await chooseArchive({
+      multiple: false,
+      directory: false,
+      filters: [{ name: "ZIP archive", extensions: ["zip"] }],
+    });
+    const archivePath = Array.isArray(selected) ? selected[0] : selected;
+    if (archivePath) await inspectArchive(archivePath);
+  };
+
   const downloadArtifact = async (artifact: NonNullable<typeof artifacts.data>[number]) => {
     if (artifact.expired) return;
     const destinationPath = await save({
@@ -78,7 +102,10 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
     });
     if (!destinationPath) return;
     const savedPath = await run(() => gh.githubDownloadWorkflowArtifact(owner, repo, artifact.id, destinationPath));
-    if (savedPath) setNotice(`Artifact saved to ${savedPath}`);
+    if (savedPath) {
+      setNotice(`Artifact saved to ${savedPath}`);
+      await inspectArchive(savedPath);
+    }
   };
 
   const active = runs.data?.find((item) => item.id === selectedRun);
@@ -222,6 +249,47 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
                 ))}
                 {artifacts.data?.length === 0 && <p className="muted">This run has no downloadable artifacts.</p>}
                 {(artifacts.data?.length ?? 0) > 0 && active && <button onClick={() => void open(active.html_url)}>Open run to download artifacts</button>}
+              </div>
+              <div className="management-card github-action-archive-inspector">
+                <div className="github-panel-section-title">
+                  <div>
+                    <h4>ZIP archive inspection</h4>
+                    <p className="muted small">Inspect file names and ZIP metadata only. Rama never extracts archive contents.</p>
+                  </div>
+                  <button onClick={() => void inspectLocalArchive()}>Inspect local ZIP…</button>
+                </div>
+                {archiveInspection && (
+                  <>
+                    <div className="github-action-archive-summary">
+                      <span className="badge">{archiveInspection.entry_count} entries</span>
+                      <span className="muted small">{(archiveInspection.archive_size_bytes / (1024 * 1024)).toFixed(2)} MiB compressed · {(archiveInspection.total_uncompressed_bytes / (1024 * 1024)).toFixed(2)} MiB listed contents</span>
+                    </div>
+                    <div className="github-action-archive-warnings">
+                      {archiveInspection.has_unsafe_paths && <span className="badge warn">Unsafe paths</span>}
+                      {archiveInspection.has_symlinks && <span className="badge warn">Symbolic links</span>}
+                      {archiveInspection.has_encrypted_entries && <span className="badge warn">Encrypted entries</span>}
+                      {archiveInspection.entries.some((entry) => entry.suspicious_compression) && <span className="badge warn">Suspicious compression</span>}
+                      {!archiveInspection.has_unsafe_paths && !archiveInspection.has_symlinks && !archiveInspection.has_encrypted_entries && !archiveInspection.entries.some((entry) => entry.suspicious_compression) && <span className="badge ok">No structural warnings</span>}
+                    </div>
+                    <div className="github-action-archive-list">
+                      {archiveInspection.entries.map((entry, index) => (
+                        <div className="github-action-archive-entry" key={index}>
+                          <div className="github-action-archive-entry-name">
+                            <strong>{entry.name}</strong>
+                            <span className="muted small">{entry.is_directory ? "Directory" : "File"} · method {entry.compression_method} · {(entry.size_bytes / (1024 * 1024)).toFixed(2)} MiB</span>
+                          </div>
+                          <div className="github-action-archive-warnings">
+                            {entry.unsafe_path && <span className="badge warn">Unsafe path</span>}
+                            {entry.is_symlink && <span className="badge warn">Symlink</span>}
+                            {entry.encrypted && <span className="badge warn">Encrypted</span>}
+                            {entry.suspicious_compression && <span className="badge warn">High ratio/size</span>}
+                          </div>
+                        </div>
+                      ))}
+                      {archiveInspection.entries.length === 0 && <p className="muted small">This archive contains no entries.</p>}
+                    </div>
+                  </>
+                )}
               </div>
             </>
           ) : <p className="muted">Select a run to inspect jobs and steps.</p>}

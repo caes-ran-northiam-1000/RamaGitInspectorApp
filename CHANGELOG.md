@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased — Waves A–D plus collaboration and Git intelligence
+- Added GitHub issue state filtering, close/reopen operations, label-aware issue creation, and explicit task-to-issue update comments with repository write-permission checks.
+- Added persistent task attachments in the Git common-directory store, with file-count/size limits, sanitized names, canonicalized open paths, transactional removal and task-deletion cleanup.
+- Made task creation atomic for description/acceptance notes and priority, and added editable GitHub issue links.
+- Added metadata-only ZIP archive inspection for Actions artifacts, including traversal, symlink, encryption and suspicious-compression flags. The inspector never extracts archive contents.
+- Added a real per-manifest CycloneDX generator with explicit .cdx.json filenames and stale-output removal, after the earlier workspace-wide output-path check proved ambiguous.
 - Added `cargo-deny` policy enforcement for Rust dependency advisories, licenses, sources, yanked crates and dependency bans.
 - Corrected Rust SBOM generation to consume the generator's `.cdx.json` output names and emit CycloneDX 1.7.
 - Added third-party attribution for the `caniuse-lite` CC BY 4.0 browser-compatibility dataset, plus the complete CDLA-Permissive-2.0 agreement for `webpki-roots`, in `THIRD_PARTY_NOTICES.md`; the notice file is bundled into the macOS app.

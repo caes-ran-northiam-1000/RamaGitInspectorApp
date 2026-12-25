@@ -47,8 +47,10 @@ export const bisectMark = (repo: string, result: "good" | "bad" | "skip") => cal
 export const bisectReset = (repo: string) => call<void>("bisect_reset", { repo });
 
 export const worktreeTasksList = (repo: string) => call<WorktreeTask[]>("worktree_tasks_list", { repo });
-export const worktreeTaskCreate = (repo: string, title: string, branch: string, worktreePath: string, issueUrl: string | null) =>
-  call<WorktreeTask>("worktree_task_create", { repo, title, branch, worktreePath, issueUrl });
+export const worktreeTaskCreate = (
+  repo: string, title: string, branch: string, worktreePath: string, issueUrl: string | null,
+  description: string | null, priority: WorktreeTask["priority"],
+) => call<WorktreeTask>("worktree_task_create", { repo, title, branch, worktreePath, issueUrl, description, priority });
 export const worktreeTaskSetStatus = (repo: string, id: string, status: WorktreeTask["status"]) => call<WorktreeTask>("worktree_task_set_status", { repo, id, status });
 export const worktreeTaskUpdateDetails = (repo: string, id: string, description: string | null, priority: WorktreeTask["priority"]) =>
   call<WorktreeTask>("worktree_task_update_details", { repo, id, description, priority });
@@ -56,4 +58,12 @@ export const worktreeTaskAddSubtask = (repo: string, id: string, title: string) 
   call<WorktreeTask>("worktree_task_add_subtask", { repo, id, title });
 export const worktreeTaskSetSubtaskCompleted = (repo: string, id: string, subtaskId: string, completed: boolean) =>
   call<WorktreeTask>("worktree_task_set_subtask_completed", { repo, id, subtaskId, completed });
+export const worktreeTaskSetIssueUrl = (repo: string, id: string, issueUrl: string | null) =>
+  call<WorktreeTask>("worktree_task_set_issue_url", { repo, id, issueUrl });
+export const worktreeTaskAddAttachment = (repo: string, id: string, sourcePath: string) =>
+  call<WorktreeTask>("worktree_task_add_attachment", { repo, id, sourcePath });
+export const worktreeTaskRemoveAttachment = (repo: string, id: string, attachmentId: string) =>
+  call<WorktreeTask>("worktree_task_remove_attachment", { repo, id, attachmentId });
+export const worktreeTaskAttachmentPath = (repo: string, id: string, attachmentId: string) =>
+  call<string>("worktree_task_attachment_path", { repo, id, attachmentId });
 export const worktreeTaskRemove = (repo: string, id: string) => call<void>("worktree_task_remove", { repo, id });

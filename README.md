@@ -98,9 +98,10 @@ GitHub still controls account, organization, SSO, repository and branch-protecti
 - A recovery center with typed-confirmation retention pruning and a searchable local operation journal.
 - Ordered multi-commit cherry-pick queues from history and compare-only commit ranges.
 - An interactive rebase planner reachable from History and the command palette, with recovery backup before rewriting history.
+- A GitHub Issues workspace with open/closed/all filters, issue close/reopen, label-aware creation and an access-checked write path.
 - A GitHub Pull Request Review Studio with changed-file patches, single-line and multi-line inline comments, nested review-thread discussion, resolve/reopen controls, inline replies, formal review submissions and reviewer requests.
-- A GitHub Actions Control Center with workflow discovery, run details, bounded redacted job-log previews, artifact inventory and native ZIP downloads, dispatch, rerun and cancellation.
-- Task-oriented worktree workspaces with a searchable board/list view, editable acceptance notes, priority, subtasks, optional GitHub issue links and a task lifecycle shared across linked worktrees.
+- A GitHub Actions Control Center with workflow discovery, run details, bounded redacted job-log previews, artifact inventory, native ZIP downloads and metadata-only archive inspection, dispatch, rerun and cancellation.
+- Task-oriented worktree workspaces with a searchable board/list view, atomic acceptance-note/priority creation, editable GitHub issue links, explicit task-status comments back to GitHub issues, subtask progress and persistent common-directory attachments with path/size guards.
 - A native Git bisect regression workspace with good/bad/skip decisions and investigation reset.
 - A local repository quality audit for dependency lockfiles, security policy, Actions workflow permissions, custom Git hooks and bounded recent-history credential-pattern exposure.
 - Base/ours/theirs selection in conflict resolution, and cross-process mutation locking across linked worktrees on Unix/macOS and Windows.

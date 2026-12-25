@@ -14,6 +14,7 @@ import type {
   OAuthGitHubBranch,
   OAuthGitHubIssue,
   OAuthGitHubCreatedIssue,
+  OAuthGitHubIssueComment,
   OAuthGitHubWorkflowRun,
   OAuthGitHubMergeResult,
   Owner,
@@ -93,8 +94,12 @@ export const githubMergePr = (
 ) => call<OAuthGitHubMergeResult>("github_merge_pr", { owner, repo, prNumber, mergeMethod, commitTitle });
 export const githubListBranches = (owner: string, repo: string) =>
   call<OAuthGitHubBranch[]>("github_list_branches", { owner, repo });
-export const githubListIssues = (owner: string, repo: string) =>
-  call<OAuthGitHubIssue[]>("github_list_issues", { owner, repo });
+export const githubListIssues = (owner: string, repo: string, state: "open" | "closed" | "all" = "open") =>
+  call<OAuthGitHubIssue[]>("github_list_issues", { owner, repo, state });
+export const githubSetIssueState = (owner: string, repo: string, issueNumber: number, state: "open" | "closed") =>
+  call<OAuthGitHubIssue>("github_set_issue_state", { owner, repo, issueNumber, state });
+export const githubPostIssueComment = (owner: string, repo: string, issueNumber: number, body: string) =>
+  call<OAuthGitHubIssueComment>("github_post_issue_comment", { owner, repo, issueNumber, body });
 export const githubListWorkflowRuns = (owner: string, repo: string) =>
   call<OAuthGitHubWorkflowRun[]>("github_list_workflow_runs", { owner, repo });
 export const githubCloneRepo = (
@@ -116,6 +121,7 @@ import type {
   OAuthGitHubWorkflowJob,
   OAuthGitHubRepositoryAccess,
   OAuthGitHubWorkflowArtifact,
+  OAuthGitHubWorkflowArtifactInspection,
   OAuthGitHubWorkflowJobLog,
   OAuthGitHubReviewThread,
   OAuthGitHubReviewThreadResolution,
@@ -148,6 +154,8 @@ export const githubListWorkflowArtifacts = (owner: string, repo: string, runId: 
   call<OAuthGitHubWorkflowArtifact[]>("github_list_workflow_artifacts", { owner, repo, runId });
 export const githubDownloadWorkflowArtifact = (owner: string, repo: string, artifactId: number, destinationPath: string) =>
   call<string>("github_download_workflow_artifact", { owner, repo, artifactId, destinationPath });
+export const githubInspectWorkflowArtifactArchive = (archivePath: string) =>
+  call<OAuthGitHubWorkflowArtifactInspection>("github_inspect_workflow_artifact_archive", { archivePath });
 export const githubGetWorkflowJobLogs = (owner: string, repo: string, jobId: number) =>
   call<OAuthGitHubWorkflowJobLog>("github_get_workflow_job_logs", { owner, repo, jobId });
 export const githubRerunWorkflow = (owner: string, repo: string, runId: number, failedOnly: boolean) =>

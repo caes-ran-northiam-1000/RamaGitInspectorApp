@@ -27,12 +27,12 @@ npm ci
 npm run sbom:generate
 ```
 
-The script creates:
+The generator runs the pinned `cargo-cyclonedx 0.5.10` separately against `crates/rama-core/Cargo.toml` and `src-tauri/Cargo.toml`, uses explicit output names and validates the actual files before CI uploads them. The script removes stale generator outputs before each run so a failed generation cannot reuse an old BOM. It creates:
 
 - `dist-sbom/npm.cdx.json`
 - `dist-sbom/rust/rama-core.cdx.json`
 - `dist-sbom/rust/rama-git-inspector.cdx.json`
 
-All are CycloneDX 1.7 JSON documents. npm license metadata is checked as part of generation. CI uploads the documents as the `rama-supply-chain-sboms` artifact with 90-day retention.
+All are CycloneDX 1.7 JSON documents. The Rust generator uses the `.cdx.json` suffix and the npm generator writes the JSON BOM directly. npm license metadata is checked as part of generation. CI uploads the documents as the `rama-supply-chain-sboms` artifact with 90-day retention.
 
 SBOMs describe the dependency inventory at generation time; they are not attestations or guarantees that every component is vulnerability-free. Advisory scans remain separate gates.

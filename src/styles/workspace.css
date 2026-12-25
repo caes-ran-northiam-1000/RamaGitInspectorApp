@@ -3778,3 +3778,77 @@
   .task-board-toolbar { align-items: stretch; }
   .task-view-switch { align-self: flex-start; }
 }
+
+
+/* Persistent task attachments and ZIP archive inventory. */
+.task-attachments {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.task-attachment-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.task-attachment-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+.task-attachment-meta strong {
+  overflow-wrap: anywhere;
+}
+.task-attachment-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+.github-action-archive-summary,
+.github-action-archive-warnings {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.github-action-archive-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  max-height: 360px;
+  overflow: auto;
+}
+.github-action-archive-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.github-action-archive-entry-name {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.github-action-archive-entry-name strong {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .task-attachment-row,
+  .github-action-archive-entry {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

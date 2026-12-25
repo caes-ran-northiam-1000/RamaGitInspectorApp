@@ -117,8 +117,29 @@ pub async fn github_oauth_create_issue(
 pub async fn github_list_issues(
     owner: String,
     repo: String,
+    state: String,
 ) -> CmdResult<Vec<service::GitHubIssue>> {
-    service::list_issues(&owner, &repo).await
+    service::list_issues(&owner, &repo, &state).await
+}
+
+#[tauri::command]
+pub async fn github_set_issue_state(
+    owner: String,
+    repo: String,
+    issue_number: u64,
+    state: String,
+) -> CmdResult<service::GitHubIssue> {
+    service::set_issue_state(&owner, &repo, issue_number, &state).await
+}
+
+#[tauri::command]
+pub async fn github_post_issue_comment(
+    owner: String,
+    repo: String,
+    issue_number: u64,
+    body: String,
+) -> CmdResult<service::GitHubIssueComment> {
+    service::post_issue_comment(&owner, &repo, issue_number, &body).await
 }
 
 #[tauri::command]
@@ -278,6 +299,13 @@ pub async fn github_download_workflow_artifact(
     destination_path: String,
 ) -> CmdResult<String> {
     service::download_workflow_artifact(&owner, &repo, artifact_id, &destination_path).await
+}
+
+#[tauri::command]
+pub async fn github_inspect_workflow_artifact_archive(
+    archive_path: String,
+) -> CmdResult<service::GitHubWorkflowArtifactInspection> {
+    service::inspect_workflow_artifact_archive(&archive_path)
 }
 
 #[tauri::command]

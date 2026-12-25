@@ -79,6 +79,11 @@ test("GitHub Actions Control Center dispatches, inspects, reruns and cancels wor
     artifactId: 101,
     destinationPath: "/mock/downloads/test-results.zip",
   }]);
+  expect(await mockCalls(app, "github_inspect_workflow_artifact_archive")).toMatchObject([{
+    archivePath: "/mock/downloads/test-results.zip",
+  }]);
+  await expect(app.getByText("results/summary.json", { exact: true })).toBeVisible();
+  await expect(app.getByText("2 entries", { exact: true })).toBeVisible();
 
   const buildJob = app.locator(".github-action-job").filter({ hasText: "Build application" });
   await expect(buildJob.locator("summary")).toBeVisible();

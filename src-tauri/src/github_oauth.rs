@@ -12,7 +12,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fs::OpenOptions;
-use std::io::Write;
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
@@ -1089,14 +1089,21 @@ pub async fn create_issue(
     Ok(issue.into())
 }
 
-pub async fn list_issues(owner: &str, repo: &str) -> CoreResult<Vec<GitHubIssue>> {
+pub async fn list_issues(
+    owner: &str,
+    repo: &str,
+    state: &str,
+) -> CoreResult<Vec<GitHubIssue>> {
     validate_owner_repo(owner, repo)?;
+    if !matches!(state, "open" | "closed" | "all") {
+        return Err(CoreError::invalid("Issue state must be open, closed or all."));
+    }
     let token = authenticated_token().await?;
     let client = http_client()?;
     let rows: Vec<IssueWire> = api_get_pages(
         &client,
         &token,
-        format!("{API_BASE}/repos/{owner}/{repo}/issues?state=open&sort=created&direction=desc&per_page=100"),
+        format!("{API_BASE}/repos/{owner}/{repo}/issues?state={state}&sort=updated&direction=desc&per_page=100"),
     )
     .await?;
     Ok(rows
@@ -1104,6 +1111,80 @@ pub async fn list_issues(owner: &str, repo: &str) -> CoreResult<Vec<GitHubIssue>
         .filter(|issue| issue.pull_request.is_none())
         .map(Into::into)
         .collect())
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct GitHubIssueComment {
+    pub id: u64,
+    pub body: String,
+    pub html_url: String,
+    pub created_at: String,
+}
+
+pub async fn post_issue_comment(
+    owner: &str,
+    repo: &str,
+    issue_number: u64,
+    body: &str,
+) -> CoreResult<GitHubIssueComment> {
+    validate_owner_repo(owner, repo)?;
+    let body = body.trim();
+    if issue_number == 0 || body.is_empty() || body.len() > 10_000 || body.contains('\0') {
+        return Err(CoreError::invalid(
+            "Enter a valid issue comment of up to 10,000 characters.",
+        ));
+    }
+    #[derive(Serialize)]
+    struct Request<'a> {
+        body: &'a str,
+    }
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    let response = client
+        .post(format!("{API_BASE}/repos/{owner}/{repo}/issues/{issue_number}/comments"))
+        .bearer_auth(token)
+        .header(ACCEPT, "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", API_VERSION)
+        .json(&Request { body })
+        .send()
+        .await
+        .map_err(|error| {
+            CoreError::new(ErrorKind::Network, "Could not post the task update to GitHub.")
+                .with_details(error.to_string())
+        })?;
+    response_json(response).await
+}
+
+pub async fn set_issue_state(
+    owner: &str,
+    repo: &str,
+    issue_number: u64,
+    state: &str,
+) -> CoreResult<GitHubIssue> {
+    validate_owner_repo(owner, repo)?;
+    if issue_number == 0 || !matches!(state, "open" | "closed") {
+        return Err(CoreError::invalid("Choose a valid issue number and open/closed state."));
+    }
+    #[derive(Serialize)]
+    struct Request<'a> {
+        state: &'a str,
+    }
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    let response = client
+        .patch(format!("{API_BASE}/repos/{owner}/{repo}/issues/{issue_number}"))
+        .bearer_auth(token)
+        .header(ACCEPT, "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", API_VERSION)
+        .json(&Request { state })
+        .send()
+        .await
+        .map_err(|error| {
+            CoreError::new(ErrorKind::Network, "Could not update the GitHub issue state.")
+                .with_details(error.to_string())
+        })?;
+    let issue: IssueWire = response_json(response).await?;
+    Ok(issue.into())
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1733,6 +1814,252 @@ pub async fn download_workflow_artifact(
     Ok(final_path.to_string_lossy().into_owned())
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct GitHubWorkflowArtifactEntry {
+    pub name: String,
+    pub compressed_size_bytes: u64,
+    pub size_bytes: u64,
+    pub compression_method: u16,
+    pub is_directory: bool,
+    pub is_symlink: bool,
+    pub encrypted: bool,
+    pub unsafe_path: bool,
+    pub suspicious_compression: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct GitHubWorkflowArtifactInspection {
+    pub archive_path: String,
+    pub archive_size_bytes: u64,
+    pub entry_count: usize,
+    pub total_uncompressed_bytes: u64,
+    pub has_encrypted_entries: bool,
+    pub has_unsafe_paths: bool,
+    pub has_symlinks: bool,
+    pub entries: Vec<GitHubWorkflowArtifactEntry>,
+}
+
+fn zip_u16(bytes: &[u8], offset: usize) -> Option<u16> {
+    Some(u16::from_le_bytes(bytes.get(offset..offset.checked_add(2)?)?.try_into().ok()?))
+}
+
+fn zip_u32(bytes: &[u8], offset: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?))
+}
+
+fn io_inspection_error(message: &str, error: std::io::Error) -> CoreError {
+    CoreError::new(ErrorKind::Io, message).with_details(error.to_string())
+}
+
+/// Reads ZIP central-directory metadata only. It never extracts or decompresses entries.
+pub fn inspect_workflow_artifact_archive(
+    archive_path: &str,
+) -> CoreResult<GitHubWorkflowArtifactInspection> {
+    const MAX_ARCHIVE_BYTES: u64 = 250 * 1024 * 1024;
+    const MAX_ENTRIES: usize = 10_000;
+    const MAX_ENTRY_UNCOMPRESSED: u64 = 512 * 1024 * 1024;
+    const MAX_RATIO: u64 = 200;
+    const EOCD_SIGNATURE: [u8; 4] = [0x50, 0x4b, 0x05, 0x06];
+    const CENTRAL_SIGNATURE: u32 = 0x0201_4b50;
+    const EOCD_FIXED_LEN: usize = 22;
+    const MAX_EOCD_TAIL: u64 = 65_557;
+
+    if archive_path.trim().is_empty()
+        || archive_path.len() > 4096
+        || archive_path.chars().any(char::is_control)
+    {
+        return Err(CoreError::invalid("Choose a valid ZIP archive path."));
+    }
+    let path = std::fs::canonicalize(archive_path).map_err(|error| {
+        CoreError::new(ErrorKind::NotFound, "The ZIP archive no longer exists.")
+            .with_details(error.to_string())
+    })?;
+    if !path.is_file()
+        || !path.extension().and_then(|value| value.to_str())
+            .is_some_and(|value| value.eq_ignore_ascii_case("zip"))
+    {
+        return Err(CoreError::invalid("Choose a regular .zip archive."));
+    }
+    let metadata = std::fs::metadata(&path).map_err(|error| {
+        io_inspection_error("Could not inspect the ZIP archive metadata.", error)
+    })?;
+    let archive_size = metadata.len();
+    if archive_size < EOCD_FIXED_LEN as u64 || archive_size > MAX_ARCHIVE_BYTES {
+        return Err(CoreError::invalid(
+            "The ZIP archive must be between 22 bytes and 250 MiB.",
+        ));
+    }
+
+    let mut file = std::fs::File::open(&path).map_err(|error| {
+        io_inspection_error("Could not open the ZIP archive.", error)
+    })?;
+    let tail_len = archive_size.min(MAX_EOCD_TAIL) as usize;
+    let tail_offset = archive_size - tail_len as u64;
+    file.seek(SeekFrom::Start(tail_offset)).map_err(|error| {
+        io_inspection_error("Could not seek to the ZIP directory.", error)
+    })?;
+    let mut tail = vec![0_u8; tail_len];
+    file.read_exact(&mut tail).map_err(|error| {
+        io_inspection_error("Could not read the ZIP directory footer.", error)
+    })?;
+
+    let eocd_relative = tail
+        .windows(4)
+        .enumerate()
+        .filter_map(|(index, window)| (window == EOCD_SIGNATURE).then_some(index))
+        .rev()
+        .find(|index| {
+            tail.get(*index..)
+                .filter(|record| record.len() >= EOCD_FIXED_LEN)
+                .and_then(|record| zip_u16(record, 20))
+                .is_some_and(|comment_len| {
+                    index.saturating_add(EOCD_FIXED_LEN).saturating_add(comment_len as usize)
+                        == tail.len()
+                })
+        })
+        .ok_or_else(|| CoreError::invalid("The selected file is not a supported ZIP archive."))?;
+    let eocd = &tail[eocd_relative..];
+    if eocd.len() < EOCD_FIXED_LEN {
+        return Err(CoreError::invalid("The ZIP archive footer is incomplete."));
+    }
+    let disk_number = zip_u16(eocd, 4).unwrap_or(u16::MAX);
+    let central_disk = zip_u16(eocd, 6).unwrap_or(u16::MAX);
+    let entries_on_disk = zip_u16(eocd, 8).unwrap_or(u16::MAX);
+    let total_entries = zip_u16(eocd, 10).unwrap_or(u16::MAX);
+    let central_size = zip_u32(eocd, 12).unwrap_or(u32::MAX);
+    let central_offset = zip_u32(eocd, 16).unwrap_or(u32::MAX);
+    let comment_len = zip_u16(eocd, 20).unwrap_or(u16::MAX) as usize;
+    if eocd_relative + EOCD_FIXED_LEN + comment_len > tail.len() {
+        return Err(CoreError::invalid("The ZIP archive comment is truncated."));
+    }
+    if disk_number != 0 || central_disk != 0 || entries_on_disk != total_entries {
+        return Err(CoreError::invalid("Multi-disk ZIP archives are not supported."));
+    }
+    if total_entries == u16::MAX || central_size == u32::MAX || central_offset == u32::MAX {
+        return Err(CoreError::invalid("ZIP64 archives are not supported by the in-app inspector."));
+    }
+    let entry_count = total_entries as usize;
+    if entry_count > MAX_ENTRIES {
+        return Err(CoreError::invalid("The archive contains more than 10,000 entries."));
+    }
+    let eocd_absolute = tail_offset + eocd_relative as u64;
+    let central_start = central_offset as u64;
+    let central_end = central_start.saturating_add(central_size as u64);
+    if central_end > eocd_absolute || central_end > archive_size {
+        return Err(CoreError::invalid("The ZIP central directory is outside the archive."));
+    }
+
+    file.seek(SeekFrom::Start(central_start)).map_err(|error| {
+        io_inspection_error("Could not seek to the ZIP central directory.", error)
+    })?;
+    let mut entries = Vec::with_capacity(entry_count);
+    let mut total_uncompressed = 0_u64;
+    let mut has_encrypted = false;
+    let mut has_unsafe_paths = false;
+    let mut has_symlinks = false;
+
+    for index in 0..entry_count {
+        let mut header = [0_u8; 46];
+        file.read_exact(&mut header).map_err(|error| {
+            io_inspection_error("The ZIP central directory entry is truncated.", error)
+        })?;
+        if zip_u32(&header, 0) != Some(CENTRAL_SIGNATURE) {
+            return Err(CoreError::invalid("The ZIP central directory contains an invalid entry header."));
+        }
+        let flags = zip_u16(&header, 8).unwrap_or(0);
+        let compression_method = zip_u16(&header, 10).unwrap_or(0);
+        let compressed_size = zip_u32(&header, 20).unwrap_or(u32::MAX);
+        let uncompressed_size = zip_u32(&header, 24).unwrap_or(u32::MAX);
+        let name_len = zip_u16(&header, 28).unwrap_or(u16::MAX) as usize;
+        let extra_len = zip_u16(&header, 30).unwrap_or(u16::MAX) as usize;
+        let entry_comment_len = zip_u16(&header, 32).unwrap_or(u16::MAX) as usize;
+        let disk_start = zip_u16(&header, 34).unwrap_or(u16::MAX);
+        let external_attributes = zip_u32(&header, 38).unwrap_or(0);
+        let local_header_offset = zip_u32(&header, 42).unwrap_or(u32::MAX);
+        if compressed_size == u32::MAX
+            || uncompressed_size == u32::MAX
+            || local_header_offset == u32::MAX
+            || disk_start != 0
+        {
+            return Err(CoreError::invalid("ZIP64 entries and split archives are not supported."));
+        }
+        if name_len == 0 || name_len > 4096 || extra_len > 65_535 || entry_comment_len > 65_535 {
+            return Err(CoreError::invalid("A ZIP entry has invalid metadata lengths."));
+        }
+        let mut name_bytes = vec![0_u8; name_len];
+        file.read_exact(&mut name_bytes).map_err(|error| {
+            io_inspection_error("Could not read a ZIP entry name.", error)
+        })?;
+        let name = String::from_utf8_lossy(&name_bytes).into_owned();
+        file.seek(SeekFrom::Current((extra_len + entry_comment_len) as i64))
+            .map_err(|error| {
+                io_inspection_error("Could not skip ZIP entry metadata.", error)
+            })?;
+        let cursor = file.stream_position().map_err(|error| {
+            io_inspection_error("Could not determine the ZIP directory position.", error)
+        })?;
+        if cursor > central_end {
+            return Err(CoreError::invalid("ZIP entry metadata exceeds the central directory."));
+        }
+
+        let drive_prefix = name.as_bytes().get(1) == Some(&b':')
+            && name
+                .as_bytes()
+                .first()
+                .is_some_and(|byte| byte.is_ascii_alphabetic());
+        let unsafe_path = name.is_empty()
+            || name.starts_with('/')
+            || name.starts_with('\\')
+            || name.contains('\\')
+            || drive_prefix
+            || name.chars().any(char::is_control)
+            || name.split('/').any(|part| matches!(part, "." | ".."));
+        let is_directory = name.ends_with('/');
+        let unix_mode = external_attributes >> 16;
+        let is_symlink = unix_mode & 0xf000 == 0xa000;
+        let encrypted = flags & 0x0001 != 0;
+        let compressed_size = compressed_size as u64;
+        let uncompressed_size = uncompressed_size as u64;
+        let suspicious_compression = uncompressed_size > MAX_ENTRY_UNCOMPRESSED
+            || (compressed_size == 0 && uncompressed_size > 0)
+            || (compressed_size > 0
+                && uncompressed_size > compressed_size.saturating_mul(MAX_RATIO));
+        total_uncompressed = total_uncompressed.saturating_add(uncompressed_size);
+        has_encrypted |= encrypted;
+        has_unsafe_paths |= unsafe_path;
+        has_symlinks |= is_symlink;
+        entries.push(GitHubWorkflowArtifactEntry {
+            name: if name.is_empty() {
+                format!("entry-{index}")
+            } else {
+                name
+            },
+            compressed_size_bytes: compressed_size,
+            size_bytes: uncompressed_size,
+            compression_method,
+            is_directory,
+            is_symlink,
+            encrypted,
+            unsafe_path,
+            suspicious_compression,
+        });
+    }
+
+    if entries.len() != entry_count {
+        return Err(CoreError::invalid("The ZIP central directory entry count is inconsistent."));
+    }
+    Ok(GitHubWorkflowArtifactInspection {
+        archive_path: path.to_string_lossy().into_owned(),
+        archive_size_bytes: archive_size,
+        entry_count,
+        total_uncompressed_bytes: total_uncompressed,
+        has_encrypted_entries: has_encrypted,
+        has_unsafe_paths,
+        has_symlinks,
+        entries,
+    })
+}
+
 pub async fn workflow_job_logs(
     owner: &str,
     repo: &str,
@@ -2273,4 +2600,102 @@ pub async fn dispatch_workflow(
             .with_details(error.to_string())
         })?;
     actions_empty_response(response, "GitHub rejected the workflow dispatch.").await
+}
+
+#[cfg(test)]
+mod workflow_archive_inspection_tests {
+    use super::*;
+    use std::fs;
+
+    fn minimal_zip(name: &str, flags: u16) -> Vec<u8> {
+        let name = name.as_bytes();
+        let mut bytes = Vec::new();
+
+        // Local file header: empty, stored entry.
+        bytes.extend_from_slice(&0x0403_4b50_u32.to_le_bytes());
+        bytes.extend_from_slice(&20_u16.to_le_bytes());
+        bytes.extend_from_slice(&flags.to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes.extend_from_slice(&0_u32.to_le_bytes());
+        bytes.extend_from_slice(&0_u32.to_le_bytes());
+        bytes.extend_from_slice(&0_u32.to_le_bytes());
+        bytes.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes.extend_from_slice(name);
+
+        let central_offset = bytes.len() as u32;
+        // Central directory file header.
+        bytes.extend_from_slice(&0x0201_4b50_u32.to_le_bytes());
+        bytes.extend_from_slice(&20_u16.to_le_bytes());
+        bytes.extend_from_slice(&20_u16.to_le_bytes());
+        bytes.extend_from_slice(&flags.to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes.extend_from_slice(&0_u32.to_le_bytes());
+        bytes.extend_from_slice(&0_u32.to_le_bytes());
+        bytes.extend_from_slice(&0_u32.to_le_bytes());
+        bytes.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes.extend_from_slice(&0_u32.to_le_bytes());
+        bytes.extend_from_slice(&0_u32.to_le_bytes());
+        bytes.extend_from_slice(name);
+
+        let central_size = bytes.len() as u32 - central_offset;
+        // End-of-central-directory record.
+        bytes.extend_from_slice(&0x0605_4b50_u32.to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes.extend_from_slice(&1_u16.to_le_bytes());
+        bytes.extend_from_slice(&1_u16.to_le_bytes());
+        bytes.extend_from_slice(&central_size.to_le_bytes());
+        bytes.extend_from_slice(&central_offset.to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes
+    }
+
+    fn inspect_fixture(name: &str, flags: u16) -> CoreResult<GitHubWorkflowArtifactInspection> {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("fixture.zip");
+        fs::write(&path, minimal_zip(name, flags)).unwrap();
+        inspect_workflow_artifact_archive(path.to_str().unwrap())
+    }
+
+    #[test]
+    fn inspects_safe_zip_entries_without_extracting() {
+        let result = inspect_fixture("reports/result.txt", 0).unwrap();
+        assert_eq!(result.entry_count, 1);
+        assert_eq!(result.entries[0].name, "reports/result.txt");
+        assert!(!result.entries[0].unsafe_path);
+        assert!(!result.entries[0].encrypted);
+    }
+
+    #[test]
+    fn flags_path_traversal_and_encrypted_entries() {
+        let traversal = inspect_fixture("../outside.txt", 0).unwrap();
+        assert!(traversal.has_unsafe_paths);
+        assert!(traversal.entries[0].unsafe_path);
+
+        let encrypted = inspect_fixture("secret.bin", 1).unwrap();
+        assert!(encrypted.has_encrypted_entries);
+        assert!(encrypted.entries[0].encrypted);
+    }
+
+    #[test]
+    fn rejects_non_zip_and_zip64_archives() {
+        let dir = tempfile::tempdir().unwrap();
+        let plain = dir.path().join("plain.zip");
+        fs::write(&plain, b"not a zip").unwrap();
+        assert!(inspect_workflow_artifact_archive(plain.to_str().unwrap()).is_err());
+
+        let zip64 = dir.path().join("zip64.zip");
+        let mut bytes = minimal_zip("large.bin", 0);
+        let end = bytes.len() - 22;
+        bytes[end + 12..end + 16].copy_from_slice(&u32::MAX.to_le_bytes());
+        fs::write(&zip64, bytes).unwrap();
+        assert!(inspect_workflow_artifact_archive(zip64.to_str().unwrap()).is_err());
+    }
 }

@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, mockCalls } from "./fixtures";
 
 test("OAuth-backed GitHub workspace lists cloud resources and manages pull requests", async ({ app }) => {
   // GitHub collaboration is available before the user opens a local repository.
@@ -22,10 +22,27 @@ test("OAuth-backed GitHub workspace lists cloud resources and manages pull reque
 
   await app.getByRole("button", { name: "Issues" }).click();
   await expect(app.getByText("#7 Example issue")).toBeVisible();
+  await app.getByLabel("Issue state").selectOption("all");
+  await app.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(app.getByRole("status").getByText("Closed issue #7.")).toBeVisible();
+  await expect(app.getByText("closed", { exact: true })).toBeVisible();
+  await app.getByRole("button", { name: "Reopen", exact: true }).click();
+  await expect(app.getByRole("status").getByText("Reopened issue #7.")).toBeVisible();
+  expect(await mockCalls(app, "github_set_issue_state")).toMatchObject([{
+    owner: "octo", repo: "demo", issueNumber: 7, state: "closed",
+  }, {
+    owner: "octo", repo: "demo", issueNumber: 7, state: "open",
+  }]);
+
   await app.getByLabel("Issue title").fill("A test issue");
   await app.getByLabel("Issue description").fill("Created in the OAuth-backed GitHub workspace.");
+  await app.getByLabel("Issue labels").fill("bug, enhancement");
   await app.getByRole("button", { name: "Create issue" }).click();
   await expect(app.getByText("Created issue #11.")).toBeVisible();
+  expect(await mockCalls(app, "github_oauth_create_issue")).toMatchObject([{
+    owner: "octo", repo: "demo", title: "A test issue",
+    labels: ["bug", "enhancement"],
+  }]);
 
   await app.getByRole("button", { name: "Actions" }).click();
   await expect(app.locator(".github-action-run").getByText("CI workflow", { exact: true })).toBeVisible();
