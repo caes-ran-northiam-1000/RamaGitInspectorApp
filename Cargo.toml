@@ -6,7 +6,7 @@ members = ["crates/rama-core", "src-tauri"]
 version = "1.0.0"
 edition = "2021"
 rust-version = "1.91"
-license = "UNLICENSED"
+license = "MIT"
 authors = ["Rama Git Inspector contributors"]
 
 [workspace.dependencies]
