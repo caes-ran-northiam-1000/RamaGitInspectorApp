@@ -254,7 +254,10 @@ pub async fn create(
             "Task descriptions must be 4,000 characters or fewer.",
         ));
     }
-    if !matches!(input.priority.as_str(), "low" | "normal" | "high" | "urgent") {
+    if !matches!(
+        input.priority.as_str(),
+        "low" | "normal" | "high" | "urgent"
+    ) {
         return Err(CoreError::invalid(
             "Choose low, normal, high or urgent priority.",
         ));
@@ -300,22 +303,16 @@ pub async fn create(
     let common = common_dir(runner, repo).await?;
     let path = store_path(&common);
     let mut rows = read_tasks(&path)?;
-    if rows.iter().any(|row| {
-        row.branch == input.branch || row.worktree_path == target_string
-    }) {
+    if rows
+        .iter()
+        .any(|row| row.branch == input.branch || row.worktree_path == target_string)
+    {
         return Err(CoreError::new(
             ErrorKind::Conflict,
             "A task already uses this branch or worktree path.",
         ));
     }
-    worktrees::add(
-        runner,
-        repo,
-        &target_string,
-        None,
-        Some(&input.branch),
-    )
-    .await?;
+    worktrees::add(runner, repo, &target_string, None, Some(&input.branch)).await?;
     let timestamp = now();
     let task = WorktreeTask {
         id: unique_id(),
