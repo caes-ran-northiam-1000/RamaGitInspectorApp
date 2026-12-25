@@ -28,7 +28,10 @@ pub async fn github_check_auth() -> CmdResult<Option<rama_core::github::models::
 }
 
 #[tauri::command]
-pub async fn github_repository_access(owner: String, repo: String) -> CmdResult<service::GitHubRepositoryAccess> {
+pub async fn github_repository_access(
+    owner: String,
+    repo: String,
+) -> CmdResult<service::GitHubRepositoryAccess> {
     service::repository_access(&owner, &repo).await
 }
 

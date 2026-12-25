@@ -1,9 +1,10 @@
 //! Redaction of credentials from anything that may be logged or displayed.
 //!
-//! Covers URL userinfo (`https://user:pass@host`) and GitHub token shapes
-//! (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`).
-
-const TOKEN_PREFIXES: [&str; 9] = ["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "xoxb-", "AKIA", "ASIA"];
+//! Covers URL userinfo (`https://user:pass@host`) and common GitHub, Slack and
+//! AWS credential shapes.
+const TOKEN_PREFIXES: [&str; 9] = [
+    "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "xoxb-", "AKIA", "ASIA",
+];
 
 pub fn redact(input: &str) -> String {
     redact_tokens(&redact_url_userinfo(input))
@@ -49,7 +50,15 @@ fn redact_tokens(input: &str) -> String {
                 .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
                 .map(char::len_utf8)
                 .sum();
-            let minimum = if *prefix == "AKIA" || *prefix == "ASIA" { 16 } else if *prefix == "xoxb-" { 30 } else if *prefix == "github_pat_" { 40 } else { 20 };
+            let minimum = if *prefix == "AKIA" || *prefix == "ASIA" {
+                16
+            } else if *prefix == "xoxb-" {
+                30
+            } else if *prefix == "github_pat_" {
+                40
+            } else {
+                20
+            };
             if body >= minimum {
                 out.push_str(prefix);
                 out.push_str("***");
@@ -103,7 +112,10 @@ mod tests {
         let token = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
         assert_eq!(redact(&format!("token={token}")), "token=ghp_***");
         assert_eq!(redact("aws=AKIA1234567890ABCDEF"), "aws=AKIA***");
-        assert_eq!(redact("slack=xoxb-abcdefghijklmnopqrstuvwxyz123456"), "slack=xoxb-***");
+        assert_eq!(
+            redact("slack=xoxb-abcdefghijklmnopqrstuvwxyz123456"),
+            "slack=xoxb-***"
+        );
     }
 
     #[test]

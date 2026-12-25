@@ -111,7 +111,12 @@ export const githubCreateOAuthIssue = (
 
 import type {
   OAuthGitHubPullRequestFile, OAuthGitHubReview, OAuthGitHubReviewComment,
-  OAuthGitHubInlineReviewComment, OAuthGitHubWorkflow, OAuthGitHubWorkflowJob,
+  OAuthGitHubInlineReviewComment,
+  OAuthGitHubWorkflow,
+  OAuthGitHubWorkflowJob,
+  OAuthGitHubRepositoryAccess,
+  OAuthGitHubWorkflowArtifact,
+  OAuthGitHubWorkflowJobLog,
 } from "../../types/github";
 
 export const githubPrFiles = (owner: string, repo: string, prNumber: number) =>
