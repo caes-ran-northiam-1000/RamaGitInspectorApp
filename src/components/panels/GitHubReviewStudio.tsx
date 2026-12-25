@@ -64,6 +64,12 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
     enabled: Boolean(selectedPr),
     retry: false,
   });
+  const threads = useQuery({
+    queryKey: [...key, "threads"],
+    queryFn: () => gh.githubPrReviewThreads(owner, repo, selectedPr!.number),
+    enabled: Boolean(selectedPr),
+    retry: false,
+  });
 
   useEffect(() => {
     if (!files.data?.length) return;
@@ -112,6 +118,21 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
       setReplyDrafts((current) => ({ ...current, [commentId]: "" }));
       setNotice("Reply posted to the review thread.");
       await client.invalidateQueries({ queryKey: [...key, "comments"] });
+    }
+  };
+
+  const setThreadResolved = async (threadId: string, resolved: boolean) => {
+    if (!repositoryAccess.data || !hasRepositoryWrite) {
+      setNotice("Your GitHub account does not have permission to change review-thread resolution.");
+      return;
+    }
+    const result = await run(() => gh.githubSetPrReviewThreadResolved(threadId, resolved));
+    if (result) {
+      setNotice(result.is_resolved ? "Review thread resolved." : "Review thread reopened.");
+      await Promise.all([
+        client.invalidateQueries({ queryKey: [...key, "threads"] }),
+        client.invalidateQueries({ queryKey: [...key, "comments"] }),
+      ]);
     }
   };
 
@@ -191,6 +212,40 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
                 {reviews.data?.length === 0 && <p className="muted">No submitted reviews yet.</p>}
               </div>
               <div className="management-card">
+                <div className="github-panel-section-title">
+                  <h4>Review threads</h4>
+                  <span className="badge">{threads.data?.length ?? 0}</span>
+                </div>
+                {threads.isLoading && <p className="muted">Loading review threads…</p>}
+                {threads.isError && <p className="github-inline-error" role="alert">Review threads could not be loaded. <button onClick={() => void threads.refetch()}>Retry</button></p>}
+                {(threads.data ?? []).map((thread) => (
+                  <article className="github-review-history-item github-review-thread" key={thread.id}>
+                    <div className="github-panel-section-title">
+                      <strong>{thread.path}:{thread.line ?? thread.start_line ?? "outdated"}</strong>
+                      <div className="github-review-thread-state">
+                        {thread.is_outdated && <span className="badge warn">Outdated</span>}
+                        <span className={thread.is_resolved ? "badge ok" : "badge warn"}>{thread.is_resolved ? "Resolved" : "Unresolved"}</span>
+                      </div>
+                    </div>
+                    {thread.comments.map((threadComment) => (
+                      <div className="github-review-thread-comment" key={threadComment.id}>
+                        <strong>{threadComment.author_login ?? "GitHub user"}</strong>
+                        {threadComment.created_at && <span className="muted small"> · {new Date(threadComment.created_at).toLocaleString()}</span>}
+                        <p>{threadComment.body}</p>
+                        {threadComment.url && <button onClick={() => void open(threadComment.url!)}>Open comment</button>}
+                      </div>
+                    ))}
+                    <button
+                      disabled={repositoryAccess.isLoading || !repositoryAccess.data || !hasRepositoryWrite}
+                      onClick={() => void setThreadResolved(thread.id, !thread.is_resolved)}
+                    >
+                      {thread.is_resolved ? "Reopen thread" : "Resolve thread"}
+                    </button>
+                  </article>
+                ))}
+                {threads.data?.length === 0 && <p className="muted">No inline review threads on this pull request.</p>}
+              </div>
+              <div className="management-card">
                 <h4>Inline discussion</h4>
                 {comments.isLoading && <p className="muted">Loading comments…</p>}
                 {(comments.data ?? []).map((comment) => (
@@ -244,7 +299,7 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
               <div className="management-card">
                 <h4>Request reviewers</h4>
                 <label className="form-field"><span>GitHub usernames</span><input value={reviewers} onChange={(e) => setReviewers(e.target.value)} placeholder="octocat, teammate" /></label>
-                <button disabled={!reviewers.trim()} onClick={() => void requestReviewers()}>Request review</button>
+                <button disabled={!reviewers.trim() || repositoryAccess.isLoading || !repositoryAccess.data || !hasRepositoryWrite} onClick={() => void requestReviewers()}>Request review</button>
               </div>
             </section>
           </div>

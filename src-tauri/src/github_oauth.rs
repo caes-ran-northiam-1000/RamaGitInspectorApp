@@ -10,13 +10,13 @@ use reqwest::header::{ACCEPT, LINK};
 use reqwest::{Client, Response, StatusCode};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
-use tokio::io::AsyncReadExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 use tokio::sync::Mutex;
 
@@ -154,8 +154,10 @@ async fn api_get_pages<T: DeserializeOwned>(
             .filter(|link| link.starts_with("https://api.github.com/"));
         let mut page: Vec<T> = response_json(response).await?;
         rows.append(&mut page);
-        if pages >= 10 {
-            break;
+        if pages >= 50 && next.is_some() {
+            return Err(CoreError::invalid(
+                "This GitHub result set exceeds Rama's 5,000-item pagination limit. Refine the repository or filter the result.",
+            ));
         }
     }
     Ok(rows)
@@ -1583,6 +1585,106 @@ pub async fn list_workflow_artifacts(
     Ok(body.artifacts)
 }
 
+struct TempArtifactFile(PathBuf);
+
+impl Drop for TempArtifactFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+pub async fn download_workflow_artifact(
+    owner: &str,
+    repo: &str,
+    artifact_id: u64,
+    destination_path: &str,
+) -> CoreResult<String> {
+    const MAX_ARTIFACT_BYTES: u64 = 250 * 1024 * 1024;
+    validate_owner_repo(owner, repo)?;
+    if artifact_id == 0 || destination_path.trim().is_empty() || destination_path.len() > 4096 {
+        return Err(CoreError::invalid("Choose a valid artifact and save destination."));
+    }
+    let destination = PathBuf::from(destination_path);
+    if destination.extension().and_then(|value| value.to_str()).is_none_or(|value| !value.eq_ignore_ascii_case("zip")) {
+        return Err(CoreError::invalid("Save GitHub Actions artifacts as a .zip archive."));
+    }
+    let parent = destination.parent().filter(|path| !path.as_os_str().is_empty())
+        .ok_or_else(|| CoreError::invalid("Choose a valid artifact destination folder."))?;
+    let parent = std::fs::canonicalize(parent).map_err(|error| {
+        CoreError::new(ErrorKind::NotFound, "The artifact destination folder no longer exists.")
+            .with_details(error.to_string())
+    })?;
+    let file_name = destination.file_name()
+        .ok_or_else(|| CoreError::invalid("Choose a file name for the artifact."))?;
+    let final_path = parent.join(file_name);
+
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    let mut response = api_get(
+        &client,
+        &token,
+        &format!("/repos/{owner}/{repo}/actions/artifacts/{artifact_id}/zip"),
+    )
+    .send()
+    .await
+    .map_err(|error| {
+        CoreError::new(ErrorKind::Network, "Could not download the GitHub Actions artifact.")
+            .with_details(error.to_string())
+    })?;
+    if !response.status().is_success() {
+        let status = response.status();
+        let body = response.text().await.unwrap_or_default();
+        let message = serde_json::from_str::<Value>(&body)
+            .ok()
+            .and_then(|value| value.get("message").and_then(Value::as_str).map(str::to_string))
+            .unwrap_or_else(|| "GitHub rejected the artifact download.".to_string());
+        return Err(api_error(status, &message));
+    }
+    if response.content_length().is_some_and(|length| length > MAX_ARTIFACT_BYTES) {
+        return Err(CoreError::invalid("This artifact exceeds Rama's 250 MiB download safety limit."));
+    }
+
+    let temp_path = parent.join(format!(".rama-artifact-{}.part", uuid::Uuid::new_v4()));
+    let _temp_guard = TempArtifactFile(temp_path.clone());
+    let mut file = tokio::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temp_path)
+        .await
+        .map_err(|error| {
+            CoreError::new(ErrorKind::Io, "Could not create the temporary artifact file.")
+                .with_details(error.to_string())
+        })?;
+    let mut downloaded = 0_u64;
+    while let Some(chunk) = response.chunk().await.map_err(|error| {
+        CoreError::new(ErrorKind::Network, "The artifact download was interrupted.")
+            .with_details(error.to_string())
+    })? {
+        downloaded = downloaded.saturating_add(chunk.len() as u64);
+        if downloaded > MAX_ARTIFACT_BYTES {
+            return Err(CoreError::invalid("This artifact exceeds Rama's 250 MiB download safety limit."));
+        }
+        file.write_all(&chunk).await.map_err(|error| {
+            CoreError::new(ErrorKind::Io, "Could not write the downloaded artifact.")
+                .with_details(error.to_string())
+        })?;
+    }
+    file.flush().await.map_err(|error| {
+        CoreError::new(ErrorKind::Io, "Could not finish writing the artifact.")
+            .with_details(error.to_string())
+    })?;
+    file.sync_all().await.map_err(|error| {
+        CoreError::new(ErrorKind::Io, "Could not sync the downloaded artifact.")
+            .with_details(error.to_string())
+    })?;
+    drop(file);
+    tokio::fs::rename(&temp_path, &final_path).await.map_err(|error| {
+        CoreError::new(ErrorKind::Io, "Could not move the artifact into the selected location.")
+            .with_details(error.to_string())
+    })?;
+    Ok(final_path.to_string_lossy().into_owned())
+}
+
 pub async fn workflow_job_logs(
     owner: &str,
     repo: &str,
@@ -1714,6 +1816,242 @@ pub async fn workflow_job_logs(
     let content = rama_core::redact::redact(&raw);
     Ok(GitHubWorkflowJobLog { content, truncated })
 }
+#[derive(Debug, Clone, Serialize)]
+pub struct GitHubReviewThreadComment {
+    pub id: String,
+    pub database_id: Option<u64>,
+    pub body: String,
+    pub created_at: Option<String>,
+    pub url: Option<String>,
+    pub author_login: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct GitHubReviewThread {
+    pub id: String,
+    pub is_resolved: bool,
+    pub is_outdated: bool,
+    pub path: String,
+    pub line: Option<u64>,
+    pub start_line: Option<u64>,
+    pub comments: Vec<GitHubReviewThreadComment>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct GitHubReviewThreadResolution {
+    pub thread_id: String,
+    pub is_resolved: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraphQLPageInfo {
+    has_next_page: bool,
+    end_cursor: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GraphQLAuthor {
+    login: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraphQLReviewCommentWire {
+    id: String,
+    database_id: Option<u64>,
+    body: String,
+    created_at: Option<String>,
+    url: Option<String>,
+    author: Option<GraphQLAuthor>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GraphQLReviewComments {
+    nodes: Vec<GraphQLReviewCommentWire>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraphQLReviewThreadWire {
+    id: String,
+    is_resolved: bool,
+    #[serde(default)]
+    is_outdated: bool,
+    path: String,
+    line: Option<u64>,
+    start_line: Option<u64>,
+    comments: GraphQLReviewComments,
+}
+
+#[derive(Debug, Deserialize)]
+struct GraphQLReviewThreadConnection {
+    nodes: Vec<GraphQLReviewThreadWire>,
+    #[serde(rename = "pageInfo")]
+    page_info: GraphQLPageInfo,
+}
+
+async fn github_graphql_data(token: &str, query: &str, variables: Value) -> CoreResult<Value> {
+    let client = http_client()?;
+    let response = client
+        .post("https://api.github.com/graphql")
+        .bearer_auth(token)
+        .header(ACCEPT, "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", API_VERSION)
+        .json(&json!({ "query": query, "variables": variables }))
+        .send()
+        .await
+        .map_err(|error| {
+            CoreError::new(ErrorKind::Network, "Could not contact GitHub's GraphQL API.")
+                .with_details(error.to_string())
+        })?;
+    let status = response.status();
+    let body = response.text().await.unwrap_or_default();
+    if !status.is_success() {
+        let message = serde_json::from_str::<Value>(&body)
+            .ok()
+            .and_then(|value| value.get("message").and_then(Value::as_str).map(str::to_string))
+            .unwrap_or_else(|| "GitHub rejected the GraphQL request.".to_string());
+        return Err(api_error(status, &message));
+    }
+    let value: Value = serde_json::from_str(&body).map_err(|error| {
+        CoreError::new(ErrorKind::GitHubApi, "GitHub returned unreadable GraphQL data.")
+            .with_details(error.to_string())
+    })?;
+    if let Some(errors) = value.get("errors").and_then(Value::as_array).filter(|rows| !rows.is_empty()) {
+        let messages = errors.iter()
+            .filter_map(|error| error.get("message").and_then(Value::as_str))
+            .take(5)
+            .collect::<Vec<_>>()
+            .join("; ");
+        return Err(CoreError::new(ErrorKind::GitHubApi, "GitHub could not complete the review-thread operation.")
+            .with_details(messages));
+    }
+    value.get("data").cloned().ok_or_else(|| {
+        CoreError::new(ErrorKind::GitHubApi, "GitHub returned no GraphQL data.")
+    })
+}
+
+pub async fn list_pull_request_review_threads(
+    owner: &str,
+    repo: &str,
+    pr_number: u64,
+) -> CoreResult<Vec<GitHubReviewThread>> {
+    validate_owner_repo(owner, repo)?;
+    if pr_number == 0 {
+        return Err(CoreError::invalid("Choose a valid pull request."));
+    }
+    const QUERY: &str = r#"
+        query($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
+          repository(owner: $owner, name: $repo) {
+            pullRequest(number: $number) {
+              reviewThreads(first: 100, after: $cursor) {
+                nodes {
+                  id isResolved isOutdated path line startLine
+                  comments(first: 50) {
+                    nodes { id databaseId body createdAt url author { login } }
+                  }
+                }
+                pageInfo { hasNextPage endCursor }
+              }
+            }
+          }
+        }
+    "#;
+    let token = authenticated_token().await?;
+    let mut cursor: Option<String> = None;
+    let mut rows = Vec::new();
+    for page in 0..20 {
+        let variables = json!({
+            "owner": owner,
+            "repo": repo,
+            "number": pr_number,
+            "cursor": cursor
+        });
+        let data = github_graphql_data(&token, QUERY, variables).await?;
+        let connection_value = data
+            .pointer("/repository/pullRequest/reviewThreads")
+            .cloned()
+            .ok_or_else(|| CoreError::new(
+                ErrorKind::NotFound,
+                "The pull request or its review-thread data could not be found.",
+            ))?;
+        let connection: GraphQLReviewThreadConnection =
+            serde_json::from_value(connection_value).map_err(|error| {
+                CoreError::new(ErrorKind::GitHubApi, "GitHub returned invalid review-thread data.")
+                    .with_details(error.to_string())
+            })?;
+        rows.extend(connection.nodes.into_iter().map(|thread| GitHubReviewThread {
+            id: thread.id,
+            is_resolved: thread.is_resolved,
+            is_outdated: thread.is_outdated,
+            path: thread.path,
+            line: thread.line,
+            start_line: thread.start_line,
+            comments: thread.comments.nodes.into_iter().map(|comment| {
+                GitHubReviewThreadComment {
+                    id: comment.id,
+                    database_id: comment.database_id,
+                    body: comment.body,
+                    created_at: comment.created_at,
+                    url: comment.url,
+                    author_login: comment.author.map(|author| author.login),
+                }
+            }).collect(),
+        }));
+        if !connection.page_info.has_next_page {
+            return Ok(rows);
+        }
+        cursor = connection.page_info.end_cursor;
+        if cursor.is_none() || page == 19 {
+            return Err(CoreError::new(
+                ErrorKind::InvalidInput,
+                "This pull request has more review threads than Rama will load in one request.",
+            ).with_actions(["Open the pull request on GitHub to inspect the full discussion"]));
+        }
+    }
+    Ok(rows)
+}
+
+pub async fn set_pull_request_review_thread_resolved(
+    thread_id: &str,
+    resolved: bool,
+) -> CoreResult<GitHubReviewThreadResolution> {
+    if thread_id.trim().is_empty() || thread_id.len() > 300 || thread_id.chars().any(char::is_control) {
+        return Err(CoreError::invalid("Choose a valid GitHub review thread."));
+    }
+    let query = if resolved {
+        r#"mutation($threadId: ID!) {
+            resolveReviewThread(input: { threadId: $threadId }) {
+                thread { id isResolved }
+            }
+        }"#
+    } else {
+        r#"mutation($threadId: ID!) {
+            unresolveReviewThread(input: { threadId: $threadId }) {
+                thread { id isResolved }
+            }
+        }"#
+    };
+    let token = authenticated_token().await?;
+    let data = github_graphql_data(&token, query, json!({ "threadId": thread_id })).await?;
+    let path = if resolved {
+        "/resolveReviewThread/thread"
+    } else {
+        "/unresolveReviewThread/thread"
+    };
+    let thread = data.pointer(path).ok_or_else(|| {
+        CoreError::new(ErrorKind::GitHubApi, "GitHub did not return the updated review thread.")
+    })?;
+    let is_resolved = thread.get("isResolved").and_then(Value::as_bool).ok_or_else(|| {
+        CoreError::new(ErrorKind::GitHubApi, "GitHub returned an invalid review-thread state.")
+    })?;
+    Ok(GitHubReviewThreadResolution {
+        thread_id: thread_id.to_string(),
+        is_resolved,
+    })
+}
+
 async fn actions_empty_response(response: Response, message: &str) -> CoreResult<()> {
     let status = response.status();
     if status.is_success() {

@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased — Waves A–D plus collaboration and Git intelligence
+- Added GraphQL-backed pull request review-thread discovery with resolved/outdated state and in-app resolve/reopen controls.
+- Added native-save-dialog Actions artifact downloads. Artifact ZIPs stream to a temporary file, have a 250 MiB limit, and are moved into the selected destination only after a successful download.
+- Expanded the worktree task workspace with board and list layouts, task search, editable acceptance notes, and subtask completion progress.
+- Removed the fixed ten-page GitHub API ceiling; paginated results can now load up to 5,000 records and fail explicitly rather than silently presenting incomplete data.
 - Added an in-app GitHub Pull Request Review Studio with changed-file patches, review history, inline comments, formal review submissions and reviewer requests.
 - Added a GitHub Actions Control Center with workflow discovery, job/step summaries, workflow dispatch, rerun and cancellation controls.
 - Added task-oriented worktree management with linked issue metadata and task lifecycle states shared through the Git common directory.

@@ -195,6 +195,23 @@ pub async fn github_pr_review_comments(
 }
 
 #[tauri::command]
+pub async fn github_pr_review_threads(
+    owner: String,
+    repo: String,
+    pr_number: u64,
+) -> CmdResult<Vec<service::GitHubReviewThread>> {
+    service::list_pull_request_review_threads(&owner, &repo, pr_number).await
+}
+
+#[tauri::command]
+pub async fn github_set_pr_review_thread_resolved(
+    thread_id: String,
+    resolved: bool,
+) -> CmdResult<service::GitHubReviewThreadResolution> {
+    service::set_pull_request_review_thread_resolved(&thread_id, resolved).await
+}
+
+#[tauri::command]
 pub async fn github_reply_pr_comment(
     owner: String,
     repo: String,
@@ -251,6 +268,16 @@ pub async fn github_list_workflow_artifacts(
     run_id: u64,
 ) -> CmdResult<Vec<service::GitHubWorkflowArtifact>> {
     service::list_workflow_artifacts(&owner, &repo, run_id).await
+}
+
+#[tauri::command]
+pub async fn github_download_workflow_artifact(
+    owner: String,
+    repo: String,
+    artifact_id: u64,
+    destination_path: String,
+) -> CmdResult<String> {
+    service::download_workflow_artifact(&owner, &repo, artifact_id, &destination_path).await
 }
 
 #[tauri::command]

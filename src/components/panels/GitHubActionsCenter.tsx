@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-shell";
+import { save } from "@tauri-apps/plugin-dialog";
 import { useCommand } from "../../hooks/useCommand";
 import * as gh from "../../services/git-api/github";
 
@@ -68,6 +69,17 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
     staleTime: 60_000,
   });
   useEffect(() => { setSelectedJobId(null); }, [selectedRun, owner, repo]);
+
+  const downloadArtifact = async (artifact: NonNullable<typeof artifacts.data>[number]) => {
+    if (artifact.expired) return;
+    const destinationPath = await save({
+      defaultPath: `${artifact.name}.zip`,
+      filters: [{ name: "ZIP archive", extensions: ["zip"] }],
+    });
+    if (!destinationPath) return;
+    const savedPath = await run(() => gh.githubDownloadWorkflowArtifact(owner, repo, artifact.id, destinationPath));
+    if (savedPath) setNotice(`Artifact saved to ${savedPath}`);
+  };
 
   const active = runs.data?.find((item) => item.id === selectedRun);
   const refresh = async () => {
@@ -164,9 +176,9 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
               <div className="github-resource-card">
                 <div className="github-resource-card-main"><strong>{active.display_title || active.name}</strong><span className="muted small">Run #{active.run_number} · {active.head_branch} · {active.event}</span></div>
                 <div className="github-resource-card-actions">
-                  <button onClick={() => void rerun(false)} disabled={!hasRepositoryWrite || repositoryAccess.isLoading || active.status === "in_progress" || active.status === "queued"}>Rerun</button>
-                  <button onClick={() => void rerun(true)} disabled={!hasRepositoryWrite || repositoryAccess.isLoading || active.status === "in_progress" || active.status === "queued"}>Rerun failed</button>
-                  <button className="danger" onClick={() => void cancel()} disabled={!["in_progress", "queued", "waiting", "requested", "pending"].includes(active.status)}>Cancel</button>
+                  <button onClick={() => void rerun(false)} disabled={!repositoryAccess.data || !hasRepositoryWrite || repositoryAccess.isLoading || active.status === "in_progress" || active.status === "queued"}>Rerun</button>
+                  <button onClick={() => void rerun(true)} disabled={!repositoryAccess.data || !hasRepositoryWrite || repositoryAccess.isLoading || active.status === "in_progress" || active.status === "queued"}>Rerun failed</button>
+                  <button className="danger" onClick={() => void cancel()} disabled={!repositoryAccess.data || !hasRepositoryWrite || repositoryAccess.isLoading || !["in_progress", "queued", "waiting", "requested", "pending"].includes(active.status)}>Cancel</button>
                 </div>
               </div>
               <h4>Jobs and steps</h4>
@@ -202,7 +214,10 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
                 {(artifacts.data ?? []).map((artifact) => (
                   <div className="github-action-step" key={artifact.id}>
                     <span><strong>{artifact.name}</strong><span className="muted small"> · {(artifact.size_in_bytes / (1024 * 1024)).toFixed(2)} MiB{artifact.expires_at ? ` · expires ${new Date(artifact.expires_at).toLocaleDateString()}` : ""}</span></span>
-                    <span className={artifact.expired ? "badge warn" : "badge"}>{artifact.expired ? "Expired" : "Available"}</span>
+                    <div className="github-action-artifact-actions">
+                      <span className={artifact.expired ? "badge warn" : "badge"}>{artifact.expired ? "Expired" : "Available"}</span>
+                      <button disabled={artifact.expired || repositoryAccess.isLoading || !repositoryAccess.data?.permissions.pull} onClick={() => void downloadArtifact(artifact)}>Save ZIP</button>
+                    </div>
                   </div>
                 ))}
                 {artifacts.data?.length === 0 && <p className="muted">This run has no downloadable artifacts.</p>}
@@ -213,7 +228,7 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
         </section>
       </div>
       {notice && <p className="github-notice" role="status">{notice}</p>}
-      <p className="muted small">Rama retrieves bounded job-log previews and artifact metadata. Full logs and artifact downloads remain available from the linked GitHub run.</p>
+      <p className="muted small">Rama previews bounded, redacted job logs and can save available artifact ZIPs to a location you choose. Full logs remain available on GitHub.</p>
     </section>
   );
 }

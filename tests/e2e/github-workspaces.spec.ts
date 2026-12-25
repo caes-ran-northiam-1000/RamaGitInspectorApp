@@ -9,6 +9,14 @@ test("Pull Request Review Studio loads discussion and submits reviews safely", a
   await expect(app.locator(".github-review-file summary").getByText("src/app.ts", { exact: true })).toBeVisible();
   await expect(app.getByText("Please add a small regression test.")).toBeVisible();
   await expect(app.getByText("Could we cover the zero value too?")).toBeVisible();
+  await expect(app.getByText("Resolve this thread after verifying the regression test.")).toBeVisible();
+  await expect(app.getByText("Unresolved", { exact: true })).toBeVisible();
+  await app.getByRole("button", { name: "Resolve thread" }).click();
+  await expect(app.getByRole("status").getByText("Review thread resolved.")).toBeVisible();
+  expect(await mockCalls(app, "github_set_pr_review_thread_resolved")).toMatchObject([{
+    threadId: "PRRT_kwDOExampleThread",
+    resolved: true,
+  }]);
 
   await app.getByLabel("Review decision").selectOption("APPROVE");
   await app.getByLabel("Summary").fill("Verified the change and its regression coverage.");
@@ -58,6 +66,15 @@ test("GitHub Actions Control Center dispatches, inspects, reruns and cancels wor
     workflowId: "10",
     branch: "release/1.0",
     inputs: { version: "1.0" },
+  }]);
+
+  await expect(app.getByText("test-results", { exact: true })).toBeVisible();
+  await app.getByRole("button", { name: "Save ZIP" }).click();
+  expect(await mockCalls(app, "github_download_workflow_artifact")).toMatchObject([{
+    owner: "octo",
+    repo: "demo",
+    artifactId: 101,
+    destinationPath: "/mock/downloads/test-results.zip",
   }]);
 
   const buildJob = app.locator(".github-action-job").filter({ hasText: "Build application" });

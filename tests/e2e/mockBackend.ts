@@ -20,6 +20,7 @@ export function installMockBackend(): void {
     calls: [] as { cmd: string; args: unknown }[],
     unhandled: [] as string[],
     githubAuthUser: { login: "octo", id: 1, name: "Octo User", avatar_url: null } as null | { login: string; id: number; name: string; avatar_url: null },
+    reviewThreadResolved: false,
     bisect: { active: false, current_commit: null as string | null, log: "", bad_commit_anchor: null as string | null },
     tasks: [] as {
       id: string; title: string; description: string | null;
@@ -234,6 +235,26 @@ export function installMockBackend(): void {
       created_at: "2026-12-24T10:05:00Z",
       html_url: "https://github.com/octo/demo/pull/8#discussion_r45",
     }],
+    github_pr_review_threads: () => [{
+      id: "PRRT_kwDOExampleThread",
+      is_resolved: state.reviewThreadResolved,
+      is_outdated: false,
+      path: "src/app.ts",
+      line: 2,
+      start_line: null,
+      comments: [{
+        id: "PRRC_kwDOExampleComment",
+        database_id: 45,
+        body: "Resolve this thread after verifying the regression test.",
+        created_at: "2026-12-24T10:05:00Z",
+        url: "https://github.com/octo/demo/pull/8#discussion_r45",
+        author_login: "reviewer",
+      }],
+    }],
+    github_set_pr_review_thread_resolved: ({ threadId, resolved }: { threadId: string; resolved: boolean }) => {
+      state.reviewThreadResolved = resolved;
+      return { thread_id: threadId, is_resolved: resolved };
+    },
     github_reply_pr_comment: ({ prNumber, commentId, body }: {
       prNumber: number; commentId: number; body: string;
     }) => ({
@@ -277,7 +298,11 @@ export function installMockBackend(): void {
       id: 10, name: "CI workflow", path: ".github/workflows/ci.yml", state: "active",
       html_url: "https://github.com/octo/demo/actions/workflows/ci.yml",
     }],
-    github_list_workflow_artifacts: () => [],
+    github_list_workflow_artifacts: () => [{
+      id: 101, name: "test-results", size_in_bytes: 2048, expired: false,
+      created_at: "2026-12-24T09:05:00Z", expires_at: "2027-01-24T09:05:00Z",
+    }],
+    github_download_workflow_artifact: ({ destinationPath }: { destinationPath: string }) => destinationPath,
     github_get_workflow_job_logs: () => ({
       content: "Checkout complete\\nTests passed\\n",
       truncated: false,
@@ -325,6 +350,7 @@ export function installMockBackend(): void {
     github_migration_plan: () => ({ target_url: "https://github.com/octo/demo.git", remote_name: "origin", previous_origin_url: null, remote_ref_count: 0, blockers: [], refs: [{ name: "refs/heads/main", local_oid: "abc1234", remote_oid: null, action: { action: "create" } }] }),
     github_migrate: () => { throw { kind: "unknown", message: "dry run must not migrate", details: null, suggested_actions: [], recoverable: true }; },
     "plugin:dialog|open": () => state.repo,
+    "plugin:dialog|save": () => "/mock/downloads/test-results.zip",
     "plugin:event|listen": () => 1,
     "plugin:event|unlisten": () => null,
     "plugin:shell|open": () => null,

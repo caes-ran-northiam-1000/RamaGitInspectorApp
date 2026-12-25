@@ -46,12 +46,26 @@ test("worktree task orchestrator creates, updates and removes a task workspace",
   await app.locator(".management-panel-nav").getByRole("button", { name: "Tasks" }).click();
 
   await app.getByLabel("Task title").fill("Implement review dashboard");
+  await app.getByLabel("Description / acceptance notes").fill("Add a review workspace with tests and documented acceptance criteria.");
+  await app.getByLabel("Priority", { exact: true }).selectOption("high");
   await app.locator(".worktree-task-manager").getByLabel("New branch").fill("feature/review-dashboard");
   await app.getByLabel("Worktree destination (absolute path)").fill("/mock/review-dashboard");
   await app.getByLabel("Related GitHub issue (optional)").fill("https://github.com/octo/demo/issues/7");
   await app.getByRole("button", { name: "Create task and worktree" }).click();
 
   await expect(app.getByText("Implement review dashboard", { exact: true })).toBeVisible();
+  await expect(app.getByText("Board", { exact: true })).toBeVisible();
+  await app.getByLabel("Find a task").fill("review dashboard");
+  await expect(app.getByText("Implement review dashboard", { exact: true })).toBeVisible();
+  await app.getByRole("button", { name: "List", exact: true }).click();
+  await app.getByText("Edit acceptance notes", { exact: true }).click();
+  await app.locator(".task-description-editor textarea").fill("Updated notes from the task board.");
+  await app.getByRole("button", { name: "Save notes" }).click();
+  expect(await mockCalls(app, "worktree_task_update_details")).toContainEqual(expect.objectContaining({
+    id: expect.any(String),
+    description: "Updated notes from the task board.",
+    priority: "high",
+  }));
   expect(await mockCalls(app, "worktree_task_create")).toMatchObject([{
     repo: "/mock/demo",
     title: "Implement review dashboard",

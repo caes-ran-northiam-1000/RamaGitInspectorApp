@@ -267,3 +267,28 @@ export interface OAuthGitHubWorkflowJob {
   html_url: string;
   steps: OAuthGitHubWorkflowStep[];
 }
+
+
+export interface OAuthGitHubReviewThreadComment {
+  id: string;
+  database_id: number | null;
+  body: string;
+  created_at: string | null;
+  url: string | null;
+  author_login: string | null;
+}
+
+export interface OAuthGitHubReviewThread {
+  id: string;
+  is_resolved: boolean;
+  is_outdated: boolean;
+  path: string;
+  line: number | null;
+  start_line: number | null;
+  comments: OAuthGitHubReviewThreadComment[];
+}
+
+export interface OAuthGitHubReviewThreadResolution {
+  thread_id: string;
+  is_resolved: boolean;
+}

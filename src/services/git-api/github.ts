@@ -117,6 +117,8 @@ import type {
   OAuthGitHubRepositoryAccess,
   OAuthGitHubWorkflowArtifact,
   OAuthGitHubWorkflowJobLog,
+  OAuthGitHubReviewThread,
+  OAuthGitHubReviewThreadResolution,
 } from "../../types/github";
 
 export const githubPrFiles = (owner: string, repo: string, prNumber: number) =>
@@ -125,6 +127,10 @@ export const githubPrReviews = (owner: string, repo: string, prNumber: number) =
   call<OAuthGitHubReview[]>("github_pr_reviews", { owner, repo, prNumber });
 export const githubPrReviewComments = (owner: string, repo: string, prNumber: number) =>
   call<OAuthGitHubReviewComment[]>("github_pr_review_comments", { owner, repo, prNumber });
+export const githubPrReviewThreads = (owner: string, repo: string, prNumber: number) =>
+  call<OAuthGitHubReviewThread[]>("github_pr_review_threads", { owner, repo, prNumber });
+export const githubSetPrReviewThreadResolved = (threadId: string, resolved: boolean) =>
+  call<OAuthGitHubReviewThreadResolution>("github_set_pr_review_thread_resolved", { threadId, resolved });
 export const githubReplyPrComment = (owner: string, repo: string, prNumber: number, commentId: number, body: string) =>
   call<OAuthGitHubReviewComment>("github_reply_pr_comment", { owner, repo, prNumber, commentId, body });
 export const githubSubmitPrReview = (
@@ -140,6 +146,8 @@ export const githubListWorkflowJobs = (owner: string, repo: string, runId: numbe
   call<OAuthGitHubWorkflowJob[]>("github_list_workflow_jobs", { owner, repo, runId });
 export const githubListWorkflowArtifacts = (owner: string, repo: string, runId: number) =>
   call<OAuthGitHubWorkflowArtifact[]>("github_list_workflow_artifacts", { owner, repo, runId });
+export const githubDownloadWorkflowArtifact = (owner: string, repo: string, artifactId: number, destinationPath: string) =>
+  call<string>("github_download_workflow_artifact", { owner, repo, artifactId, destinationPath });
 export const githubGetWorkflowJobLogs = (owner: string, repo: string, jobId: number) =>
   call<OAuthGitHubWorkflowJobLog>("github_get_workflow_job_logs", { owner, repo, jobId });
 export const githubRerunWorkflow = (owner: string, repo: string, runId: number, failedOnly: boolean) =>
