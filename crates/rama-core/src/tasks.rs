@@ -53,11 +53,7 @@ fn validate_task_id(id: &str) -> CoreResult<()> {
     let Some(suffix) = id.strip_prefix("task-") else {
         return Err(CoreError::invalid("The task identifier is invalid."));
     };
-    if suffix.is_empty()
-        || !suffix
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric())
-    {
+    if suffix.is_empty() || !suffix.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
         return Err(CoreError::invalid("The task identifier is invalid."));
     }
     Ok(())
@@ -86,9 +82,9 @@ fn validate_issue_url(issue_url: Option<&str>) -> CoreResult<()> {
                 .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
             || parts[1].is_empty()
             || matches!(parts[1], "." | "..")
-            || !parts[1].bytes().all(|byte| {
-                byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.')
-            })
+            || !parts[1]
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
             || parts[2] != "issues"
             || parts[3]
                 .parse::<u64>()
@@ -544,9 +540,7 @@ pub async fn add_attachment(
     let directory = root.join(id);
     fs::create_dir_all(&directory).map_err(CoreError::from)?;
     let canonical_directory = fs::canonicalize(&directory).map_err(CoreError::from)?;
-    if !canonical_directory.starts_with(&canonical_root)
-        || canonical_directory != directory
-    {
+    if !canonical_directory.starts_with(&canonical_root) || canonical_directory != directory {
         return Err(CoreError::invalid(
             "The task attachment folder resolves outside the shared attachment store.",
         ));

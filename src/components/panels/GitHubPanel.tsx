@@ -611,7 +611,11 @@ export function GitHubPanel() {
                       </div>
                     </article>
                   ))}
-                  {!issues.isLoading && !issues.isError && (issues.data ?? []).length === 0 && <EmptyState>No open issues.</EmptyState>}
+                  {!issues.isLoading && !issues.isError && (issues.data ?? []).length === 0 && (
+                    <EmptyState>
+                      {issueState === "all" ? "No issues found." : `No ${issueState} issues.`}
+                    </EmptyState>
+                  )}
 
                   <form className="github-create-repo" onSubmit={(event) => void createIssue(event)}>
                     <h4>Create issue</h4>
