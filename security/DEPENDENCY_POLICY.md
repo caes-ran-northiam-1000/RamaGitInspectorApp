@@ -33,6 +33,6 @@ The script creates:
 - `dist-sbom/rust/rama-core.cdx.json`
 - `dist-sbom/rust/rama-git-inspector.cdx.json`
 
-All are CycloneDX JSON documents. npm license metadata is checked as part of generation. CI uploads the documents as the `rama-supply-chain-sboms` artifact with 90-day retention.
+All are CycloneDX 1.7 JSON documents. npm license metadata is checked as part of generation. CI uploads the documents as the `rama-supply-chain-sboms` artifact with 90-day retention.
 
 SBOMs describe the dependency inventory at generation time; they are not attestations or guarantees that every component is vulnerability-free. Advisory scans remain separate gates.

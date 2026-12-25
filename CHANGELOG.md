@@ -2,6 +2,7 @@
 
 ## Unreleased — Waves A–D plus collaboration and Git intelligence
 - Added `cargo-deny` policy enforcement for Rust dependency advisories, licenses, sources, yanked crates and dependency bans.
+- Corrected Rust SBOM generation to consume the generator's `.cdx.json` output names and emit CycloneDX 1.7.
 - Added third-party attribution for the `caniuse-lite` CC BY 4.0 browser-compatibility dataset, plus the complete CDLA-Permissive-2.0 agreement for `webpki-roots`, in `THIRD_PARTY_NOTICES.md`; the notice file is bundled into the macOS app.
 - Aligned inherited Rust package license metadata with the repository's MIT license so Rust CycloneDX SBOMs contain valid SPDX metadata.
 - Added full-stack CycloneDX SBOM generation for npm and the Rust/Tauri workspace, with an npm SPDX allow-list check and 90-day CI artifact retention.

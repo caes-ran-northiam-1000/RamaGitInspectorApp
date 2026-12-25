@@ -14,7 +14,7 @@ The master work is being developed directly on branch `1000`. The code base now 
 - Commit `c12c274aefbfb4f027f16970363f87d502128c07` passed frontend build/typecheck/lint/unit tests, all 21 Chromium E2E journeys, Linux and Windows Rust formatting/Clippy/tests (including the separate-process lock test), and npm/Cargo dependency advisory audits. Its Apple Silicon workspace/app bundle job remains queued at last check.
 - Earlier continuation runs exposed and corrected a priority-field E2E selector mismatch, Rust formatting drift and an unnecessary Windows handle cast. The current head clears those fast gates.
 - Live OAuth review-thread mutations and artifact downloads still need a desktop smoke test in a safe repository.
-- The new `cargo-deny` and CycloneDX/npm-license CI jobs are configured on the next commit and require their first green run before they are considered verified. SBOM generation records inventory; it does not replace advisory scanning, VEX or signed provenance.
+- The `cargo-deny` and npm-license checks passed on the current policy run. The first Rust SBOM attempt failed because the generator writes `bom.cdx.json`, while the script expected `bom.json`; the script now reads the correct generator filenames and requests CycloneDX 1.7. The corrected SBOM job still needs a green run. SBOM generation records inventory; it does not replace advisory scanning, VEX or signed provenance.
 - Remaining Phase 1–4 work includes activating branch protection rulesets, full GitHub App installation-token authorization, full-history secret scanning, VEX/remediation workflows, richer suggested-change blocks, artifact archive inspection, task attachments and GitHub issue/PR synchronization.
 
 # Implementation status

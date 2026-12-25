@@ -13,12 +13,12 @@ echo "== Generate Rust workspace CycloneDX SBOMs =="
 if ! command -v cargo-cyclonedx >/dev/null 2>&1; then
   cargo install --locked --version 0.5.10 cargo-cyclonedx
 fi
-cargo cyclonedx --format json --spec-version 1.5 --all-features --target all
+cargo cyclonedx --format json --spec-version 1.7 --all-features --target all
 
 for crate in rama-core rama-git-inspector; do
   case "$crate" in
-    rama-core) source="crates/rama-core/bom.json" ;;
-    rama-git-inspector) source="src-tauri/bom.json" ;;
+    rama-core) source="crates/rama-core/bom.cdx.json" ;;
+    rama-git-inspector) source="src-tauri/bom.cdx.json" ;;
   esac
   test -s "$source"
   cp "$source" "$OUT/rust/$crate.cdx.json"
