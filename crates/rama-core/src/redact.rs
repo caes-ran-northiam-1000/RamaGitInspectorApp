@@ -3,7 +3,15 @@
 //! Covers URL userinfo (`https://user:pass@host`) and common GitHub, Slack and
 //! AWS credential shapes.
 const TOKEN_PREFIXES: [&str; 9] = [
-    "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "xoxb-", "AKIA", "ASIA",
+    "ghp_",
+    "gho_",
+    "ghu_",
+    "ghs_",
+    "ghr_",
+    "github_pat_",
+    "xoxb-",
+    "AKIA",
+    "ASIA",
 ];
 
 pub fn redact(input: &str) -> String {

@@ -599,7 +599,6 @@ impl From<RepositoryWire> for GitHubRepository {
     }
 }
 
-
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct GitHubRepositoryPermissions {
     #[serde(default)]
@@ -631,10 +630,7 @@ struct RepositoryAccessWire {
     permissions: Option<GitHubRepositoryPermissions>,
 }
 
-pub async fn repository_access(
-    owner: &str,
-    repo: &str,
-) -> CoreResult<GitHubRepositoryAccess> {
+pub async fn repository_access(owner: &str, repo: &str) -> CoreResult<GitHubRepositoryAccess> {
     validate_owner_repo(owner, repo)?;
     let token = authenticated_token().await?;
     let client = http_client()?;
@@ -1274,7 +1270,6 @@ pub async fn list_pull_request_review_comments(
     .await
 }
 
-
 pub async fn reply_to_review_comment(
     owner: &str,
     repo: &str,
@@ -1527,7 +1522,6 @@ pub async fn list_workflow_jobs(
     Ok(body.jobs)
 }
 
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GitHubWorkflowArtifact {
     pub id: u64,
@@ -1595,11 +1589,8 @@ pub async fn workflow_job_logs(
     .send()
     .await
     .map_err(|error| {
-        CoreError::new(
-            ErrorKind::Network,
-            "Could not download workflow job logs.",
-        )
-        .with_details(error.to_string())
+        CoreError::new(ErrorKind::Network, "Could not download workflow job logs.")
+            .with_details(error.to_string())
     })?;
     if !response.status().is_success() {
         let status = response.status();

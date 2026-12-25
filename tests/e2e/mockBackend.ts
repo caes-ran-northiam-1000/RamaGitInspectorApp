@@ -22,7 +22,10 @@ export function installMockBackend(): void {
     githubAuthUser: { login: "octo", id: 1, name: "Octo User", avatar_url: null } as null | { login: string; id: number; name: string; avatar_url: null },
     bisect: { active: false, current_commit: null as string | null, log: "", bad_commit_anchor: null as string | null },
     tasks: [] as {
-      id: string; title: string; branch: string; worktree_path: string; issue_url: string | null;
+      id: string; title: string; description: string | null;
+      priority: "low" | "normal" | "high" | "urgent";
+      subtasks: { id: string; title: string; completed: boolean; created_at: number }[];
+      branch: string; worktree_path: string; issue_url: string | null;
       status: "active" | "review" | "done"; created_at: number; updated_at: number;
     }[],
   };
@@ -143,11 +146,41 @@ export function installMockBackend(): void {
     }) => {
       const timestamp = Date.now();
       const task = {
-        id: `task-${timestamp}`, title, branch, worktree_path: worktreePath,
+        id: `task-${timestamp}`, title, description: null,
+        priority: "normal" as const, subtasks: [],
+        branch, worktree_path: worktreePath,
         issue_url: issueUrl, status: "active" as const,
         created_at: timestamp, updated_at: timestamp,
       };
       state.tasks.push(task);
+      return task;
+    },
+    worktree_task_update_details: ({ id, description, priority }: {
+      id: string; description: string | null; priority: "low" | "normal" | "high" | "urgent";
+    }) => {
+      const task = state.tasks.find((item) => item.id === id);
+      if (!task) return null;
+      task.description = description;
+      task.priority = priority;
+      task.updated_at = Date.now();
+      return task;
+    },
+    worktree_task_add_subtask: ({ id, title }: { id: string; title: string }) => {
+      const task = state.tasks.find((item) => item.id === id);
+      if (!task) return null;
+      task.subtasks.push({ id: `subtask-${Date.now()}`, title, completed: false, created_at: Date.now() });
+      task.updated_at = Date.now();
+      return task;
+    },
+    worktree_task_set_subtask_completed: ({ id, subtaskId, completed }: {
+      id: string; subtaskId: string; completed: boolean;
+    }) => {
+      const task = state.tasks.find((item) => item.id === id);
+      if (!task) return null;
+      const subtask = task.subtasks.find((item) => item.id === subtaskId);
+      if (!subtask) return null;
+      subtask.completed = completed;
+      task.updated_at = Date.now();
       return task;
     },
     worktree_task_set_status: ({ id, status }: { id: string; status: "active" | "review" | "done" }) => {
@@ -162,6 +195,12 @@ export function installMockBackend(): void {
       return null;
     },
     github_check_auth: () => state.githubAuthUser,
+    github_repository_access: ({ owner, repo }: { owner: string; repo: string }) => ({
+      full_name: `${owner}/${repo}`,
+      default_branch: "main",
+      archived: false,
+      permissions: { admin: true, maintain: true, push: true, triage: true, pull: true },
+    }),
     github_list_repos: () => [{
       name: "demo", full_name: "octo/demo", owner: "octo", private: false,
       description: "Mock project", default_branch: "main",
@@ -190,11 +229,19 @@ export function installMockBackend(): void {
       html_url: "https://github.com/octo/demo/pull/8#pullrequestreview-44",
     }],
     github_pr_review_comments: () => [{
-      id: 45, user: { login: "reviewer", avatar_url: null }, path: "src/app.ts",
+      id: 45, in_reply_to_id: null, user: { login: "reviewer", avatar_url: null }, path: "src/app.ts",
       line: 2, original_line: 2, body: "Could we cover the zero value too?",
       created_at: "2026-12-24T10:05:00Z",
       html_url: "https://github.com/octo/demo/pull/8#discussion_r45",
     }],
+    github_reply_pr_comment: ({ prNumber, commentId, body }: {
+      prNumber: number; commentId: number; body: string;
+    }) => ({
+      id: 46, in_reply_to_id: commentId, user: { login: "octo", avatar_url: null },
+      path: "src/app.ts", line: 2, original_line: 2, body,
+      created_at: new Date().toISOString(),
+      html_url: `https://github.com/octo/demo/pull/${prNumber}#discussion_r46`,
+    }),
     github_submit_pr_review: ({ prNumber, event, body, comments }: {
       prNumber: number; event: string; body: string; comments: unknown[];
     }) => ({
@@ -230,6 +277,11 @@ export function installMockBackend(): void {
       id: 10, name: "CI workflow", path: ".github/workflows/ci.yml", state: "active",
       html_url: "https://github.com/octo/demo/actions/workflows/ci.yml",
     }],
+    github_list_workflow_artifacts: () => [],
+    github_get_workflow_job_logs: () => ({
+      content: "Checkout complete\\nTests passed\\n",
+      truncated: false,
+    }),
     github_list_workflow_jobs: () => [{
       id: 20, name: "Build application", status: "completed", conclusion: "success",
       started_at: "2026-12-24T09:00:00Z", completed_at: "2026-12-24T09:04:00Z",

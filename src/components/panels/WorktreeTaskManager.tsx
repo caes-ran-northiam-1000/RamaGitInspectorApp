@@ -40,7 +40,7 @@ export function WorktreeTaskManager({ repo }: { repo: string }) {
     await refresh();
   };
   const updateDetails = async (task: NonNullable<typeof tasks.data>[number], nextPriority: typeof priority) => {
-    await run(() => advanced.worktreeTaskUpdateDetails(repo, task.id, task.description, nextPriority));
+    await run(() => advanced.worktreeTaskUpdateDetails(repo, task.id, task.description ?? null, nextPriority));
     await refresh();
   };
   const addSubtask = async (id: string) => {
@@ -84,18 +84,23 @@ export function WorktreeTaskManager({ repo }: { repo: string }) {
         {tasks.isError && <p className="github-inline-error" role="alert">Could not read the task registry. <button onClick={() => void tasks.refetch()}>Retry</button></p>}
         {tasks.data?.length === 0 && <EmptyState>No task workspaces yet. Create one to start parallel development.</EmptyState>}
         {(tasks.data ?? []).map((task) => {
-          const completed = task.subtasks.filter((item) => item.completed).length;
+          // Backward compatibility for task registries created before descriptions,
+          // priorities and subtasks were introduced.
+          const subtasks = task.subtasks ?? [];
+          const priorityValue = task.priority ?? "normal";
+          const description = task.description ?? null;
+          const completed = subtasks.filter((item) => item.completed).length;
           return (
             <article className="management-card-item worktree-task-item" key={task.id}>
               <div className="management-card-item-main">
-                <div className="management-card-item-header"><strong>{task.title}</strong><span className={task.status === "done" ? "badge ok" : task.status === "review" ? "badge warn" : "badge"}>{task.status}</span><span className={task.priority === "urgent" ? "badge warn" : "badge"}>{task.priority}</span></div>
+                <div className="management-card-item-header"><strong>{task.title}</strong><span className={task.status === "done" ? "badge ok" : task.status === "review" ? "badge warn" : "badge"}>{task.status}</span><span className={priorityValue === "urgent" ? "badge warn" : "badge"}>{priorityValue}</span></div>
                 <span className="mono muted management-card-item-subtitle">{task.branch}</span>
                 <span className="mono muted management-card-item-subtitle">{task.worktree_path}</span>
-                {task.description && <p className="muted">{task.description}</p>}
+                {description && <p className="muted">{description}</p>}
                 {task.issue_url && <a href={task.issue_url} target="_blank" rel="noreferrer">Related issue</a>}
                 <div className="task-subtasks">
-                  <div className="management-card-item-header"><strong>Subtasks</strong><span className="muted small">{completed}/{task.subtasks.length} complete</span></div>
-                  {task.subtasks.map((subtask) => (
+                  <div className="management-card-item-header"><strong>Subtasks</strong><span className="muted small">{completed}/{subtasks.length} complete</span></div>
+                  {subtasks.map((subtask) => (
                     <label className="check-field" key={subtask.id}>
                       <input type="checkbox" checked={subtask.completed} onChange={(e) => void toggleSubtask(task.id, subtask.id, e.target.checked)} />
                       <span>{subtask.title}</span>
@@ -103,9 +108,9 @@ export function WorktreeTaskManager({ repo }: { repo: string }) {
                   ))}
                   <div className="form-row">
                     <input aria-label={`New subtask for ${task.title}`} value={subtaskDrafts[task.id] ?? ""} onChange={(e) => setSubtaskDrafts((current) => ({ ...current, [task.id]: e.target.value }))} maxLength={160} placeholder="Add a subtask…" />
-                    <button disabled={!(subtaskDrafts[task.id] ?? "").trim() || task.subtasks.length >= 100} onClick={() => void addSubtask(task.id)}>Add</button>
+                    <button disabled={!(subtaskDrafts[task.id] ?? "").trim() || subtasks.length >= 100} onClick={() => void addSubtask(task.id)}>Add</button>
                   </div>
-                  <label className="form-field"><span>Priority</span><select value={task.priority} onChange={(e) => void updateDetails(task, e.target.value as typeof priority)}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+                  <label className="form-field"><span>Priority</span><select value={priorityValue} onChange={(e) => void updateDetails(task, e.target.value as typeof priority)}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
                 </div>
               </div>
               <div className="management-card-item-actions">
