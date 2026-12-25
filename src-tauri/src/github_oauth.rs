@@ -1640,10 +1640,8 @@ pub async fn workflow_job_logs(
         archive.extend_from_slice(&chunk);
     }
 
-    let archive_path = std::env::temp_dir().join(format!(
-        "rama-actions-logs-{}.zip",
-        uuid::Uuid::new_v4()
-    ));
+    let archive_path =
+        std::env::temp_dir().join(format!("rama-actions-logs-{}.zip", uuid::Uuid::new_v4()));
     let _archive_guard = TempLogArchive(archive_path.clone());
     let mut archive_file = OpenOptions::new()
         .write(true)
