@@ -1218,6 +1218,10 @@ pub struct GitHubInlineReviewComment {
     pub path: String,
     pub line: u64,
     pub side: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start_line: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start_side: Option<String>,
     pub body: String,
 }
 
@@ -1351,6 +1355,13 @@ pub async fn submit_pull_request_review(
             || !matches!(comment.side.as_str(), "LEFT" | "RIGHT")
             || comment.body.trim().is_empty()
             || comment.body.len() > 16_000
+            || comment.start_line.is_some_and(|start_line| {
+                start_line == 0
+                    || !matches!(comment.start_side.as_deref(), Some("LEFT" | "RIGHT"))
+                    || (comment.start_side.as_deref() == Some(comment.side.as_str())
+                        && start_line > comment.line)
+            })
+            || (comment.start_line.is_none() && comment.start_side.is_some())
         {
             return Err(CoreError::invalid(
                 "An inline review comment has an invalid path, line or body.",

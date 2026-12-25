@@ -2,6 +2,7 @@
 
 ## Unreleased — Waves A–D plus collaboration and Git intelligence
 - Added GraphQL-backed pull request review-thread discovery with resolved/outdated state and in-app resolve/reopen controls.
+- Added multi-line inline PR review comments, preserving both start and end diff positions from the Review Studio through the Rust GitHub API request.
 - Added native-save-dialog Actions artifact downloads. Artifact ZIPs stream to a temporary file, have a 250 MiB limit, and are moved into the selected destination only after a successful download.
 - Expanded the worktree task workspace with board and list layouts, task search, editable acceptance notes, and subtask completion progress.
 - Removed the fixed ten-page GitHub API ceiling; paginated results can now load up to 5,000 records and fail explicitly rather than silently presenting incomplete data.

@@ -20,7 +20,8 @@ test("Pull Request Review Studio loads discussion and submits reviews safely", a
 
   await app.getByLabel("Review decision").selectOption("APPROVE");
   await app.getByLabel("Summary").fill("Verified the change and its regression coverage.");
-  await app.getByLabel("New line number").fill("2");
+  await app.getByLabel("End line").fill("2");
+  await app.getByLabel("Start line (optional)").fill("1");
   await app.getByLabel("Inline comment").fill("Please retain this test in future refactors.");
   await app.getByRole("button", { name: "Submit review" }).click();
 
@@ -37,6 +38,8 @@ test("Pull Request Review Studio loads discussion and submits reviews safely", a
       path: "src/app.ts",
       line: 2,
       side: "RIGHT",
+      start_line: 1,
+      start_side: "RIGHT",
       body: "Please retain this test in future refactors.",
     }],
   });

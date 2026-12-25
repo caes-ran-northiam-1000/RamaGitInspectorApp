@@ -23,6 +23,7 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
   const [body, setBody] = useState("");
   const [file, setFile] = useState("");
   const [line, setLine] = useState("");
+  const [startLine, setStartLine] = useState("");
   const [inlineBody, setInlineBody] = useState("");
   const [side, setSide] = useState<"LEFT" | "RIGHT">("RIGHT");
   const [reviewers, setReviewers] = useState("");
@@ -82,8 +83,30 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
       setNotice("Your GitHub account has read-only access to this repository and cannot submit reviews.");
       return;
     }
-    const inline: OAuthGitHubInlineReviewComment[] = inlineBody.trim() && file && Number(line) > 0
-      ? [{ path: file, line: Number(line), side, body: inlineBody.trim() }]
+    const endLine = Number(line);
+    const rangeStart = Number(startLine);
+    const hasRange = startLine.trim().length > 0;
+    if (inlineBody.trim() && (
+      !file
+      || !Number.isInteger(endLine)
+      || endLine < 1
+      || (hasRange && (
+        !Number.isInteger(rangeStart)
+        || rangeStart < 1
+        || rangeStart > endLine
+      ))
+    )) {
+      setNotice("Choose a valid end line and, for a multi-line comment, a start line no greater than the end line.");
+      return;
+    }
+    const inline: OAuthGitHubInlineReviewComment[] = inlineBody.trim()
+      ? [{
+          path: file,
+          line: endLine,
+          side,
+          ...(hasRange ? { start_line: rangeStart, start_side: side } : {}),
+          body: inlineBody.trim(),
+        }]
       : [];
     if (event === "REQUEST_CHANGES" && !body.trim()) {
       setNotice("Add a review summary when requesting changes.");
@@ -96,6 +119,7 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
       setBody("");
       setInlineBody("");
       setLine("");
+      setStartLine("");
       setNotice(`Review ${event.toLowerCase().replace("_", " ")} submitted for #${selectedPr.number}.`);
       await Promise.all([
         client.invalidateQueries({ queryKey: [...key, "reviews"] }),
@@ -289,12 +313,16 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
                   </select>
                 </label>
                 <div className="form-row">
-                  <label className="form-field"><span>New line number</span><input type="number" min="1" value={line} onChange={(e) => setLine(e.target.value)} /></label>
+                  <label className="form-field"><span>End line</span><input type="number" min="1" value={line} onChange={(e) => setLine(e.target.value)} /></label>
                   <label className="form-field"><span>Diff side</span><select value={side} onChange={(e) => setSide(e.target.value as typeof side)}><option value="RIGHT">New (RIGHT)</option><option value="LEFT">Old (LEFT)</option></select></label>
                 </div>
+                <label className="form-field"><span>Start line (optional)</span>
+                  <input type="number" min="1" max={line && Number(line) > 0 ? Number(line) : undefined} value={startLine} onChange={(e) => setStartLine(e.target.value)} />
+                  <span className="muted small">Leave blank for a single-line comment, or set an earlier line to comment on a range.</span>
+                </label>
                 <label className="form-field"><span>Inline comment</span><textarea rows={3} value={inlineBody} onChange={(e) => setInlineBody(e.target.value)} placeholder="Comment on the selected diff line…" /></label>
                 {inlineBody.trim() && (!file || Number(line) < 1) && <p className="muted small">Choose a changed file and a valid line number to attach the inline comment.</p>}
-                <button className="primary" disabled={repositoryAccess.isLoading || !repositoryAccess.data || !hasRepositoryWrite || (event === "REQUEST_CHANGES" && !body.trim()) || (Boolean(inlineBody.trim()) && (!file || Number(line) < 1))} onClick={() => void submit()}>Submit review</button>
+                <button className="primary" disabled={repositoryAccess.isLoading || !repositoryAccess.data || !hasRepositoryWrite || (event === "REQUEST_CHANGES" && !body.trim()) || (Boolean(inlineBody.trim()) && (!file || !Number.isInteger(Number(line)) || Number(line) < 1 || (startLine.trim().length > 0 && (!Number.isInteger(Number(startLine)) || Number(startLine) < 1 || Number(startLine) > Number(line)))))} onClick={() => void submit()}>Submit review</button>
               </div>
               <div className="management-card">
                 <h4>Request reviewers</h4>
