@@ -1,5 +1,19 @@
 # Implementation status
 
+## Master implementation programme — 25 December 2026
+
+This section supersedes any older snapshot or verification note below it. The source audit was performed against branch `1000` at `689c5c4b71e061467bbafd2f1f6bb993a2f18426`.
+
+- The latest CI run for that exact head was run #269 (`51757948541`). Frontend, Linux Rust, Windows Rust and Chromium E2E passed. The dependency audit passed in run #270 (`51757948572`).
+- The Apple Silicon app bundle failed because `src-tauri/.cargo/config.toml` hard-coded `/Users/northiamran/.cargo/shared-target`; Cargo could not create that developer-specific directory on the hosted runner. This master pass replaces that configuration with portable Cargo defaults and adds an automated portability gate. The rerun for the resulting commit is the acceptance check.
+- At the audit baseline, `main` and `1000` pointed to the same SHA and both branches reported protection disabled. The branch protection policy is documented in `.github/BRANCH_PROTECTION.md`; GitHub ruleset activation is an administrator-side setting and is not performed by the available repository-file write integration.
+- This master pass adds Unix cross-process `flock` coordination, a bounded recent-history credential-pattern scan, per-repository GitHub permission visibility, in-app bounded Actions job-log previews and artifact inventory, top-level PR review-comment replies, and persistent task descriptions, priorities and subtasks with backward-compatible records.
+- Actions log previews are capped at 1 MiB and token-shaped values are redacted. Artifact inventory is in-app; artifact downloads still open the GitHub run. PR thread resolution, multi-line review suggestions, full GitHub App installation-token authorization and Windows cross-process locking remain follow-up work.
+- This document retains historical implementation notes below. Treat their old commit numbers and queued-job descriptions as historical, not current verification.
+- This programme does not claim native macOS or live GitHub write-flow acceptance until the new CI run and maintainer smoke tests finish.
+
+# Implementation status
+
 ## Current branch snapshot — December 24, 2026
 
 The active development branch is `1000`; the canonical integration/release branch is `main`. The Wave 1/2 implementation is on `1000` at `4ebe34942910173d6796abb9e83ea01c3373a16e`; it is 18 commits ahead of and zero commits behind `main`. `main` has not been changed by this development work.

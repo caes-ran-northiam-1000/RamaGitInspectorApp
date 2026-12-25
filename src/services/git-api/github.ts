@@ -74,6 +74,8 @@ export const openGitHubTerminal = (repo: string) => call<void>("gh_open_terminal
 
 // Keychain-backed GitHub OAuth Device Flow and Cloud REST operations.
 export const githubCheckAuth = () => call<GitHubUser | null>("github_check_auth");
+export const githubRepositoryAccess = (owner: string, repo: string) =>
+  call<OAuthGitHubRepositoryAccess>("github_repository_access", { owner, repo });
 export const githubStartDeviceFlow = () => call<GitHubDeviceFlow>("github_start_device_flow");
 export const githubPollToken = (deviceCode: string, interval: number, expiresIn: number) =>
   call<GitHubUser>("github_poll_token", { deviceCode, interval, expiresIn });
@@ -118,6 +120,8 @@ export const githubPrReviews = (owner: string, repo: string, prNumber: number) =
   call<OAuthGitHubReview[]>("github_pr_reviews", { owner, repo, prNumber });
 export const githubPrReviewComments = (owner: string, repo: string, prNumber: number) =>
   call<OAuthGitHubReviewComment[]>("github_pr_review_comments", { owner, repo, prNumber });
+export const githubReplyPrComment = (owner: string, repo: string, prNumber: number, commentId: number, body: string) =>
+  call<OAuthGitHubReviewComment>("github_reply_pr_comment", { owner, repo, prNumber, commentId, body });
 export const githubSubmitPrReview = (
   owner: string, repo: string, prNumber: number,
   event: "COMMENT" | "APPROVE" | "REQUEST_CHANGES", body: string,
@@ -129,6 +133,10 @@ export const githubListWorkflows = (owner: string, repo: string) =>
   call<OAuthGitHubWorkflow[]>("github_list_workflows", { owner, repo });
 export const githubListWorkflowJobs = (owner: string, repo: string, runId: number) =>
   call<OAuthGitHubWorkflowJob[]>("github_list_workflow_jobs", { owner, repo, runId });
+export const githubListWorkflowArtifacts = (owner: string, repo: string, runId: number) =>
+  call<OAuthGitHubWorkflowArtifact[]>("github_list_workflow_artifacts", { owner, repo, runId });
+export const githubGetWorkflowJobLogs = (owner: string, repo: string, jobId: number) =>
+  call<OAuthGitHubWorkflowJobLog>("github_get_workflow_job_logs", { owner, repo, jobId });
 export const githubRerunWorkflow = (owner: string, repo: string, runId: number, failedOnly: boolean) =>
   call<void>("github_rerun_workflow", { owner, repo, runId, failedOnly });
 export const githubCancelWorkflow = (owner: string, repo: string, runId: number) =>

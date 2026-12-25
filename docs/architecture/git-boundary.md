@@ -34,7 +34,7 @@ Tauri command handlers should remain thin: authorize the repository, acquire the
 
 `AppContext` keeps a session allow-list of canonical repository paths. A repository must be opened through the application before a command can access it. Command handlers use this authorization boundary rather than trusting a path supplied by the frontend.
 
-Mutations are coordinated through `RepoLocks`. The lock key is derived from the common Git directory, including linked-worktree `.git` files and `commondir` metadata. Mutations across linked worktrees therefore share one process-local lock. Separate Rama processes do not yet share an OS-level lock.
+Mutations are coordinated through `RepoLocks`. The lock key is derived from the common Git directory, including linked-worktree `.git` files and `commondir` metadata. Mutations across linked worktrees share one in-process async mutex. On Unix (including the macOS desktop target), the same common directory also holds an advisory `flock` file so separate Rama processes coordinate compound mutations. The portable non-Unix engine currently retains process-local coordination and relies on Git's own index/ref lockfiles for individual Git operations.
 
 Destructive or history-rewriting operations should preserve a recovery path where applicable. Use the backup-ref and recovery-patch facilities rather than silently replacing or discarding user work.
 
@@ -62,7 +62,7 @@ Do not put a token in a remote URL, Git config, command-line argument, log entry
 
 - Git bisect is implemented in `rama-core::bisect` and uses Git's native bisect metadata. The UI requires explicit good/bad/skip decisions; it does not run test commands automatically.
 - Worktree task metadata is stored below the Git common directory in `rama/tasks.json`, making it visible from linked worktrees. Git remains authoritative for worktree lifecycle and refuses removal when the worktree is dirty.
-- Repository quality findings are bounded local checks, not a comprehensive CVE scanner or historical secret scan. Workflow warnings include broad write permissions, `pull_request_target`, and action references that are not pinned to a commit SHA.
+- Repository quality findings include bounded recent-history credential-pattern checks (path-only output; matched secret values are never returned), as well as local policy checks. They remain heuristic and are not a comprehensive CVE scanner, full-history secret scanner, license legal analysis or SBOM generator. Workflow warnings include broad write permissions, `pull_request_target`, and action references that are not pinned to a commit SHA.
 - Conflict selection may restore stage 1 (base), stage 2 (ours), or stage 3 (theirs). File writes continue through path and symlink validation.
 
 ## Progress, cancellation, refresh and diagnostics

@@ -1,2 +1,2 @@
-[build]
-target-dir = "/Users/northiamran/.cargo/shared-target"
+# Keep this file free of machine-specific target-dir overrides.
+# Cargo's default workspace target directory is portable across developer machines and CI runners.

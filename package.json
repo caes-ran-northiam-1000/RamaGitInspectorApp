@@ -23,6 +23,7 @@
     "tauri:build": "tauri build",
     "e2e": "playwright test",
     "check:bundle": "node scripts/check-bundle-budget.mjs",
+    "check:portable-config": "node scripts/check-portable-config.mjs",
     "benchmark:git": "node scripts/benchmark-git.mjs",
     "doctor:macos": "bash scripts/doctor-macos.sh",
     "verify:local": "bash scripts/verify-local.sh",

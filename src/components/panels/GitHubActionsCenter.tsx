@@ -11,10 +11,19 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
   const run = useCommand();
   const client = useQueryClient();
   const [selectedRun, setSelectedRun] = useState<number | null>(null);
+  const [selectedJobId, setSelectedJobId] = useState<number | null>(null);
   const [workflowId, setWorkflowId] = useState("");
   const [branch, setBranch] = useState(defaultBranch);
   const [inputsText, setInputsText] = useState("{}");
   const [notice, setNotice] = useState<string | null>(null);
+  const repositoryAccess = useQuery({
+    queryKey: ["github", "oauth", "repository-access", `${owner}/${repo}`],
+    queryFn: () => gh.githubRepositoryAccess(owner, repo),
+    enabled: Boolean(owner && repo),
+    retry: false,
+    staleTime: 30_000,
+  });
+  const hasRepositoryWrite = Boolean(repositoryAccess.data?.permissions.push || repositoryAccess.data?.permissions.maintain || repositoryAccess.data?.permissions.admin);
 
   const workflows = useQuery({
     queryKey: ["github", "oauth", "workflows", owner, repo],
@@ -45,11 +54,28 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
     retry: false,
     refetchInterval: 15_000,
   });
+  const artifacts = useQuery({
+    queryKey: ["github", "oauth", "action-artifacts", owner, repo, selectedRun ?? 0],
+    queryFn: () => gh.githubListWorkflowArtifacts(owner, repo, selectedRun!),
+    enabled: selectedRun !== null,
+    retry: false,
+  });
+  const jobLogs = useQuery({
+    queryKey: ["github", "oauth", "action-job-logs", owner, repo, selectedJobId ?? 0],
+    queryFn: () => gh.githubGetWorkflowJobLogs(owner, repo, selectedJobId!),
+    enabled: selectedJobId !== null,
+    retry: false,
+    staleTime: 60_000,
+  });
+  useEffect(() => { setSelectedJobId(null); }, [selectedRun, owner, repo]);
+
   const active = runs.data?.find((item) => item.id === selectedRun);
   const refresh = async () => {
     await Promise.all([
       client.invalidateQueries({ queryKey: ["github", "oauth", "actions", `${owner}/${repo}`] }),
       client.invalidateQueries({ queryKey: ["github", "oauth", "action-jobs", owner, repo] }),
+      client.invalidateQueries({ queryKey: ["github", "oauth", "action-artifacts", owner, repo] }),
+      client.invalidateQueries({ queryKey: ["github", "oauth", "action-job-logs", owner, repo] }),
       client.invalidateQueries({ queryKey: ["github", "oauth", "workflows", owner, repo] }),
     ]);
   };
@@ -98,7 +124,9 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
   return (
     <section className="github-resource-view github-actions-center">
       <div className="github-panel-section-title">
-        <div><h4>GitHub Actions Control Center</h4><p className="muted small">Inspect workflow execution, jobs and steps; rerun or cancel work.</p></div>
+        <div><h4>GitHub Actions Control Center</h4><p className="muted small">Inspect workflow execution, jobs and steps; rerun or cancel work.</p>
+          {repositoryAccess.data && <p className="muted small">Repository access: {hasRepositoryWrite ? "Write-enabled" : "Read-only"}</p>}
+        </div>
         <button onClick={() => void refresh()}>Refresh</button>
       </div>
       {workflows.isError && <p className="github-inline-error" role="alert">Could not load workflows. <button onClick={() => void workflows.refetch()}>Retry</button></p>}
@@ -109,7 +137,7 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
           <label className="form-field"><span>Branch / ref</span><input value={branch} onChange={(e) => setBranch(e.target.value)} /></label>
         </div>
         <label className="form-field"><span>Inputs (JSON object)</span><textarea rows={3} value={inputsText} onChange={(e) => setInputsText(e.target.value)} spellCheck={false} /></label>
-        <button className="primary" disabled={!workflowId || !branch.trim() || workflows.isLoading} onClick={() => void dispatch()}>Run workflow</button>
+        <button className="primary" disabled={!workflowId || !branch.trim() || workflows.isLoading || repositoryAccess.isLoading || (repositoryAccess.data !== undefined && !hasRepositoryWrite)} onClick={() => void dispatch()}>Run workflow</button>
       </div>
 
       <div className="github-actions-layout">
@@ -136,8 +164,8 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
               <div className="github-resource-card">
                 <div className="github-resource-card-main"><strong>{active.display_title || active.name}</strong><span className="muted small">Run #{active.run_number} · {active.head_branch} · {active.event}</span></div>
                 <div className="github-resource-card-actions">
-                  <button onClick={() => void rerun(false)} disabled={active.status === "in_progress" || active.status === "queued"}>Rerun</button>
-                  <button onClick={() => void rerun(true)} disabled={active.status === "in_progress" || active.status === "queued"}>Rerun failed</button>
+                  <button onClick={() => void rerun(false)} disabled={!hasRepositoryWrite || repositoryAccess.isLoading || active.status === "in_progress" || active.status === "queued"}>Rerun</button>
+                  <button onClick={() => void rerun(true)} disabled={!hasRepositoryWrite || repositoryAccess.isLoading || active.status === "in_progress" || active.status === "queued"}>Rerun failed</button>
                   <button className="danger" onClick={() => void cancel()} disabled={!["in_progress", "queued", "waiting", "requested", "pending"].includes(active.status)}>Cancel</button>
                 </div>
               </div>
@@ -148,16 +176,44 @@ export function GitHubActionsCenter({ owner, repo, defaultBranch }: Props) {
                 <details className="github-action-job" key={job.id}>
                   <summary><strong>{job.name}</strong><span className={job.conclusion === "success" ? "badge ok" : job.conclusion === "failure" ? "badge warn" : "badge"}>{job.conclusion ?? job.status}</span></summary>
                   {(job.steps ?? []).map((step) => <div className="github-action-step" key={step.number}><span>{step.number}. {step.name}</span><span className="muted small">{step.conclusion ?? step.status}</span></div>)}
-                  <button onClick={() => void open(job.html_url)}>View job logs on GitHub</button>
+                  <div className="form-row">
+                    <button onClick={() => setSelectedJobId(job.id)}>View logs in Rama</button>
+                    <button onClick={() => void open(job.html_url)}>Open job on GitHub</button>
+                  </div>
+                  {selectedJobId === job.id && (
+                    <div className="github-action-logs">
+                      {jobLogs.isLoading && <p className="muted">Downloading job logs…</p>}
+                      {jobLogs.isError && <p className="github-inline-error" role="alert">Logs could not be loaded. <button onClick={() => void jobLogs.refetch()}>Retry</button></p>}
+                      {jobLogs.data && (
+                        <>
+                          {jobLogs.data.truncated && <p className="muted small">Showing the first 1 MiB. Open the job on GitHub for the complete log.</p>}
+                          <pre style={{ maxHeight: 320, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{jobLogs.data.content}</pre>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </details>
               ))}
               {jobs.data?.length === 0 && <p className="muted">No jobs were returned for this run.</p>}
+              <div className="management-card">
+                <div className="github-panel-section-title"><h4>Run artifacts</h4><span className="badge">{artifacts.data?.length ?? 0}</span></div>
+                {artifacts.isLoading && <p className="muted">Loading artifact inventory…</p>}
+                {artifacts.isError && <p className="github-inline-error" role="alert">Could not load artifacts. <button onClick={() => void artifacts.refetch()}>Retry</button></p>}
+                {(artifacts.data ?? []).map((artifact) => (
+                  <div className="github-action-step" key={artifact.id}>
+                    <span><strong>{artifact.name}</strong><span className="muted small"> · {(artifact.size_in_bytes / (1024 * 1024)).toFixed(2)} MiB{artifact.expires_at ? ` · expires ${new Date(artifact.expires_at).toLocaleDateString()}` : ""}</span></span>
+                    <span className={artifact.expired ? "badge warn" : "badge"}>{artifact.expired ? "Expired" : "Available"}</span>
+                  </div>
+                ))}
+                {artifacts.data?.length === 0 && <p className="muted">This run has no downloadable artifacts.</p>}
+                {(artifacts.data?.length ?? 0) > 0 && active && <button onClick={() => void open(active.html_url)}>Open run to download artifacts</button>}
+              </div>
             </>
           ) : <p className="muted">Select a run to inspect jobs and steps.</p>}
         </section>
       </div>
       {notice && <p className="github-notice" role="status">{notice}</p>}
-      <p className="muted small">Job logs and downloadable artifacts remain hosted by GitHub; open the run for full raw logs and artifact downloads.</p>
+      <p className="muted small">Rama retrieves bounded job-log previews and artifact metadata. Full logs and artifact downloads remain available from the linked GitHub run.</p>
     </section>
   );
 }

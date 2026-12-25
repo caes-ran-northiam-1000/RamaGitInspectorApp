@@ -31,6 +31,8 @@ jobs:
           cache: npm
       - name: Install exact dependencies
         run: npm ci
+      - name: Reject machine-specific build paths
+        run: npm run check:portable-config
       - name: Typecheck
         run: npm run typecheck
       - name: Lint
@@ -152,6 +154,8 @@ jobs:
         uses: Swatinem/rust-cache@v2
       - name: Install exact frontend dependencies
         run: npm ci
+      - name: Verify portable Cargo configuration
+        run: npm run check:portable-config
       - name: Verify complete Rust workspace
         run: |
           cargo fmt --all -- --check

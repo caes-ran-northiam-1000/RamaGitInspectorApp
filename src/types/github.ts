@@ -109,6 +109,13 @@ export interface GitHubDeviceFlow {
   interval: number;
 }
 
+export interface OAuthGitHubRepositoryAccess {
+  full_name: string;
+  default_branch: string | null;
+  archived: boolean;
+  permissions: { admin: boolean; maintain: boolean; push: boolean; triage: boolean; pull: boolean };
+}
+
 export interface OAuthGitHubRepository {
   name: string;
   full_name: string;
@@ -208,6 +215,7 @@ export interface OAuthGitHubReview {
 }
 export interface OAuthGitHubReviewComment {
   id: number;
+  in_reply_to_id?: number | null;
   user: OAuthGitHubActor;
   path: string;
   line: number | null;
@@ -236,6 +244,18 @@ export interface OAuthGitHubWorkflowStep {
   number: number;
   started_at: string | null;
   completed_at: string | null;
+}
+export interface OAuthGitHubWorkflowArtifact {
+  id: number;
+  name: string;
+  size_in_bytes: number;
+  expired: boolean;
+  created_at: string | null;
+  expires_at: string | null;
+}
+export interface OAuthGitHubWorkflowJobLog {
+  content: string;
+  truncated: boolean;
 }
 export interface OAuthGitHubWorkflowJob {
   id: number;

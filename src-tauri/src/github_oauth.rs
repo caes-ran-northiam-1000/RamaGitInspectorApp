@@ -1144,6 +1144,8 @@ pub struct GitHubReviewComment {
     pub path: String,
     pub line: Option<u64>,
     pub original_line: Option<u64>,
+    #[serde(default)]
+    pub in_reply_to_id: Option<u64>,
     pub body: String,
     pub created_at: String,
     pub html_url: String,

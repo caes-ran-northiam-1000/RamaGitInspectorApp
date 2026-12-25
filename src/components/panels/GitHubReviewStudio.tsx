@@ -26,6 +26,7 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
   const [inlineBody, setInlineBody] = useState("");
   const [side, setSide] = useState<"LEFT" | "RIGHT">("RIGHT");
   const [reviewers, setReviewers] = useState("");
+  const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
 
   const selectedPr = useMemo(
@@ -37,6 +38,14 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
   }, [selectedPr, selected]);
 
   const key = ["github", "review-studio", owner, repo, selectedPr?.number ?? 0] as const;
+  const repositoryAccess = useQuery({
+    queryKey: ["github", "oauth", "repository-access", `${owner}/${repo}`],
+    queryFn: () => gh.githubRepositoryAccess(owner, repo),
+    enabled: Boolean(owner && repo),
+    retry: false,
+    staleTime: 30_000,
+  });
+  const hasRepositoryWrite = Boolean(repositoryAccess.data?.permissions.push || repositoryAccess.data?.permissions.maintain || repositoryAccess.data?.permissions.admin);
   const files = useQuery({
     queryKey: [...key, "files"],
     queryFn: () => gh.githubPrFiles(owner, repo, selectedPr!.number),
@@ -63,6 +72,10 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
 
   const submit = async () => {
     if (!selectedPr) return;
+    if (repositoryAccess.data && !hasRepositoryWrite) {
+      setNotice("Your GitHub account has read-only access to this repository and cannot submit reviews.");
+      return;
+    }
     const inline: OAuthGitHubInlineReviewComment[] = inlineBody.trim() && file && Number(line) > 0
       ? [{ path: file, line: Number(line), side, body: inlineBody.trim() }]
       : [];
@@ -86,7 +99,27 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
     }
   };
 
+  const replyToComment = async (commentId: number) => {
+    if (!selectedPr) return;
+    if (repositoryAccess.data && !hasRepositoryWrite) {
+      setNotice("Your GitHub account does not have permission to reply to review comments.");
+      return;
+    }
+    const text = (replyDrafts[commentId] ?? "").trim();
+    if (!text) return;
+    const result = await run(() => gh.githubReplyPrComment(owner, repo, selectedPr.number, commentId, text));
+    if (result) {
+      setReplyDrafts((current) => ({ ...current, [commentId]: "" }));
+      setNotice("Reply posted to the review thread.");
+      await client.invalidateQueries({ queryKey: [...key, "comments"] });
+    }
+  };
+
   const requestReviewers = async () => {
+    if (repositoryAccess.data && !hasRepositoryWrite) {
+      setNotice("Your GitHub account does not have permission to request reviewers in this repository.");
+      return;
+    }
     if (!selectedPr) return;
     const names = reviewers.split(",").map((value) => value.trim()).filter(Boolean);
     if (!names.length) return;
@@ -110,7 +143,9 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
   return (
     <section className="github-resource-view github-review-studio">
       <div className="github-panel-section-title">
-        <div><h4>Pull Request Review Studio</h4><p className="muted small">Review changed files, inspect discussion and submit formal reviews.</p></div>
+        <div><h4>Pull Request Review Studio</h4><p className="muted small">Review changed files, inspect discussion and submit formal reviews.</p>
+          {repositoryAccess.data && <p className="muted small">Repository access: {hasRepositoryWrite ? "Write-enabled" : "Read-only"}</p>}
+        </div>
         <select aria-label="Select pull request" value={selectedPr?.number ?? ""} onChange={(e) => setSelected(Number(e.target.value))}>
           {pullRequests.map((pr) => <option key={pr.number} value={pr.number}>#{pr.number} · {pr.title}</option>)}
         </select>
@@ -163,6 +198,16 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
                     <strong>{comment.user.login} · {comment.path}:{comment.line ?? comment.original_line ?? "outdated"}</strong>
                     <p>{comment.body}</p>
                     <button onClick={() => void open(comment.html_url)}>Open thread</button>
+                    {!comment.in_reply_to_id && (
+                      <div className="form-row">
+                        <input aria-label={`Reply to comment by ${comment.user.login}`}
+                          value={replyDrafts[comment.id] ?? ""}
+                          onChange={(event) => setReplyDrafts((current) => ({ ...current, [comment.id]: event.target.value }))}
+                          maxLength={16000} placeholder="Reply to this review comment…" />
+                        <button disabled={!(replyDrafts[comment.id] ?? "").trim() || repositoryAccess.isLoading || (repositoryAccess.data !== undefined && !hasRepositoryWrite)} onClick={() => void replyToComment(comment.id)}>Reply</button>
+                      </div>
+                    )}
+                    {comment.in_reply_to_id && <span className="muted small">Reply in thread · GitHub does not support replying to replies through this endpoint.</span>}
                   </article>
                 ))}
                 {comments.data?.length === 0 && <p className="muted">No inline comments yet.</p>}
@@ -194,7 +239,7 @@ export function GitHubReviewStudio({ owner, repo, pullRequests, isLoading, isErr
                 </div>
                 <label className="form-field"><span>Inline comment</span><textarea rows={3} value={inlineBody} onChange={(e) => setInlineBody(e.target.value)} placeholder="Comment on the selected diff line…" /></label>
                 {inlineBody.trim() && (!file || Number(line) < 1) && <p className="muted small">Choose a changed file and a valid line number to attach the inline comment.</p>}
-                <button className="primary" disabled={(event === "REQUEST_CHANGES" && !body.trim()) || (Boolean(inlineBody.trim()) && (!file || Number(line) < 1))} onClick={() => void submit()}>Submit review</button>
+                <button className="primary" disabled={repositoryAccess.isLoading || (repositoryAccess.data !== undefined && !hasRepositoryWrite) || (event === "REQUEST_CHANGES" && !body.trim()) || (Boolean(inlineBody.trim()) && (!file || Number(line) < 1))} onClick={() => void submit()}>Submit review</button>
               </div>
               <div className="management-card">
                 <h4>Request reviewers</h4>

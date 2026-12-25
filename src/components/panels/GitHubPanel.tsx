@@ -68,6 +68,15 @@ export function GitHubPanel() {
 
   const [owner, repoName] = selectedRepository?.full_name.split("/", 2) ?? ["", ""];
 
+  const repositoryAccess = useQuery({
+    queryKey: ["github", "oauth", "repository-access", selectedRepository?.full_name ?? ""],
+    queryFn: () => gh.githubRepositoryAccess(owner, repoName),
+    enabled: Boolean(selectedRepository),
+    retry: false,
+    staleTime: 30_000,
+  });
+  const hasRepositoryWrite = Boolean(repositoryAccess.data?.permissions.push || repositoryAccess.data?.permissions.maintain || repositoryAccess.data?.permissions.admin);
+
   const filteredRepositories = useMemo(() => {
     const query = repoQuery.trim().toLowerCase();
     return (repositories.data ?? []).filter((repo) => {
@@ -421,6 +430,15 @@ export function GitHubPanel() {
                   <h3>{selectedRepository.full_name}</h3>
                   <p className="muted">{selectedRepository.description || "No description"} · Updated {new Date(selectedRepository.updated_at).toLocaleDateString()}</p>
                   <span className="muted small">{selectedRepository.open_issues_count} open issues</span>
+                  {repositoryAccess.isLoading && <span className="muted small">Checking your repository permissions…</span>}
+                  {repositoryAccess.data && (
+                    <span className="muted small">
+                      Your access: {repositoryAccess.data.permissions.admin ? "Admin" : repositoryAccess.data.permissions.maintain ? "Maintain" : repositoryAccess.data.permissions.push ? "Write" : repositoryAccess.data.permissions.triage ? "Triage" : repositoryAccess.data.permissions.pull ? "Read" : "Unspecified"}
+                      {" · "}
+                      {hasRepositoryWrite ? "PR write/merge controls available" : "Read-only for write operations"}
+                    </span>
+                  )}
+                  {repositoryAccess.isError && <span className="muted small">Repository permissions could not be confirmed.</span>}
                 </div>
                 <div className="github-header-actions">
                   <button onClick={() => void cloneRepository(selectedRepository)}>Clone & Open</button>
@@ -471,7 +489,7 @@ export function GitHubPanel() {
                               <option value="merge">Merge</option>
                               <option value="rebase">Rebase</option>
                             </select>
-                            <button className="primary" onClick={() => void mergePullRequest(pr.number)}>Merge</button>
+                            <button className="primary" disabled={repositoryAccess.isLoading || (repositoryAccess.data !== undefined && !hasRepositoryWrite)} onClick={() => void mergePullRequest(pr.number)}>Merge</button>
                           </>
                         )}
                       </div>
@@ -503,7 +521,7 @@ export function GitHubPanel() {
                       <input type="checkbox" checked={prDraft} onChange={(event) => setPrDraft(event.target.checked)} />
                       <span>Create as draft</span>
                     </label>
-                    <button className="primary" disabled={!prTitle.trim() || !prHead.trim() || !(prBase || selectedRepository.default_branch)}>Create pull request</button>
+                    <button className="primary" disabled={!prTitle.trim() || !prHead.trim() || !(prBase || selectedRepository.default_branch) || repositoryAccess.isLoading || (repositoryAccess.data !== undefined && !hasRepositoryWrite)}>Create pull request</button>
                   </form>
                 </section>
               )}

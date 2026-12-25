@@ -8,6 +8,9 @@ cd "$(dirname "$0")/.."
 echo "\n== Install exact frontend dependency tree =="
 npm ci
 
+echo "\n== Reject machine-specific build configuration =="
+npm run check:portable-config
+
 echo "\n== Complete npm dependency audit =="
 npm audit --audit-level=low
 
@@ -19,7 +22,6 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 echo "\n== Rust workspace tests =="
 cargo test --workspace --all-targets
-
 
 echo "\n== TypeScript =="
 npm run typecheck

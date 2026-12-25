@@ -28,6 +28,11 @@ pub async fn github_check_auth() -> CmdResult<Option<rama_core::github::models::
 }
 
 #[tauri::command]
+pub async fn github_repository_access(owner: String, repo: String) -> CmdResult<service::GitHubRepositoryAccess> {
+    service::repository_access(&owner, &repo).await
+}
+
+#[tauri::command]
 pub async fn github_logout() -> CmdResult<()> {
     service::logout().await
 }
@@ -187,6 +192,17 @@ pub async fn github_pr_review_comments(
 }
 
 #[tauri::command]
+pub async fn github_reply_pr_comment(
+    owner: String,
+    repo: String,
+    pr_number: u64,
+    comment_id: u64,
+    body: String,
+) -> CmdResult<service::GitHubReviewComment> {
+    service::reply_to_review_comment(&owner, &repo, pr_number, comment_id, &body).await
+}
+
+#[tauri::command]
 pub async fn github_submit_pr_review(
     owner: String,
     repo: String,
@@ -223,6 +239,24 @@ pub async fn github_list_workflow_jobs(
     run_id: u64,
 ) -> CmdResult<Vec<service::GitHubWorkflowJob>> {
     service::list_workflow_jobs(&owner, &repo, run_id).await
+}
+
+#[tauri::command]
+pub async fn github_list_workflow_artifacts(
+    owner: String,
+    repo: String,
+    run_id: u64,
+) -> CmdResult<Vec<service::GitHubWorkflowArtifact>> {
+    service::list_workflow_artifacts(&owner, &repo, run_id).await
+}
+
+#[tauri::command]
+pub async fn github_get_workflow_job_logs(
+    owner: String,
+    repo: String,
+    job_id: u64,
+) -> CmdResult<service::GitHubWorkflowJobLog> {
+    service::workflow_job_logs(&owner, &repo, job_id).await
 }
 
 #[tauri::command]
