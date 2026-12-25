@@ -599,6 +599,48 @@ impl From<RepositoryWire> for GitHubRepository {
     }
 }
 
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct GitHubRepositoryPermissions {
+    #[serde(default)] pub admin: bool,
+    #[serde(default)] pub maintain: bool,
+    #[serde(default)] pub push: bool,
+    #[serde(default)] pub triage: bool,
+    #[serde(default)] pub pull: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GitHubRepositoryAccess {
+    pub full_name: String,
+    pub default_branch: Option<String>,
+    pub archived: bool,
+    pub permissions: GitHubRepositoryPermissions,
+}
+
+#[derive(Debug, Deserialize)]
+struct RepositoryAccessWire {
+    full_name: String,
+    default_branch: Option<String>,
+    #[serde(default)] archived: bool,
+    permissions: Option<GitHubRepositoryPermissions>,
+}
+
+pub async fn repository_access(owner: &str, repo: &str) -> CoreResult<GitHubRepositoryAccess> {
+    validate_owner_repo(owner, repo)?;
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    let response = api_get(&client, &token, &format!("/repos/{owner}/{repo}"))
+        .send().await
+        .map_err(|error| CoreError::new(ErrorKind::Network, "Could not inspect repository permissions.").with_details(error.to_string()))?;
+    let wire: RepositoryAccessWire = response_json(response).await?;
+    Ok(GitHubRepositoryAccess {
+        full_name: wire.full_name,
+        default_branch: wire.default_branch,
+        archived: wire.archived,
+        permissions: wire.permissions.unwrap_or_default(),
+    })
+}
+
 pub async fn list_repositories() -> CoreResult<Vec<GitHubRepository>> {
     let token = authenticated_token().await?;
     let client = http_client()?;
@@ -1216,6 +1258,33 @@ pub async fn list_pull_request_review_comments(
     .await
 }
 
+
+pub async fn reply_to_review_comment(
+    owner: &str,
+    repo: &str,
+    pull_number: u64,
+    comment_id: u64,
+    body: &str,
+) -> CoreResult<GitHubReviewComment> {
+    validate_owner_repo(owner, repo)?;
+    if pull_number == 0 || comment_id == 0 || body.trim().is_empty() || body.len() > 16_000 || body.contains('\0') {
+        return Err(CoreError::invalid("Enter a valid review reply of up to 16,000 characters."));
+    }
+    #[derive(Serialize)]
+    struct Request<'a> { body: &'a str }
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    let response = client
+        .post(format!("{API_BASE}/repos/{owner}/{repo}/pulls/{pull_number}/comments/{comment_id}/replies"))
+        .bearer_auth(token)
+        .header(ACCEPT, "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", API_VERSION)
+        .json(&Request { body: body.trim() })
+        .send().await
+        .map_err(|error| CoreError::new(ErrorKind::Network, "Could not reply to the pull request review comment.").with_details(error.to_string()))?;
+    response_json(response).await
+}
+
 pub async fn submit_pull_request_review(
     owner: &str,
     repo: &str,
@@ -1422,6 +1491,74 @@ pub async fn list_workflow_jobs(
     })?;
     let body: WorkflowJobsWire = response_json(response).await?;
     Ok(body.jobs)
+}
+
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GitHubWorkflowArtifact {
+    pub id: u64,
+    pub name: String,
+    pub size_in_bytes: u64,
+    pub expired: bool,
+    pub created_at: Option<String>,
+    pub expires_at: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WorkflowArtifactsWire {
+    artifacts: Vec<GitHubWorkflowArtifact>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GitHubWorkflowJobLog {
+    pub content: String,
+    pub truncated: bool,
+}
+
+pub async fn list_workflow_artifacts(owner: &str, repo: &str, run_id: u64) -> CoreResult<Vec<GitHubWorkflowArtifact>> {
+    validate_owner_repo(owner, repo)?;
+    if run_id == 0 { return Err(CoreError::invalid("Choose a valid workflow run.")); }
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    let response = api_get(&client, &token, &format!("/repos/{owner}/{repo}/actions/runs/{run_id}/artifacts?per_page=100"))
+        .send().await
+        .map_err(|error| CoreError::new(ErrorKind::Network, "Could not load workflow artifacts.").with_details(error.to_string()))?;
+    let body: WorkflowArtifactsWire = response_json(response).await?;
+    Ok(body.artifacts)
+}
+
+pub async fn workflow_job_logs(owner: &str, repo: &str, job_id: u64) -> CoreResult<GitHubWorkflowJobLog> {
+    const MAX_LOG_BYTES: usize = 1024 * 1024;
+    validate_owner_repo(owner, repo)?;
+    if job_id == 0 { return Err(CoreError::invalid("Choose a valid workflow job.")); }
+    let token = authenticated_token().await?;
+    let client = http_client()?;
+    let mut response = api_get(&client, &token, &format!("/repos/{owner}/{repo}/actions/jobs/{job_id}/logs"))
+        .send().await
+        .map_err(|error| CoreError::new(ErrorKind::Network, "Could not download workflow job logs.").with_details(error.to_string()))?;
+    if !response.status().is_success() {
+        let status = response.status();
+        let body = response.text().await.unwrap_or_default();
+        let message = serde_json::from_str::<Value>(&body).ok()
+            .and_then(|value| value.get("message").and_then(Value::as_str).map(str::to_string))
+            .unwrap_or_else(|| "GitHub rejected the workflow log request.".to_string());
+        return Err(api_error(status, &message));
+    }
+    let mut bytes = Vec::with_capacity(64 * 1024);
+    let mut truncated = false;
+    while let Some(chunk) = response.chunk().await.map_err(|error|
+        CoreError::new(ErrorKind::Network, "Could not read workflow job logs.").with_details(error.to_string()))? {
+        let remaining = MAX_LOG_BYTES.saturating_sub(bytes.len());
+        if chunk.len() > remaining {
+            bytes.extend_from_slice(&chunk[..remaining]);
+            truncated = true;
+            break;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    let raw = String::from_utf8_lossy(&bytes);
+    let content = rama_core::redact::redact(&raw);
+    Ok(GitHubWorkflowJobLog { content, truncated })
 }
 
 async fn actions_empty_response(response: Response, message: &str) -> CoreResult<()> {
