@@ -1089,14 +1089,12 @@ pub async fn create_issue(
     Ok(issue.into())
 }
 
-pub async fn list_issues(
-    owner: &str,
-    repo: &str,
-    state: &str,
-) -> CoreResult<Vec<GitHubIssue>> {
+pub async fn list_issues(owner: &str, repo: &str, state: &str) -> CoreResult<Vec<GitHubIssue>> {
     validate_owner_repo(owner, repo)?;
     if !matches!(state, "open" | "closed" | "all") {
-        return Err(CoreError::invalid("Issue state must be open, closed or all."));
+        return Err(CoreError::invalid(
+            "Issue state must be open, closed or all.",
+        ));
     }
     let token = authenticated_token().await?;
     let client = http_client()?;
@@ -1141,7 +1139,9 @@ pub async fn post_issue_comment(
     let token = authenticated_token().await?;
     let client = http_client()?;
     let response = client
-        .post(format!("{API_BASE}/repos/{owner}/{repo}/issues/{issue_number}/comments"))
+        .post(format!(
+            "{API_BASE}/repos/{owner}/{repo}/issues/{issue_number}/comments"
+        ))
         .bearer_auth(token)
         .header(ACCEPT, "application/vnd.github+json")
         .header("X-GitHub-Api-Version", API_VERSION)
@@ -1149,8 +1149,11 @@ pub async fn post_issue_comment(
         .send()
         .await
         .map_err(|error| {
-            CoreError::new(ErrorKind::Network, "Could not post the task update to GitHub.")
-                .with_details(error.to_string())
+            CoreError::new(
+                ErrorKind::Network,
+                "Could not post the task update to GitHub.",
+            )
+            .with_details(error.to_string())
         })?;
     response_json(response).await
 }
@@ -1163,7 +1166,9 @@ pub async fn set_issue_state(
 ) -> CoreResult<GitHubIssue> {
     validate_owner_repo(owner, repo)?;
     if issue_number == 0 || !matches!(state, "open" | "closed") {
-        return Err(CoreError::invalid("Choose a valid issue number and open/closed state."));
+        return Err(CoreError::invalid(
+            "Choose a valid issue number and open/closed state.",
+        ));
     }
     #[derive(Serialize)]
     struct Request<'a> {
@@ -1172,7 +1177,9 @@ pub async fn set_issue_state(
     let token = authenticated_token().await?;
     let client = http_client()?;
     let response = client
-        .patch(format!("{API_BASE}/repos/{owner}/{repo}/issues/{issue_number}"))
+        .patch(format!(
+            "{API_BASE}/repos/{owner}/{repo}/issues/{issue_number}"
+        ))
         .bearer_auth(token)
         .header(ACCEPT, "application/vnd.github+json")
         .header("X-GitHub-Api-Version", API_VERSION)
@@ -1180,8 +1187,11 @@ pub async fn set_issue_state(
         .send()
         .await
         .map_err(|error| {
-            CoreError::new(ErrorKind::Network, "Could not update the GitHub issue state.")
-                .with_details(error.to_string())
+            CoreError::new(
+                ErrorKind::Network,
+                "Could not update the GitHub issue state.",
+            )
+            .with_details(error.to_string())
         })?;
     let issue: IssueWire = response_json(response).await?;
     Ok(issue.into())
@@ -1840,11 +1850,15 @@ pub struct GitHubWorkflowArtifactInspection {
 }
 
 fn zip_u16(bytes: &[u8], offset: usize) -> Option<u16> {
-    Some(u16::from_le_bytes(bytes.get(offset..offset.checked_add(2)?)?.try_into().ok()?))
+    Some(u16::from_le_bytes(
+        bytes.get(offset..offset.checked_add(2)?)?.try_into().ok()?,
+    ))
 }
 
 fn zip_u32(bytes: &[u8], offset: usize) -> Option<u32> {
-    Some(u32::from_le_bytes(bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?))
+    Some(u32::from_le_bytes(
+        bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?,
+    ))
 }
 
 fn io_inspection_error(message: &str, error: std::io::Error) -> CoreError {
@@ -1875,7 +1889,9 @@ pub fn inspect_workflow_artifact_archive(
             .with_details(error.to_string())
     })?;
     if !path.is_file()
-        || !path.extension().and_then(|value| value.to_str())
+        || !path
+            .extension()
+            .and_then(|value| value.to_str())
             .is_some_and(|value| value.eq_ignore_ascii_case("zip"))
     {
         return Err(CoreError::invalid("Choose a regular .zip archive."));
@@ -1890,18 +1906,15 @@ pub fn inspect_workflow_artifact_archive(
         ));
     }
 
-    let mut file = std::fs::File::open(&path).map_err(|error| {
-        io_inspection_error("Could not open the ZIP archive.", error)
-    })?;
+    let mut file = std::fs::File::open(&path)
+        .map_err(|error| io_inspection_error("Could not open the ZIP archive.", error))?;
     let tail_len = archive_size.min(MAX_EOCD_TAIL) as usize;
     let tail_offset = archive_size - tail_len as u64;
-    file.seek(SeekFrom::Start(tail_offset)).map_err(|error| {
-        io_inspection_error("Could not seek to the ZIP directory.", error)
-    })?;
+    file.seek(SeekFrom::Start(tail_offset))
+        .map_err(|error| io_inspection_error("Could not seek to the ZIP directory.", error))?;
     let mut tail = vec![0_u8; tail_len];
-    file.read_exact(&mut tail).map_err(|error| {
-        io_inspection_error("Could not read the ZIP directory footer.", error)
-    })?;
+    file.read_exact(&mut tail)
+        .map_err(|error| io_inspection_error("Could not read the ZIP directory footer.", error))?;
 
     let eocd_relative = tail
         .windows(4)
@@ -1913,7 +1926,9 @@ pub fn inspect_workflow_artifact_archive(
                 .filter(|record| record.len() >= EOCD_FIXED_LEN)
                 .and_then(|record| zip_u16(record, 20))
                 .is_some_and(|comment_len| {
-                    index.saturating_add(EOCD_FIXED_LEN).saturating_add(comment_len as usize)
+                    index
+                        .saturating_add(EOCD_FIXED_LEN)
+                        .saturating_add(comment_len as usize)
                         == tail.len()
                 })
         })
@@ -1933,20 +1948,28 @@ pub fn inspect_workflow_artifact_archive(
         return Err(CoreError::invalid("The ZIP archive comment is truncated."));
     }
     if disk_number != 0 || central_disk != 0 || entries_on_disk != total_entries {
-        return Err(CoreError::invalid("Multi-disk ZIP archives are not supported."));
+        return Err(CoreError::invalid(
+            "Multi-disk ZIP archives are not supported.",
+        ));
     }
     if total_entries == u16::MAX || central_size == u32::MAX || central_offset == u32::MAX {
-        return Err(CoreError::invalid("ZIP64 archives are not supported by the in-app inspector."));
+        return Err(CoreError::invalid(
+            "ZIP64 archives are not supported by the in-app inspector.",
+        ));
     }
     let entry_count = total_entries as usize;
     if entry_count > MAX_ENTRIES {
-        return Err(CoreError::invalid("The archive contains more than 10,000 entries."));
+        return Err(CoreError::invalid(
+            "The archive contains more than 10,000 entries.",
+        ));
     }
     let eocd_absolute = tail_offset + eocd_relative as u64;
     let central_start = central_offset as u64;
     let central_end = central_start.saturating_add(central_size as u64);
     if central_end > eocd_absolute || central_end > archive_size {
-        return Err(CoreError::invalid("The ZIP central directory is outside the archive."));
+        return Err(CoreError::invalid(
+            "The ZIP central directory is outside the archive.",
+        ));
     }
 
     file.seek(SeekFrom::Start(central_start)).map_err(|error| {
@@ -1964,7 +1987,9 @@ pub fn inspect_workflow_artifact_archive(
             io_inspection_error("The ZIP central directory entry is truncated.", error)
         })?;
         if zip_u32(&header, 0) != Some(CENTRAL_SIGNATURE) {
-            return Err(CoreError::invalid("The ZIP central directory contains an invalid entry header."));
+            return Err(CoreError::invalid(
+                "The ZIP central directory contains an invalid entry header.",
+            ));
         }
         let flags = zip_u16(&header, 8).unwrap_or(0);
         let compression_method = zip_u16(&header, 10).unwrap_or(0);
@@ -1981,25 +2006,28 @@ pub fn inspect_workflow_artifact_archive(
             || local_header_offset == u32::MAX
             || disk_start != 0
         {
-            return Err(CoreError::invalid("ZIP64 entries and split archives are not supported."));
+            return Err(CoreError::invalid(
+                "ZIP64 entries and split archives are not supported.",
+            ));
         }
         if name_len == 0 || name_len > 4096 || extra_len > 65_535 || entry_comment_len > 65_535 {
-            return Err(CoreError::invalid("A ZIP entry has invalid metadata lengths."));
+            return Err(CoreError::invalid(
+                "A ZIP entry has invalid metadata lengths.",
+            ));
         }
         let mut name_bytes = vec![0_u8; name_len];
-        file.read_exact(&mut name_bytes).map_err(|error| {
-            io_inspection_error("Could not read a ZIP entry name.", error)
-        })?;
+        file.read_exact(&mut name_bytes)
+            .map_err(|error| io_inspection_error("Could not read a ZIP entry name.", error))?;
         let name = String::from_utf8_lossy(&name_bytes).into_owned();
         file.seek(SeekFrom::Current((extra_len + entry_comment_len) as i64))
-            .map_err(|error| {
-                io_inspection_error("Could not skip ZIP entry metadata.", error)
-            })?;
+            .map_err(|error| io_inspection_error("Could not skip ZIP entry metadata.", error))?;
         let cursor = file.stream_position().map_err(|error| {
             io_inspection_error("Could not determine the ZIP directory position.", error)
         })?;
         if cursor > central_end {
-            return Err(CoreError::invalid("ZIP entry metadata exceeds the central directory."));
+            return Err(CoreError::invalid(
+                "ZIP entry metadata exceeds the central directory.",
+            ));
         }
 
         let drive_prefix = name.as_bytes().get(1) == Some(&b':')
@@ -2046,7 +2074,9 @@ pub fn inspect_workflow_artifact_archive(
     }
 
     if entries.len() != entry_count {
-        return Err(CoreError::invalid("The ZIP central directory entry count is inconsistent."));
+        return Err(CoreError::invalid(
+            "The ZIP central directory entry count is inconsistent.",
+        ));
     }
     Ok(GitHubWorkflowArtifactInspection {
         archive_path: path.to_string_lossy().into_owned(),

@@ -170,7 +170,8 @@ pub async fn worktree_task_set_issue_url(
 ) -> CmdResult<rama_core::tasks::WorktreeTask> {
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
-    let task = rama_core::tasks::set_issue_url(&state.runner, &path, &id, issue_url.as_deref()).await?;
+    let task =
+        rama_core::tasks::set_issue_url(&state.runner, &path, &id, issue_url.as_deref()).await?;
     events::repo_changed(&app, &repo);
     Ok(task)
 }
@@ -200,7 +201,8 @@ pub async fn worktree_task_remove_attachment(
 ) -> CmdResult<rama_core::tasks::WorktreeTask> {
     let path = state.authorize(&repo)?;
     let _guard = state.locks.acquire(&path).await;
-    let task = rama_core::tasks::remove_attachment(&state.runner, &path, &id, &attachment_id).await?;
+    let task =
+        rama_core::tasks::remove_attachment(&state.runner, &path, &id, &attachment_id).await?;
     events::repo_changed(&app, &repo);
     Ok(task)
 }
@@ -213,7 +215,8 @@ pub async fn worktree_task_attachment_path(
     attachment_id: String,
 ) -> CmdResult<String> {
     let path = state.authorize(&repo)?;
-    let attachment = rama_core::tasks::attachment_path(&state.runner, &path, &id, &attachment_id).await?;
+    let attachment =
+        rama_core::tasks::attachment_path(&state.runner, &path, &id, &attachment_id).await?;
     Ok(attachment.to_string_lossy().into_owned())
 }
 

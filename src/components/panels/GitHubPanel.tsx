@@ -543,16 +543,6 @@ export function GitHubPanel() {
                       </label>
                     </div>
                     <label className="form-field">
-                      <span>Labels (comma-separated, optional)</span>
-                      <input
-                        aria-label="Issue labels"
-                        value={issueLabels}
-                        onChange={(event) => setIssueLabels(event.target.value)}
-                        maxLength={1000}
-                        placeholder="bug, enhancement"
-                      />
-                    </label>
-                    <label className="form-field">
                       <span>Description</span>
                       <textarea aria-label="Pull request description" value={prBody} onChange={(event) => setPrBody(event.target.value)} rows={3} />
                     </label>
@@ -625,6 +615,16 @@ export function GitHubPanel() {
 
                   <form className="github-create-repo" onSubmit={(event) => void createIssue(event)}>
                     <h4>Create issue</h4>
+                    <label className="form-field">
+                      <span>Labels (comma-separated, optional)</span>
+                      <input
+                        aria-label="Issue labels"
+                        value={issueLabels}
+                        onChange={(event) => setIssueLabels(event.target.value)}
+                        maxLength={1000}
+                        placeholder="bug, enhancement"
+                      />
+                    </label>
                     <label className="form-field">
                       <span>Issue title</span>
                       <input

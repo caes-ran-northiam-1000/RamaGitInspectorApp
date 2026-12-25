@@ -49,6 +49,20 @@ fn default_priority() -> String {
     "normal".to_string()
 }
 
+fn validate_task_id(id: &str) -> CoreResult<()> {
+    let Some(suffix) = id.strip_prefix("task-") else {
+        return Err(CoreError::invalid("The task identifier is invalid."));
+    };
+    if suffix.is_empty()
+        || !suffix
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric())
+    {
+        return Err(CoreError::invalid("The task identifier is invalid."));
+    }
+    Ok(())
+}
+
 fn validate_issue_url(issue_url: Option<&str>) -> CoreResult<()> {
     if let Some(url) = issue_url {
         if url.len() > 2048 || url.chars().any(char::is_control) {
@@ -57,13 +71,30 @@ fn validate_issue_url(issue_url: Option<&str>) -> CoreResult<()> {
         let rest = url
             .strip_prefix("https://github.com/")
             .ok_or_else(|| CoreError::invalid("Issue links must use github.com HTTPS URLs."))?;
-        let clean = rest.split('?').next().unwrap_or(rest).split('#').next().unwrap_or(rest);
+        let clean = rest
+            .split('?')
+            .next()
+            .unwrap_or(rest)
+            .split('#')
+            .next()
+            .unwrap_or(rest);
         let parts = clean.split('/').collect::<Vec<_>>();
         if parts.len() != 4
             || parts[0].is_empty()
+            || !parts[0]
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
             || parts[1].is_empty()
+            || matches!(parts[1], "." | "..")
+            || !parts[1].bytes().all(|byte| {
+                byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.')
+            })
             || parts[2] != "issues"
-            || parts[3].parse::<u64>().ok().filter(|number| *number > 0).is_none()
+            || parts[3]
+                .parse::<u64>()
+                .ok()
+                .filter(|number| *number > 0)
+                .is_none()
         {
             return Err(CoreError::invalid(
                 "Issue links must point to https://github.com/OWNER/REPO/issues/NUMBER.",
@@ -85,7 +116,11 @@ fn safe_attachment_name(name: &str) -> String {
     while result.starts_with('.') {
         result.remove(0);
     }
-    if result.is_empty() { "attachment".to_string() } else { result }
+    if result.is_empty() {
+        "attachment".to_string()
+    } else {
+        result
+    }
 }
 
 fn validate_attachment_relative_path(relative_path: &str) -> CoreResult<PathBuf> {
@@ -94,7 +129,9 @@ fn validate_attachment_relative_path(relative_path: &str) -> CoreResult<PathBuf>
     }
     let path = PathBuf::from(relative_path);
     if path.is_absolute()
-        || path.components().any(|component| !matches!(component, std::path::Component::Normal(_)))
+        || path
+            .components()
+            .any(|component| !matches!(component, std::path::Component::Normal(_)))
     {
         return Err(CoreError::invalid("The task attachment path is invalid."));
     }
@@ -203,13 +240,19 @@ pub async fn create(
 ) -> CoreResult<WorktreeTask> {
     let title = title.trim();
     if title.is_empty() || title.len() > 160 || title.chars().any(char::is_control) {
-        return Err(CoreError::invalid("Enter a task title up to 160 characters."));
+        return Err(CoreError::invalid(
+            "Enter a task title up to 160 characters.",
+        ));
     }
     if description.is_some_and(|value| value.len() > 4000 || value.contains('\0')) {
-        return Err(CoreError::invalid("Task descriptions must be 4,000 characters or fewer."));
+        return Err(CoreError::invalid(
+            "Task descriptions must be 4,000 characters or fewer.",
+        ));
     }
     if !matches!(priority, "low" | "normal" | "high" | "urgent") {
-        return Err(CoreError::invalid("Choose low, normal, high or urgent priority."));
+        return Err(CoreError::invalid(
+            "Choose low, normal, high or urgent priority.",
+        ));
     }
     validate_issue_url(issue_url)?;
     validate_name(runner, branch).await?;
@@ -266,7 +309,10 @@ pub async fn create(
     let task = WorktreeTask {
         id: unique_id(),
         title: title.to_string(),
-        description: description.map(str::trim).filter(|value| !value.is_empty()).map(str::to_string),
+        description: description
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string),
         priority: priority.to_string(),
         subtasks: Vec::new(),
         attachments: Vec::new(),
@@ -313,6 +359,7 @@ pub async fn set_issue_url(
     id: &str,
     issue_url: Option<&str>,
 ) -> CoreResult<WorktreeTask> {
+    validate_task_id(id)?;
     validate_issue_url(issue_url)?;
     let common = common_dir(runner, repo).await?;
     let path = store_path(&common);
@@ -320,7 +367,10 @@ pub async fn set_issue_url(
     let row = rows.iter_mut().find(|row| row.id == id).ok_or_else(|| {
         CoreError::new(ErrorKind::NotFound, "That worktree task no longer exists.")
     })?;
-    row.issue_url = issue_url.map(str::trim).filter(|value| !value.is_empty()).map(str::to_string);
+    row.issue_url = issue_url
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
     row.updated_at = now();
     let result = row.clone();
     write_tasks(&path, &rows)?;
@@ -427,22 +477,33 @@ pub async fn add_attachment(
     id: &str,
     source_path: &str,
 ) -> CoreResult<WorktreeTask> {
+    validate_task_id(id)?;
     const MAX_FILE_BYTES: u64 = 25 * 1024 * 1024;
     const MAX_TASK_BYTES: u64 = 100 * 1024 * 1024;
     const MAX_ATTACHMENTS: usize = 25;
-    if source_path.trim().is_empty() || source_path.len() > 4096 || source_path.chars().any(char::is_control) {
+    if source_path.trim().is_empty()
+        || source_path.len() > 4096
+        || source_path.chars().any(char::is_control)
+    {
         return Err(CoreError::invalid("Choose a valid attachment file."));
     }
     let source = fs::canonicalize(source_path).map_err(|error| {
-        CoreError::new(ErrorKind::NotFound, "The selected attachment file no longer exists.")
-            .with_details(error.to_string())
+        CoreError::new(
+            ErrorKind::NotFound,
+            "The selected attachment file no longer exists.",
+        )
+        .with_details(error.to_string())
     })?;
     let metadata = fs::metadata(&source).map_err(CoreError::from)?;
     if !metadata.is_file() {
-        return Err(CoreError::invalid("Task attachments must be regular files."));
+        return Err(CoreError::invalid(
+            "Task attachments must be regular files.",
+        ));
     }
     if metadata.len() > MAX_FILE_BYTES {
-        return Err(CoreError::invalid("Each task attachment must be 25 MiB or smaller."));
+        return Err(CoreError::invalid(
+            "Each task attachment must be 25 MiB or smaller.",
+        ));
     }
 
     let common = common_dir(runner, repo).await?;
@@ -452,37 +513,62 @@ pub async fn add_attachment(
         CoreError::new(ErrorKind::NotFound, "That worktree task no longer exists.")
     })?;
     if row.attachments.len() >= MAX_ATTACHMENTS {
-        return Err(CoreError::invalid("A task can contain at most 25 attachments."));
+        return Err(CoreError::invalid(
+            "A task can contain at most 25 attachments.",
+        ));
     }
-    let current_bytes = row.attachments.iter().fold(0_u64, |total, item| total.saturating_add(item.size_bytes));
+    let current_bytes = row
+        .attachments
+        .iter()
+        .fold(0_u64, |total, item| total.saturating_add(item.size_bytes));
     if current_bytes.saturating_add(metadata.len()) > MAX_TASK_BYTES {
-        return Err(CoreError::invalid("A task's attachments cannot exceed 100 MiB in total."));
+        return Err(CoreError::invalid(
+            "A task's attachments cannot exceed 100 MiB in total.",
+        ));
     }
-    if id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-') {
-        return Err(CoreError::invalid("The task identifier is invalid."));
-    }
-
     let attachment_id = unique_id().replace("task-", "attachment-");
-    let source_name = source.file_name().and_then(|name| name.to_str()).unwrap_or("attachment");
+    let source_name = source
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("attachment");
     let file_name = safe_attachment_name(source_name);
     let relative_path = format!("{id}/{attachment_id}-{file_name}");
     let root = attachment_root(&common);
+    fs::create_dir_all(&root).map_err(CoreError::from)?;
+    let canonical_root = fs::canonicalize(&root).map_err(CoreError::from)?;
+    if canonical_root != root {
+        return Err(CoreError::invalid(
+            "The shared task attachment folder must not be a symbolic link.",
+        ));
+    }
     let directory = root.join(id);
     fs::create_dir_all(&directory).map_err(CoreError::from)?;
-    let destination = root.join(&relative_path);
+    let canonical_directory = fs::canonicalize(&directory).map_err(CoreError::from)?;
+    if !canonical_directory.starts_with(&canonical_root)
+        || canonical_directory != directory
+    {
+        return Err(CoreError::invalid(
+            "The task attachment folder resolves outside the shared attachment store.",
+        ));
+    }
+    let destination = canonical_directory.join(format!("{attachment_id}-{file_name}"));
     let mut input = fs::File::open(&source).map_err(CoreError::from)?;
     let mut output = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&destination)
-        .map_err(|error| CoreError::new(ErrorKind::Io, "Could not create the task attachment copy.")
-            .with_details(error.to_string()))?;
+        .map_err(|error| {
+            CoreError::new(ErrorKind::Io, "Could not create the task attachment copy.")
+                .with_details(error.to_string())
+        })?;
     let copied = match std::io::copy(&mut input, &mut output) {
         Ok(copied) => copied,
         Err(error) => {
             let _ = fs::remove_file(&destination);
-            return Err(CoreError::new(ErrorKind::Io, "Could not copy the task attachment.")
-                .with_details(error.to_string()));
+            return Err(
+                CoreError::new(ErrorKind::Io, "Could not copy the task attachment.")
+                    .with_details(error.to_string()),
+            );
         }
     };
     if copied > MAX_FILE_BYTES || copied != metadata.len() {
@@ -493,8 +579,11 @@ pub async fn add_attachment(
     }
     if let Err(error) = output.sync_all() {
         let _ = fs::remove_file(&destination);
-        return Err(CoreError::new(ErrorKind::Io, "Could not finish saving the task attachment.")
-            .with_details(error.to_string()));
+        return Err(CoreError::new(
+            ErrorKind::Io,
+            "Could not finish saving the task attachment.",
+        )
+        .with_details(error.to_string()));
     }
     let attachment = TaskAttachment {
         id: attachment_id,
@@ -519,24 +608,56 @@ pub async fn remove_attachment(
     id: &str,
     attachment_id: &str,
 ) -> CoreResult<WorktreeTask> {
+    validate_task_id(id)?;
     let common = common_dir(runner, repo).await?;
     let path = store_path(&common);
     let mut rows = read_tasks(&path)?;
     let row = rows.iter_mut().find(|row| row.id == id).ok_or_else(|| {
         CoreError::new(ErrorKind::NotFound, "That worktree task no longer exists.")
     })?;
-    let index = row.attachments.iter().position(|item| item.id == attachment_id).ok_or_else(|| {
-        CoreError::new(ErrorKind::NotFound, "That task attachment no longer exists.")
-    })?;
+    let index = row
+        .attachments
+        .iter()
+        .position(|item| item.id == attachment_id)
+        .ok_or_else(|| {
+            CoreError::new(
+                ErrorKind::NotFound,
+                "That task attachment no longer exists.",
+            )
+        })?;
     let attachment = row.attachments[index].clone();
     let relative = validate_attachment_relative_path(&attachment.relative_path)?;
     let root = attachment_root(&common);
+    let canonical_root = fs::canonicalize(&root).map_err(CoreError::from)?;
+    if canonical_root != root {
+        return Err(CoreError::invalid(
+            "The shared task attachment folder must not be a symbolic link.",
+        ));
+    }
     let file_path = root.join(relative);
     let temporary = file_path.with_extension("delete-pending");
     let moved = if file_path.exists() {
+        let canonical_file = fs::canonicalize(&file_path).map_err(CoreError::from)?;
+        if !canonical_file.starts_with(&canonical_root) || canonical_file != file_path {
+            return Err(CoreError::invalid(
+                "The task attachment resolves outside the shared attachment store.",
+            ));
+        }
+        if fs::symlink_metadata(&file_path)
+            .map_err(CoreError::from)?
+            .file_type()
+            .is_symlink()
+        {
+            return Err(CoreError::invalid(
+                "Symbolic links are not valid task attachments.",
+            ));
+        }
         fs::rename(&file_path, &temporary).map_err(|error| {
-            CoreError::new(ErrorKind::Io, "Could not prepare the task attachment for removal.")
-                .with_details(error.to_string())
+            CoreError::new(
+                ErrorKind::Io,
+                "Could not prepare the task attachment for removal.",
+            )
+            .with_details(error.to_string())
         })?;
         true
     } else {
@@ -563,20 +684,37 @@ pub async fn attachment_path(
     id: &str,
     attachment_id: &str,
 ) -> CoreResult<PathBuf> {
+    validate_task_id(id)?;
     let common = common_dir(runner, repo).await?;
     let path = store_path(&common);
     let rows = read_tasks(&path)?;
     let row = rows.iter().find(|row| row.id == id).ok_or_else(|| {
         CoreError::new(ErrorKind::NotFound, "That worktree task no longer exists.")
     })?;
-    let attachment = row.attachments.iter().find(|item| item.id == attachment_id).ok_or_else(|| {
-        CoreError::new(ErrorKind::NotFound, "That task attachment no longer exists.")
-    })?;
+    let attachment = row
+        .attachments
+        .iter()
+        .find(|item| item.id == attachment_id)
+        .ok_or_else(|| {
+            CoreError::new(
+                ErrorKind::NotFound,
+                "That task attachment no longer exists.",
+            )
+        })?;
     let relative = validate_attachment_relative_path(&attachment.relative_path)?;
-    let root = fs::canonicalize(attachment_root(&common)).map_err(|error| {
-        CoreError::new(ErrorKind::NotFound, "The task attachment folder is missing.")
-            .with_details(error.to_string())
+    let expected_root = attachment_root(&common);
+    let root = fs::canonicalize(&expected_root).map_err(|error| {
+        CoreError::new(
+            ErrorKind::NotFound,
+            "The task attachment folder is missing.",
+        )
+        .with_details(error.to_string())
     })?;
+    if root != expected_root {
+        return Err(CoreError::invalid(
+            "The shared task attachment folder must not be a symbolic link.",
+        ));
+    }
     let target = fs::canonicalize(root.join(relative)).map_err(|error| {
         CoreError::new(ErrorKind::NotFound, "The task attachment file is missing.")
             .with_details(error.to_string())
@@ -588,6 +726,7 @@ pub async fn attachment_path(
 }
 
 pub async fn remove(runner: &GitRunner, repo: &Path, id: &str) -> CoreResult<()> {
+    validate_task_id(id)?;
     let common = common_dir(runner, repo).await?;
     let path = store_path(&common);
     let mut rows = read_tasks(&path)?;
@@ -615,7 +754,7 @@ pub async fn remove(runner: &GitRunner, repo: &Path, id: &str) -> CoreResult<()>
 mod tests {
     use super::{
         git_compatible_path, safe_attachment_name, validate_attachment_relative_path,
-        validate_issue_url,
+        validate_issue_url, validate_task_id,
     };
     use std::path::Path;
 
@@ -639,9 +778,20 @@ mod tests {
     }
 
     #[test]
+    fn task_ids_are_safe_directory_components() {
+        assert!(validate_task_id("task-123456").is_ok());
+        assert!(validate_task_id("task-").is_err());
+        assert!(validate_task_id("../outside").is_err());
+        assert!(validate_task_id("task-../outside").is_err());
+    }
+
+    #[test]
     fn issue_links_are_restricted_to_github_issue_urls() {
         assert!(validate_issue_url(Some("https://github.com/octo/demo/issues/12")).is_ok());
-        assert!(validate_issue_url(Some("https://github.com/octo/demo/issues/12#issuecomment-3")).is_ok());
+        assert!(validate_issue_url(Some(
+            "https://github.com/octo/demo/issues/12#issuecomment-3"
+        ))
+        .is_ok());
         assert!(validate_issue_url(Some("https://example.com/octo/demo/issues/12")).is_err());
         assert!(validate_issue_url(Some("https://github.com/octo/demo/pull/12")).is_err());
         assert!(validate_issue_url(Some("https://github.com/octo/demo/issues/0")).is_err());
@@ -649,7 +799,10 @@ mod tests {
 
     #[test]
     fn task_attachment_names_and_paths_are_sanitized() {
-        assert_eq!(safe_attachment_name("../../design mock.png"), "design_mock.png");
+        assert_eq!(
+            safe_attachment_name("../../design mock.png"),
+            "design_mock.png"
+        );
         assert!(validate_attachment_relative_path("task-1/attachment-2-design.png").is_ok());
         assert!(validate_attachment_relative_path("../outside.txt").is_err());
         assert!(validate_attachment_relative_path("/absolute.txt").is_err());

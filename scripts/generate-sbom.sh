@@ -22,10 +22,10 @@ echo "== Generate rama-core SBOM =="
 cargo cyclonedx \
   --manifest-path crates/rama-core/Cargo.toml \
   --format json \
-  --spec-version 1.7 \
+  --spec-version 1.5 \
   --all-features \
   --target all \
-  --override-filename rama-core
+  --override-filename rama-core.cdx
 if [[ ! -s "$CORE_BOM" ]]; then
   echo "Rust core SBOM was not generated at $CORE_BOM." >&2
   exit 1
@@ -37,10 +37,10 @@ echo "== Generate Tauri shell SBOM =="
 cargo cyclonedx \
   --manifest-path src-tauri/Cargo.toml \
   --format json \
-  --spec-version 1.7 \
+  --spec-version 1.5 \
   --all-features \
   --target all \
-  --override-filename rama-git-inspector
+  --override-filename rama-git-inspector.cdx
 if [[ ! -s "$SHELL_BOM" ]]; then
   echo "Tauri shell SBOM was not generated at $SHELL_BOM." >&2
   exit 1
