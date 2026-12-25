@@ -10,6 +10,10 @@ APP="target/release/bundle/macos/Rama Git Inspector App.app"
 
 npm run tauri build -- --bundles app
 test -d "$APP" || { echo "Tauri app bundle not found at $APP" >&2; exit 1; }
+test -s "$APP/Contents/Resources/THIRD_PARTY_NOTICES.md" || {
+  echo "Third-party license notices were not bundled into the application." >&2
+  exit 1
+}
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
 

@@ -170,6 +170,7 @@ jobs:
           mkdir -p dist-ci
           APP="target/release/bundle/macos/Rama Git Inspector App.app"
           test -d "$APP"
+          test -s "$APP/Contents/Resources/THIRD_PARTY_NOTICES.md"
           codesign --force --deep --sign - "$APP"
           ditto -c -k --sequesterRsrc --keepParent "$APP" "dist-ci/Rama-Git-Inspector-App-ci-macos-arm64.zip"
           shasum -a 256 "dist-ci/Rama-Git-Inspector-App-ci-macos-arm64.zip" > "dist-ci/Rama-Git-Inspector-App-ci-macos-arm64.zip.sha256"

@@ -8,6 +8,7 @@ ignore = []
 
 [licenses]
 confidence-threshold = 0.93
+unused-allowed-license = "allow"
 allow = [
   "0BSD",
   "Apache-2.0",
@@ -29,6 +30,11 @@ allow = [
   "Unicode-DFS-2016",
   "Unlicense",
   "Zlib",
+]
+# The Mozilla/CCADB root-certificate data is distributed under CDLA-Permissive-2.0.
+# The complete agreement is included in THIRD_PARTY_NOTICES.md.
+exceptions = [
+  { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
 ]
 [licenses.private]
 ignore = true
